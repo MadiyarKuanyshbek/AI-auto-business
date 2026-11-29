@@ -14,6 +14,9 @@ export type QuarantineItem = {
   warnings: string[];
   /** Для APK: процессоры, под которые собрано приложение (пусто: нет своих библиотек). */
   abis: string[];
+  /** Результаты проверок целостности (ok=false: файл повреждён). */
+  checks?: { ok: boolean; text: string }[];
+  damaged?: boolean;
   blocked: boolean;
 };
 
@@ -60,6 +63,8 @@ export type DesktopBridge = {
     remove(id: string): Promise<boolean>;
     readText(id: string): Promise<string | null>;
     accept(id: string): Promise<{ ok: true; kind: "apk"; dest: string } | { ok: true; kind: "package"; text: string; id: string } | { ok: false; error: string }>;
+    setPickForTest(file: string): Promise<boolean>;
+    addFromDisk(): Promise<{ ok: boolean; item?: QuarantineItem; error?: string }>;
     addLocalForTest(file: string): Promise<{ ok: boolean; item?: QuarantineItem; error?: string }>;
   };
   fwbackup: {

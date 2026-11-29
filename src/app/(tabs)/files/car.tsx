@@ -1,0 +1,240 @@
+import { router, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Pressable, Text, View } from "react-native";
+import { ALL_CARS, carYears } from "../../../core/cars";
+import { TRUST_TEXT, buildQueries, classifyUrl, extVerdict } from "../../../core/finder";
+import { SHELVES, buildShelves, carLabel, type AppLibraryEntry, type ShelfId, type ShelfItem } from "../../../core/shelves";
+import { logEvent } from "../../../liveLog";
+import { useSession } from "../../../session";
+import { useStore } from "../../../storage/store";
+import { desktopBridge, type QuarantineItem } from "../../../transport/desktop";
+import { Badge, Body, Button, Card, Empty, Field, H1, H2, Muted, Screen, colors } from "../../../ui/kit";
+
+const STATUS_TONE = { ready: "good", demo: "accent", mockup: "warn", guide: "muted", app: "accent" } as const;
+const TRUST_TONE = { official: "good", store: "accent", community: "warn", filehost: "bad", unknown: "bad" } as const;
+const SEARCH_KIND: Record<ShelfId, "firmware" | "russify" | "apps" | "headunit"> = { firmware: "firmware", coding: "firmware", interface: "firmware", language: "russify", apps: "apps", headunit: "headunit" };
+const LOG_KIND = { firmware: "firmware", coding: "coding", interface: "firmware", language: "apk", apps: "apk", headunit: "headunit" } as const;
+
+/** Страница машины: все файлы для неё разложены по полкам, у каждого своё название под эту машину. */
+export default function CarFiles() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const car = ALL_CARS.find((c) => c.id === id);
+  const bridge = desktopBridge();
+  const { packages, codingPackages } = useSession();
+  const store = useStore();
+  const { fileLog, sourceRatings } = store.data;
+  const [library, setLibrary] = useState<AppLibraryEntry[]>([]);
+  const [quarantine, setQuarantine] = useState<QuarantineItem[]>([]);
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [findOpen, setFindOpen] = useState(false);
+  const [shelf, setShelf] = useState<ShelfId>("firmware");
+  const [results, setResults] = useState<{ title: string; url: string; snippet: string }[]>([]);
+  const [searching, setSearching] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [directUrl, setDirectUrl] = useState("");
+  const [busyUrl, setBusyUrl] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const reload = useCallback(async () => {
+    if (!bridge) return;
+    setQuarantine(await bridge.finder.list());
+    setLibrary((await bridge.apps.list()).map((a) => ({ id: a.id, title: a.title, purpose: a.purpose, size: a.size, downloaded: a.downloaded })));
+  }, [bridge]);
+
+  useEffect(() => {
+    const t = setTimeout(() => void reload(), 100);
+    return () => clearTimeout(t);
+  }, [reload]);
+
+  const shelves = useMemo(() => (car ? buildShelves(car, { packages, codingPackages, appLibrary: library }) : null), [car, packages, codingPackages, library]);
+  // Файлы из карантина, привязанные к этой машине (по записи в журнале с тем же SHA-256).
+  const mine = useMemo(() => {
+    if (!car) return [];
+    const bound = new Map(fileLog.filter((f) => f.carId === car.id && f.action === "downloaded" && f.sha256).map((f) => [f.sha256!, f.shelf as ShelfId | undefined]));
+    return quarantine.filter((q) => bound.has(q.sha256)).map((q) => ({ q, shelf: bound.get(q.sha256) }));
+  }, [car, fileLog, quarantine]);
+  const history = useMemo(() => (car ? fileLog.filter((f) => f.carId === car.id && f.action !== "downloaded").slice(0, 8) : []), [car, fileLog]);
+
+  if (!car || !shelves) {
+    return (
+      <Screen>
+        <Empty title="Машина не найдена" hint="Вернитесь назад и выберите машину в списке." />
+      </Screen>
+    );
+  }
+
+  const domainOf = (url: string) => classifyUrl(url).host;
+  const rated = (url: string) => sourceRatings[domainOf(url)];
+  const rank = (url: string) => {
+    const base = { official: 0, store: 1, community: 3, filehost: 4, unknown: 4 }[classifyUrl(url).trust];
+    return rated(url) === "good" ? Math.min(base, 1) - 0.5 : base;
+  };
+  const label = carLabel(car);
+
+  async function search(q: string) {
+    if (!bridge) return;
+    setSearching(q);
+    setError(null);
+    setResults([]);
+    logEvent(`Поиск файлов: ${q}`);
+    const r = await bridge.finder.search(q);
+    setSearching(null);
+    if (r.ok) setResults(r.results.filter((x) => rated(x.url) !== "bad").sort((a, b) => rank(a.url) - rank(b.url)));
+    else setError(r.error ?? "Не удалось выполнить поиск");
+  }
+
+  function noteDownloaded(item: QuarantineItem) {
+    store.addFileLog({
+      kind: LOG_KIND[shelf],
+      action: "downloaded",
+      name: item.name,
+      source: item.sourceUrl,
+      sha256: item.sha256,
+      size: item.size,
+      car: { title: label, vin: "" },
+      carId: car!.id,
+      shelf,
+      note: item.blocked ? `Заблокирован проверкой: ${item.warnings[0] ?? ""}` : "Скачано в карантин для этой машины",
+    });
+  }
+
+  async function download(url: string) {
+    if (!bridge) return;
+    setBusyUrl(url);
+    setMessage(null);
+    logEvent(`Карантин: скачиваю ${url}`);
+    const r = await bridge.finder.download(url);
+    setBusyUrl(null);
+    if (!r.ok) return setMessage({ ok: false, text: r.error });
+    noteDownloaded(r.item);
+    setMessage({ ok: !r.item.blocked, text: r.item.blocked ? `Файл ${r.item.name} не принят: ${r.item.warnings[0] ?? "заблокирован проверкой"}` : `Файл ${r.item.name} проверен и лежит в разделе «Скачано и проверено» ниже.` });
+    await reload();
+  }
+
+  async function addFromDisk() {
+    if (!bridge) return;
+    setMessage(null);
+    const r = await bridge.finder.addFromDisk();
+    if (!r.ok || !r.item) return setMessage({ ok: false, text: r.error ?? "Файл не добавлен" });
+    noteDownloaded(r.item);
+    setMessage({ ok: !r.item.blocked, text: r.item.blocked ? `Файл ${r.item.name} не принят: ${r.item.warnings[0] ?? "заблокирован проверкой"}` : `Файл ${r.item.name} проверен и добавлен в раздел «Скачано и проверено».` });
+    await reload();
+  }
+
+  const openItem = (item: string) => router.push({ pathname: "/files/item", params: { car: car.id, item } });
+
+  return (
+    <Screen>
+      <H1>{label}</H1>
+      <Muted>{`Годы выпуска: ${carYears(car)}. Всё для этой машины разложено по полкам. Нажмите на пункт, чтобы увидеть, для чего он, как будет выглядеть в машине и как ставится.`}</Muted>
+
+      {SHELVES.map((s) => {
+        const items = shelves[s.id];
+        const isOpen = open[s.id] ?? items.length > 0;
+        return (
+          <View key={s.id} style={{ gap: 8 }}>
+            <Pressable testID={`shelf-${s.id}`} onPress={() => setOpen((o) => ({ ...o, [s.id]: !isOpen }))} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 6 }}>
+              <Text style={{ fontSize: 22 }}>{s.icon}</Text>
+              <View style={{ flex: 1 }}>
+                <H2>{`${s.title} (${items.length})`}</H2>
+                <Muted>{s.hint}</Muted>
+              </View>
+              <Text style={{ color: colors.muted, fontSize: 18 }}>{isOpen ? "▾" : "▸"}</Text>
+            </Pressable>
+            {isOpen ? (
+              items.length === 0 ? (
+                <Card>
+                  <Muted>Для этой машины на этой полке пока ничего нет. Ниже можно найти файл в интернете или добавить свой.</Muted>
+                </Card>
+              ) : (
+                items.map((it: ShelfItem) => (
+                  <Pressable key={it.id} testID={`item-${it.id}`} onPress={() => openItem(it.id)} style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12, gap: 6 }}>
+                    <Body style={{ fontWeight: "700" }}>{it.title}</Body>
+                    <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+                      <Badge tone={STATUS_TONE[it.status]} text={it.statusText} />
+                      {it.fitsAlso.length > 0 ? <Badge text={`Подходит и: ${it.fitsAlso.length > 3 ? `${it.fitsAlso.slice(0, 3).join(", ")}…` : it.fitsAlso.join(", ")}`} /> : null}
+                    </View>
+                  </Pressable>
+                ))
+              )
+            ) : null}
+          </View>
+        );
+      })}
+
+      {mine.length > 0 ? (
+        <View style={{ gap: 8 }}>
+          <H2>{`Скачано и проверено (${mine.length})`}</H2>
+          {mine.map(({ q, shelf: sh }) => (
+            <Pressable key={q.id} testID={`quarantine-${q.id}`} onPress={() => openItem(`q:${q.id}`)} style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: q.blocked ? colors.bad : colors.border, borderRadius: 12, padding: 12, gap: 6 }}>
+              <Body style={{ fontWeight: "700" }}>{`${label}: ${q.name}`}</Body>
+              <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+                <Badge tone={q.damaged ? "bad" : q.blocked ? "bad" : "good"} text={q.damaged ? "Файл повреждён" : q.blocked ? "Заблокирован проверкой" : "Проверен"} />
+                {sh ? <Badge text={SHELVES.find((x) => x.id === sh)?.title ?? sh} /> : null}
+              </View>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
+      {history.length > 0 ? (
+        <View style={{ gap: 6 }}>
+          <H2>Что уже сделано для этой машины</H2>
+          {history.map((h) => (
+            <Muted key={h.id}>{`${new Date(h.at).toLocaleDateString("ru-RU")} · ${h.name}${h.note ? `: ${h.note}` : ""}`}</Muted>
+          ))}
+        </View>
+      ) : null}
+
+      {bridge ? (
+        <View style={{ gap: 8 }}>
+          <Button title={findOpen ? "Скрыть поиск новых файлов" : "Найти новые файлы для этой машины"} kind="ghost" onPress={() => setFindOpen((v) => !v)} />
+          {message ? <Badge tone={message.ok ? "good" : "bad"} text={message.text} /> : null}
+          {findOpen ? (
+            <Card>
+              <Muted>Выберите, что ищете. Файл скачается в карантин, будет проверен (целостность, тип, антивирус) и появится выше. Повреждённые и опасные файлы принять нельзя.</Muted>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                {SHELVES.map((s) => (
+                  <Pressable key={s.id} onPress={() => setShelf(s.id)} style={{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, backgroundColor: shelf === s.id ? colors.accent : colors.card, borderWidth: 1, borderColor: colors.border }}>
+                    <Text style={{ color: colors.text, fontWeight: "700", fontSize: 13 }}>{s.title}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              {buildQueries(SEARCH_KIND[shelf], { make: car.make, model: car.model, year: car.from }).map((q) => (
+                <Button key={q} title={searching === q ? "Ищу…" : q} kind="ghost" disabled={searching !== null} onPress={() => void search(q)} />
+              ))}
+              {error ? <Badge tone="bad" text={error} /> : null}
+              {results.map((r) => {
+                const a = classifyUrl(r.url);
+                const path = (() => {
+                  try {
+                    return new URL(r.url).pathname;
+                  } catch {
+                    return "";
+                  }
+                })();
+                const direct = extVerdict(decodeURIComponent(path.split("/").pop() ?? ""));
+                const looksLikeFile = /\.\w{2,5}$/.test(path) && direct.ok && !["html", "htm", "php", "aspx"].includes(direct.ext);
+                return (
+                  <View key={r.url} style={{ gap: 4, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.border }}>
+                    <Body style={{ fontWeight: "700" }}>{r.title || r.url}</Body>
+                    <Badge tone={TRUST_TONE[a.trust]} text={`${TRUST_TEXT[a.trust]} · ${a.host}`} />
+                    {r.snippet ? <Muted>{r.snippet}</Muted> : null}
+                    <Muted>{a.advice}</Muted>
+                    <Button title="Открыть в браузере" kind="ghost" onPress={() => void bridge.finder.openUrl(r.url)} />
+                    {looksLikeFile ? <Button title={busyUrl === r.url ? "Скачиваю…" : "Скачать на проверку"} kind="ghost" disabled={busyUrl !== null} onPress={() => void download(r.url)} /> : null}
+                  </View>
+                );
+              })}
+              <Field label="Или прямая ссылка на файл (https)" value={directUrl} onChangeText={setDirectUrl} placeholder="https://…" autoCapitalize="none" />
+              <Button title={busyUrl === directUrl ? "Скачиваю…" : "Скачать в карантин и проверить"} disabled={busyUrl !== null || !directUrl.startsWith("https://")} onPress={() => void download(directUrl)} />
+              <Button title="Добавить файл с компьютера" kind="ghost" onPress={() => void addFromDisk()} />
+            </Card>
+          ) : null}
+        </View>
+      ) : (
+        <Muted>Скачивание и проверка файлов работают в настольной программе AutoFlash для Windows.</Muted>
+      )}
+    </Screen>
+  );
+}

@@ -55,6 +55,8 @@ contextBridge.exposeInMainWorld("autoflash", {
     remove: (id) => ipcRenderer.invoke("quarantine:delete", { id }),
     readText: (id) => ipcRenderer.invoke("quarantine:read-text", { id }),
     accept: (id) => ipcRenderer.invoke("quarantine:accept", { id }),
+    setPickForTest: (file) => ipcRenderer.invoke("quarantine:set-pick-for-test", file),
+    addFromDisk: () => ipcRenderer.invoke("quarantine:add-from-disk"),
     addLocalForTest: (file) => ipcRenderer.invoke("quarantine:add-local-for-test", { file }),
   },
   fwbackup: {

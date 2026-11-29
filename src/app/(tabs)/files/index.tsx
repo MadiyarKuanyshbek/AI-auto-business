@@ -1,0 +1,54 @@
+import { router } from "expo-router";
+import { useMemo, useState } from "react";
+import { Pressable, Text, View } from "react-native";
+import { searchCars } from "../../../core/cars";
+import { carLabel, carLabelYears } from "../../../core/shelves";
+import { useStore } from "../../../storage/store";
+import { Body, Card, Field, Muted, Screen, colors } from "../../../ui/kit";
+
+/** Вкладка «Поиск файлов»: одна строка поиска. Пишете марку или модель — сразу видны подходящие машины. */
+export default function FilesSearch() {
+  const [query, setQuery] = useState("");
+  const { fileLog } = useStore().data;
+  const found = useMemo(() => searchCars(query, 30), [query]);
+  const recent = useMemo(() => {
+    const seen = new Set<string>();
+    const out: { id: string; title: string }[] = [];
+    for (const f of fileLog) {
+      if (f.carId && !seen.has(f.carId)) {
+        seen.add(f.carId);
+        out.push({ id: f.carId, title: f.car?.title ?? f.carId });
+      }
+    }
+    return out.slice(0, 5);
+  }, [fileLog]);
+
+  return (
+    <Screen>
+      <Field label="Марка или модель автомобиля" value={query} onChangeText={setQuery} placeholder="например: GAC Empow, Chery Tiggo, Golf" autoCapitalize="none" autoFocus testID="files-search" />
+      {query.trim() && found.length === 0 ? (
+        <Card>
+          <Body>Такой машины в списке нет.</Body>
+          <Muted>Проверьте написание или введите только марку.</Muted>
+        </Card>
+      ) : null}
+      {found.map((c) => (
+        <Pressable key={c.id} testID={`car-${c.id}`} onPress={() => router.push({ pathname: "/files/car", params: { id: c.id } })} style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, gap: 2 }}>
+          <Text style={{ color: colors.text, fontWeight: "800", fontSize: 16 }}>{carLabel(c)}</Text>
+          <Muted>{carLabelYears(c).slice(carLabel(c).length + 1)}</Muted>
+        </Pressable>
+      ))}
+      {!query.trim() && recent.length > 0 ? (
+        <>
+          <Muted>Недавно открывали</Muted>
+          {recent.map((r) => (
+            <Pressable key={r.id} onPress={() => router.push({ pathname: "/files/car", params: { id: r.id } })} style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14 }}>
+              <Text style={{ color: colors.text, fontWeight: "700" }}>{r.title}</Text>
+            </Pressable>
+          ))}
+        </>
+      ) : null}
+      <View />
+    </Screen>
+  );
+}

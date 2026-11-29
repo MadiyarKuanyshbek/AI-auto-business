@@ -73,6 +73,9 @@ export type FileLogEntry = {
   sha256?: string;
   size?: number;
   car?: { title: string; vin: string };
+  /** Машина из каталога и полка, к которым привязан файл (вкладка «Поиск файлов»). */
+  carId?: string;
+  shelf?: string;
   note?: string;
 };
 

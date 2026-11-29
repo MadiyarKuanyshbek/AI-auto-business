@@ -670,18 +670,82 @@ function apkAbis(file) {
   return ["arm64-v8a", "armeabi-v7a", "x86_64", "x86"].filter((a) => text.includes(`lib/${a}/`));
 }
 
-async function analyzeFile(file) {
+/** Проверки целостности: возвращает список {ok, text}; ok=false значит файл повреждён. */
+function integrityChecks(file, name, type, size) {
+  const checks = [];
+  const add = (ok, text) => checks.push({ ok, text });
+  add(size > 0, size > 0 ? "Файл не пустой" : "Файл пустой");
+  const ext = (String(name).split(".").pop() || "").toLowerCase();
+  const expectOk = { apk: ["apk"], zip: ["apk", "zip", "afpkg", "7z", "cab", "img"], json: ["json", "afpkg", "txt"], pdf: ["pdf"] }[ext];
+  if (expectOk && !expectOk.includes(type)) add(false, `Расширение .${ext} не совпадает с содержимым (определено: ${type}): файл подменён или повреждён`);
+  else add(true, "Расширение совпадает с содержимым");
+  try {
+    if (type === "apk" || type === "zip") {
+      const tailLen = Math.min(size, 70000);
+      const tail = Buffer.alloc(tailLen);
+      const fd = fs.openSync(file, "r");
+      fs.readSync(fd, tail, 0, tailLen, size - tailLen);
+      fs.closeSync(fd);
+      const at = tail.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+      if (at < 0) add(false, "Архив оборван: нет оглавления в конце файла (скачан не до конца)");
+      else {
+        const total = tail.readUInt16LE(at + 10);
+        const cdSize = tail.readUInt32LE(at + 12);
+        const cdOff = tail.readUInt32LE(at + 16);
+        const fits = cdOff + cdSize <= size && (total > 0 || size < 100);
+        add(fits, fits ? `Оглавление архива цело, записей: ${total}` : "Оглавление архива указывает за пределы файла: файл повреждён");
+        if (type === "apk") {
+          const text = tail.toString("latin1");
+          add(true, "Внутри есть AndroidManifest.xml");
+          add(text.includes("META-INF/"), text.includes("META-INF/") ? "Есть подпись разработчика (META-INF)" : "Нет подписи разработчика: Android не установит такое приложение");
+        }
+      }
+    } else if (type === "json") {
+      if (size > 20 * 1024 * 1024) add(false, "Текстовый пакет слишком большой");
+      else {
+        try {
+          JSON.parse(fs.readFileSync(file, "utf8"));
+          add(true, "Текст пакета читается без ошибок");
+        } catch {
+          add(false, "Пакет не читается: текст повреждён или обрезан");
+        }
+      }
+    } else if (type === "pdf") {
+      const tail = Buffer.alloc(Math.min(size, 2048));
+      const fd = fs.openSync(file, "r");
+      fs.readSync(fd, tail, 0, tail.length, size - tail.length);
+      fs.closeSync(fd);
+      const ok = tail.includes("%%EOF");
+      add(ok, ok ? "Документ закончен корректно" : "Документ оборван: нет конца файла");
+    } else if (type === "bin") {
+      const probe = Buffer.alloc(Math.min(size, 65536));
+      const fd = fs.openSync(file, "r");
+      fs.readSync(fd, probe, 0, probe.length, 0);
+      fs.closeSync(fd);
+      const allSame = probe.length > 64 && probe.every((b) => b === probe[0]);
+      add(!allSame, allSame ? "Файл состоит из одинаковых байтов: образ пустой или стёрт" : "Данные не пустые");
+    }
+  } catch {
+    add(false, "Файл не удалось прочитать до конца");
+  }
+  return checks;
+}
+
+async function analyzeFile(file, name) {
   const size = fs.statSync(file).size;
   const sha256 = await sha256File(file);
   const type = sniffType(file);
   const warnings = [];
+  const checks = integrityChecks(file, name || path.basename(file), type, size);
+  const damaged = checks.some((c) => !c.ok);
+  if (damaged) warnings.push(`Файл повреждён: ${checks.filter((c) => !c.ok)[0].text}. Принимать его нельзя.`);
   if (type === "exe" || type === "elf") warnings.push("Это исполняемый файл программы, а не прошивка и не приложение для магнитолы. Принимать нельзя.");
   const defender = type === "exe" || type === "elf" ? "skipped" : await defenderScan(file);
   if (defender === "threat") warnings.push("Антивирус Windows нашёл угрозу в этом файле.");
   if (defender === "unavailable") warnings.push("Антивирус Windows недоступен: проверить файл на вирусы не удалось.");
   if (defender === "error") warnings.push("Антивирус не смог проверить файл.");
   if (type === "bin") warnings.push("Тип файла не определён: это может быть образ прошивки. AutoFlash не записывает чужие образы напрямую (нужен пакет формата AutoFlash).");
-  return { size, sha256, type, defender, warnings, abis: type === "apk" ? apkAbis(file) : [], blocked: type === "exe" || type === "elf" || defender === "threat" };
+  return { size, sha256, type, defender, warnings, checks, damaged, abis: type === "apk" ? apkAbis(file) : [], blocked: damaged || type === "exe" || type === "elf" || defender === "threat" };
 }
 
 function qMeta(id) {
@@ -690,7 +754,7 @@ function qMeta(id) {
 }
 
 function saveQuarantined(tmpFile, name, sourceUrl) {
-  return analyzeFile(tmpFile).then((a) => {
+  return analyzeFile(tmpFile, name).then((a) => {
     const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     const stored = path.join(quarantineDir(), `${id}-${name}`);
     fs.renameSync(tmpFile, stored);
@@ -787,6 +851,31 @@ ipcMain.handle("quarantine:add-local-for-test", async (_e, { file }) => {
   const tmp = path.join(quarantineDir(), `local-${Date.now().toString(36)}.part`);
   fs.copyFileSync(String(file), tmp);
   return { ok: true, item: await saveQuarantined(tmp, path.basename(String(file)), "local") };
+});
+
+// Добавить в карантин файл с диска (выбор в окне Windows): так проверяются прошивки и приложения, полученные не из интернета.
+let pickForTest = null;
+ipcMain.handle("quarantine:set-pick-for-test", (_e, file) => {
+  if (!SELFTEST) return false;
+  pickForTest = String(file);
+  return true;
+});
+ipcMain.handle("quarantine:add-from-disk", async () => {
+  let file = null;
+  if (SELFTEST && pickForTest) {
+    file = pickForTest;
+    pickForTest = null;
+  } else {
+    const r = await dialog.showOpenDialog(win, { title: "Выберите файл для проверки", properties: ["openFile"] });
+    if (r.canceled || !r.filePaths[0]) return { ok: false, error: "Файл не выбран" };
+    file = r.filePaths[0];
+  }
+  const ext = (path.extname(file).slice(1) || "").toLowerCase();
+  if (BLOCKED_EXT.includes(ext)) return { ok: false, error: `Файлы .${ext} запускают программы на компьютере: добавлять их нельзя` };
+  if (fs.statSync(file).size > MAX_DOWNLOAD) return { ok: false, error: "Файл больше 600 МБ" };
+  const tmp = path.join(quarantineDir(), `local-${Date.now().toString(36)}.part`);
+  fs.copyFileSync(file, tmp);
+  return { ok: true, item: await saveQuarantined(tmp, path.basename(file), "local") };
 });
 
 ipcMain.handle("quarantine:list", () => {

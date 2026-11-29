@@ -1,12 +1,12 @@
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { matchScannedCar, searchCars } from "../../../core/cars";
+import { carYears, matchScannedCar, searchCars } from "../../../core/cars";
 import { resolveModelYear } from "../../../core/vin";
 import { useSession } from "../../../session";
-import { carLabel, carLabelYears } from "../../../core/shelves";
+import { carLabel } from "../../../core/shelves";
 import { useStore } from "../../../storage/store";
-import { Body, Card, Field, Muted, Screen, colors } from "../../../ui/kit";
+import { Body, Button, Card, Field, Muted, Screen, colors } from "../../../ui/kit";
 
 /** Вкладка «Поиск файлов»: одна строка поиска. Пишете марку или модель — сразу видны подходящие машины. */
 export default function FilesSearch() {
@@ -20,7 +20,9 @@ export default function FilesSearch() {
     if (!make) return null;
     return matchScannedCar(make, liveScan.vinOnline?.model, resolveModelYear(liveScan.vinInfo, liveScan.vinOnline))[0] ?? null;
   }, [liveScan]);
-  const found = useMemo(() => searchCars(query, 30), [query]);
+  const [showAll, setShowAll] = useState(false);
+  const all = useMemo(() => searchCars(query, 400), [query]);
+  const found = showAll ? all : all.slice(0, 30);
   const recent = useMemo(() => {
     const seen = new Set<string>();
     const out: { id: string; title: string }[] = [];
@@ -35,7 +37,7 @@ export default function FilesSearch() {
 
   return (
     <Screen>
-      <Field label="Марка или модель автомобиля" value={query} onChangeText={setQuery} placeholder="например: GAC Empow, Chery Tiggo, Golf" autoCapitalize="none" autoFocus testID="files-search" />
+      <Field label="Марка или модель автомобиля" value={query} onChangeText={(t) => { setQuery(t); setShowAll(false); }} placeholder="например: GAC Empow, Chery Tiggo, Golf" autoCapitalize="none" autoFocus testID="files-search" />
       {connected && !query.trim() ? (
         <Pressable testID="connected-car" onPress={() => router.push({ pathname: "/files/car", params: { id: connected.id } })} style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.accent, borderRadius: 12, padding: 14, gap: 2 }}>
           <Muted>Подключённая машина</Muted>
@@ -48,12 +50,14 @@ export default function FilesSearch() {
           <Muted>Проверьте написание или введите только марку.</Muted>
         </Card>
       ) : null}
+      {query.trim() && all.length > 0 ? <Muted>{all.length > found.length ? `Показано ${found.length} из ${all.length}. Допишите модель, чтобы сузить список.` : `Найдено: ${all.length}`}</Muted> : null}
       {found.map((c) => (
         <Pressable key={c.id} testID={`car-${c.id}`} onPress={() => router.push({ pathname: "/files/car", params: { id: c.id } })} style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, gap: 2 }}>
           <Text style={{ color: colors.text, fontWeight: "800", fontSize: 16 }}>{carLabel(c)}</Text>
-          <Muted>{carLabelYears(c).slice(carLabel(c).length + 1)}</Muted>
+          <Muted>{`Годы выпуска: ${carYears(c)}`}</Muted>
         </Pressable>
       ))}
+      {all.length > found.length ? <Button title={`Показать все (${all.length})`} kind="ghost" onPress={() => setShowAll(true)} /> : null}
       {!query.trim() && recent.length > 0 ? (
         <>
           <Muted>Недавно открывали</Muted>

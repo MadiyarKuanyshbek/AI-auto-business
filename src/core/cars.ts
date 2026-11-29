@@ -302,8 +302,10 @@ export function searchCars(query: string, limit = 80): Car[] {
   const q = norm(query);
   if (!q) return [];
   const tokens = q.split(" ");
-  const year = tokens.map(Number).find((n) => Number.isInteger(n) && n >= 1990 && n <= CURRENT_YEAR + 1);
-  const words = tokens.filter((t) => !(Number(t) === year));
+  let year = tokens.map(Number).find((n) => Number.isInteger(n) && n >= 1990 && n <= CURRENT_YEAR + 1);
+  // «Peugeot 2008»: число может быть названием модели, а не годом. Если такая модель есть, число остаётся словом поиска.
+  if (year && DB.cars.some((c) => norm(c.model).split(" ").includes(String(year)) && (tokens.length === 1 || tokens.some((t) => t !== String(year) && [norm(c.make), ...(DB.makeAliases.get(c.make) ?? [])].some((m) => m.startsWith(t)))))) year = undefined;
+  const words = tokens.filter((t) => !(year !== undefined && Number(t) === year));
 
   const scored: { car: Car; score: number }[] = [];
   for (const car of DB.cars) {

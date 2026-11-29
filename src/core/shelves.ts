@@ -49,7 +49,13 @@ export type ShelfItem = {
 export type AppLibraryEntry = { id: string; title: string; purpose: string; size: string; downloaded: boolean; /** Приложение, принятое вами после проверки (не из встроенного списка). */ local?: boolean };
 export type ShelfContext = { packages: LoadedPackageLike[]; codingPackages: CodingPackage[]; appLibrary: AppLibraryEntry[] };
 
-export const carLabel = (c: Car) => `${c.make} ${c.model}`;
+/** Марка и модель, у которых несколько поколений с одним названием (Tahoe, 208): к названию добавляются годы, чтобы файлы не путались. */
+const AMBIGUOUS = (() => {
+  const count = new Map<string, number>();
+  for (const c of ALL_CARS) count.set(`${c.make} ${c.model}`, (count.get(`${c.make} ${c.model}`) ?? 0) + 1);
+  return new Set([...count].filter(([, n]) => n > 1).map(([k]) => k));
+})();
+export const carLabel = (c: Car) => (AMBIGUOUS.has(`${c.make} ${c.model}`) ? `${c.make} ${c.model} (${carYears(c)})` : `${c.make} ${c.model}`);
 export const carLabelYears = (c: Car) => `${c.make} ${c.model} (${carYears(c)})`;
 
 const norm = (s: string) => s.toLowerCase().replace(/ё/g, "е").replace(/[^a-zа-я0-9]+/g, " ").trim();

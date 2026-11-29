@@ -50,3 +50,4 @@ desktop/sim-server.cjs
 
 # adb.exe из Google platform-tools (скачивается отдельно, см. README)
 desktop/adb/
+desktop/sweep-data.cjs

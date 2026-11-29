@@ -657,6 +657,53 @@ async function run(win, outDir, app) {
     step("вкладка 4 (настоящий режим): пакет виден и в «Авто и прошивки»", await goTo("2. Авто и прошивки", "cars") && (await click("Библиотека пакетов") || true) && await waitText("Тест: проверочный пакет двигателя Golf", 6000));
     await goTo("4. Поиск файлов", "files");
     await sleep(500);
+    // ── Полный прогон вкладки 4: каждая машина каталога (запуск с AF_SWEEP=1) ──
+    if (process.env.AF_SWEEP) {
+      const { ALL_CARS, carLabel, SHELVES } = require(path.resolve("desktop/sweep-data.cjs"));
+      const FIELD = "Марка или модель автомобиля";
+      const hasField = () => js(`!![...document.querySelectorAll('input')].find((i) => i.offsetParent !== null && i.placeholder.includes('GAC'))`);
+      for (let k = 0; k < 6 && !(await hasField()); k++) {
+        await js("history.back()");
+        await sleep(500);
+      }
+      const poll = async (expr, ms) => {
+        const end = Date.now() + ms;
+        while (Date.now() < end) {
+          if (await js(expr)) return true;
+          await sleep(40);
+        }
+        return false;
+      };
+      const fails = [];
+      const t0 = Date.now();
+      for (const car of ALL_CARS) {
+        const label = carLabel(car);
+        const years = `${car.from}–${car.to ?? "н.в."}`;
+        let why = null;
+        await fill(FIELD, `${car.make} ${car.model}`);
+        if (!(await poll(`!!document.querySelector('[data-testid="car-${car.id}"]')`, 3000))) why = "нет в результатах поиска";
+        else {
+          const pt = await js(`(() => { const el = document.querySelector('[data-testid="car-${car.id}"]'); el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; })()`);
+          await sleep(60);
+          wc.sendInputEvent({ type: "mouseMove", x: pt.x, y: pt.y });
+          wc.sendInputEvent({ type: "mouseDown", x: pt.x, y: pt.y, button: "left", clickCount: 1 });
+          wc.sendInputEvent({ type: "mouseUp", x: pt.x, y: pt.y, button: "left", clickCount: 1 });
+          const opened = await poll(`document.body.innerText.includes("Найти новые файлы для этой машины") && document.body.innerText.includes(${JSON.stringify("Годы выпуска: " + years)})`, 5000);
+          if (!opened) why = "страница машины не открылась";
+          else {
+            const body = await js("document.body.innerText");
+            const missing = SHELVES.filter((sh) => !body.includes(sh.title + " (")).map((sh) => sh.title);
+            if (missing.length) why = "нет полок: " + missing.join(", ");
+            else if (!body.includes(label)) why = "нет названия " + label;
+            else if (body.includes("undefined") || body.includes("NaN") || body.includes("[object")) why = "в тексте undefined/NaN";
+          }
+          if (opened) await js("history.back()");
+          await poll(`!!document.querySelector('[data-testid="car-${car.id}"]') || [...document.querySelectorAll('input')].some((i) => i.offsetParent !== null && i.placeholder.includes('GAC'))`, 3000);
+        }
+        if (why) fails.push(`${label}: ${why}`);
+      }
+      step(`полный прогон: все ${ALL_CARS.length} машин каталога открываются со всеми полками`, fails.length === 0, `${fails.length} ошибок за ${Math.round((Date.now() - t0) / 1000)} с: ${fails.slice(0, 15).join(" | ")}`);
+    }
     await js(`window.autoflash.finder.list().then((l) => Promise.all(l.map((i) => window.autoflash.finder.remove(i.id))))`);
     await goTo("2. Авто и прошивки", "cars");
     await click("2. Авто и прошивки");

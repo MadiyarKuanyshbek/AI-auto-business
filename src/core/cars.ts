@@ -237,6 +237,8 @@ const norm = (s: string) =>
   s
     .toLowerCase()
     .replace(/ё/g, "е")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-zа-я0-9 ]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();

@@ -837,11 +837,14 @@ ipcMain.handle("photos:find", async (_e, { make, model }) => {
   const key = `${mk}|${md}`;
   if (photoCache.has(key)) return photoCache.get(key);
   const base = md.replace(/\b(Mk|Gen)\s?\d+\b/gi, "").replace(/\s+/g, " ").trim();
-  const queries = [...new Set([`${mk} ${md} interior`, `${mk} ${base} interior`, `${mk} ${base} dashboard`].filter((q) => q.length > 8))];
+  // Сначала ищем салон; если салона нет, ищем любые свободные фото этой модели (снаружи).
+  const queries = [...new Set([`${mk} ${md} interior`, `${mk} ${base} interior`, `${mk} ${base} dashboard`].filter((q) => q.length > 8)), `${mk} ${base}`.trim()];
+  const INTERIOR = /interior|dashboard|cockpit|cabin|instrument|steering|infotainment|innen|salon/;
   const words = base.toLowerCase().split(" ").filter((w) => w.length > 1);
   const strip = (t) => String(t || "").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").trim().slice(0, 120);
   try {
-    for (const q of queries) {
+    for (const [qi, q] of queries.entries()) {
+      const exterior = qi === queries.length - 1;
       const api = `https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=12&gsrsearch=${encodeURIComponent(q + " filetype:bitmap")}&prop=imageinfo&iiprop=url|extmetadata|size&iiurlwidth=640`;
       const r = await net.fetch(api, { headers: { "User-Agent": "AutoFlash/0.3 (desktop car workshop tool)" } });
       if (!r.ok) continue;
@@ -852,12 +855,14 @@ ipcMain.handle("photos:find", async (_e, { make, model }) => {
         const info = p.imageinfo && p.imageinfo[0];
         if (!info || !info.thumburl || !/^https:\/\/upload\.wikimedia\.org\//.test(info.thumburl)) continue;
         const title = String(p.title || "").toLowerCase();
-        if (!/interior|dashboard|cockpit|cabin|instrument|steering|infotainment|innen|salon/.test(title)) continue;
+        if (!exterior && !INTERIOR.test(title)) continue;
+        if (exterior && (INTERIOR.test(title) || /logo|badge|emblem|engine|wheel|map|diagram/.test(title))) continue;
+        if (exterior && !title.includes(mk.toLowerCase().split(" ")[0])) continue;
         if (words.length && !words.some((w) => title.includes(w))) continue;
         const meta = info.extmetadata || {};
         const license = strip(meta.LicenseShortName && meta.LicenseShortName.value);
         if (!license) continue;
-        photos.push({ url: info.thumburl, title: String(p.title).replace(/^File:/, "").slice(0, 100), author: strip(meta.Artist && meta.Artist.value) || "автор не указан", license, page: info.descriptionurl && /^https:\/\/commons\.wikimedia\.org\//.test(info.descriptionurl) ? info.descriptionurl : "" });
+        photos.push({ url: info.thumburl, title: String(p.title).replace(/^File:/, "").slice(0, 100), author: strip(meta.Artist && meta.Artist.value) || "автор не указан", license, kind: exterior ? "exterior" : "interior", page: info.descriptionurl && /^https:\/\/commons\.wikimedia\.org\//.test(info.descriptionurl) ? info.descriptionurl : "" });
         if (photos.length >= 3) break;
       }
       if (photos.length) {

@@ -1,3 +1,4 @@
+import { isEmptyConfig, sanitizeConfig, type CarConfig } from "../core/carConfig";
 import type { VehicleScan } from "../core/scanner";
 import { resolveModelYear } from "../core/vin";
 
@@ -97,9 +98,11 @@ export type AppData = {
   fileLog: FileLogEntry[];
   /** Оценки источников по домену: влияют на порядок и показ результатов поиска. */
   sourceRatings: Record<string, "good" | "bad">;
+  /** Конфигурация каждой машины каталога (комплектация, двигатель, коробка, магнитола, регион). */
+  carConfigs: Record<string, CarConfig>;
 };
 
-export const EMPTY_DATA: AppData = { settings: DEFAULT_SETTINGS, packages: [], installs: [], vehicles: [], media: {}, queue: [], coding: [], headUnits: [], fileLog: [], sourceRatings: {} };
+export const EMPTY_DATA: AppData = { settings: DEFAULT_SETTINGS, packages: [], installs: [], vehicles: [], media: {}, queue: [], coding: [], headUnits: [], fileLog: [], sourceRatings: {}, carConfigs: {} };
 
 export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
@@ -132,6 +135,11 @@ export function sanitizeData(raw: unknown): AppData {
       if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) if (v === "good" || v === "bad") out[k] = v;
       return out;
     })((r as { sourceRatings?: unknown }).sourceRatings),
+    carConfigs: ((o) => {
+      const out: Record<string, CarConfig> = {};
+      if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) { const c = sanitizeConfig(v); if (!isEmptyConfig(c)) out[k] = c; }
+      return out;
+    })((r as { carConfigs?: unknown }).carConfigs),
     headUnits: arr<HeadUnitSnapshot>(r.headUnits).filter((h) => typeof h.device === "string" && typeof h.props === "object"),
     coding: arr<CodingRecord>(r.coding).filter((c) => typeof c.txId === "string" && Array.isArray(c.before) && Array.isArray(c.after)),
   };

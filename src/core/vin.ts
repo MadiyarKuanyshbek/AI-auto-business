@@ -17,10 +17,20 @@ const WMI: Record<string, string> = {
   "1C4": "Chrysler/Jeep/Dodge", "1J4": "Jeep", "2C3": "Chrysler (Канада)", "1B3": "Dodge",
   LFV: "Volkswagen (Китай, FAW)", LSV: "Volkswagen (Китай, SAIC)", LVS: "Ford (Китай)", LBV: "BMW (Китай)", LE4: "Mercedes (Китай)",
   LGW: "Great Wall", LJD: "Geely/Dongfeng", L6T: "Geely", LVV: "Chery", LC0: "BYD", LNB: "BAIC",
+  // Китайские производители (по таблице кодов изготовителей; код показывает завод, а не точную модель)
+  LS5: "Changan", LGX: "BYD", LMG: "GAC", LVT: "Chery", LB3: "Geely", LSJ: "SAIC (MG/Roewe)", LSG: "SAIC-GM", LFP: "FAW (Hongqi/Bestune)",
+  LDC: "Dongfeng (Peugeot-Citroën)", LGB: "Dongfeng Nissan", LHG: "GAC Honda", LJ1: "JAC", LZW: "SAIC-GM-Wuling", LVG: "GAC Toyota", LVH: "Dongfeng Honda", LUC: "Honda (Китай)",
   XTA: "LADA (АвтоВАЗ)", XTT: "УАЗ", X7L: "Renault (Россия)", X9F: "Ford (Россия)", XW8: "Volkswagen (Россия)", Z8N: "Nissan (Россия)",
   Z94: "Hyundai (Россия)", XWE: "Kia/Hyundai (Калининград)", X4X: "BMW (Калининград)", XUF: "General Motors (Россия)",
   "9BW": "Volkswagen (Бразилия)", "93H": "Honda (Бразилия)", MA1: "Mahindra", MAT: "Tata", NM0: "Ford Otosan (Турция)", NMT: "Toyota (Турция)",
   U5Y: "Kia (Словакия)", TMA: "Hyundai (Чехия)", UU1: "Dacia", VNK: "Toyota (Франция)", VWV: "Volkswagen (Испания)",
+};
+
+/** Один код изготовителя может объединять несколько марок каталога (Great Wall выпускает Haval, Tank и другие). */
+const CATALOG_MAKES: Record<string, string[]> = {
+  LGW: ["Haval", "Tank"], LVV: ["Chery", "Exeed", "Omoda", "Jetour"], LVT: ["Chery", "Exeed", "Omoda", "Jetour"], L6T: ["Geely", "Zeekr"], LB3: ["Geely", "Zeekr"],
+  LS5: ["Changan"], LGX: ["BYD"], LC0: ["BYD"], LMG: ["GAC"], LFP: ["FAW", "Hongqi"], LFV: ["Volkswagen"], LJ1: ["JAC"], LJD: ["DongFeng", "Kia"], LDC: ["DongFeng", "Peugeot", "Citroen"], LGB: ["DongFeng", "Nissan"],
+  LHG: ["Honda", "GAC"], LVG: ["Toyota", "GAC"], LVH: ["Honda", "DongFeng"], LUC: ["Honda"],
 };
 
 const REGION: [RegExp, string][] = [
@@ -40,9 +50,21 @@ export type VinInfo = {
   problem?: string;
   make?: string;
   region?: string;
+  /** Страна по первому знаку (только для понятных случаев, например Китай). */
+  country?: string;
+  /** Марки каталога, под которые может подойти этот код изготовителя. */
+  candidates?: string[];
   modelYear?: number;
   checkDigitOk?: boolean;
 };
+
+/** Похоже ли введённое на VIN: 17 знаков подряд, без пробелов, с цифрами. Названия машин («Toyota Corolla E170») этому не подходят. */
+export function looksLikeVin(raw: string): boolean {
+  const t = raw.trim();
+  if (/\s/.test(t)) return false;
+  const v = cleanVin(t);
+  return v.length === 17 && t.replace(/[^A-Za-z0-9]/g, "").length === t.length && (v.match(/\d/g) ?? []).length >= 3;
+}
 
 export function cleanVin(raw: string): string {
   return raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -92,6 +114,8 @@ export function decodeVinOffline(rawVin: string): VinInfo {
     problem: isNorthAmerica && !checkDigitOk ? "Контрольная цифра VIN не сходится" : undefined,
     make,
     region,
+    country: /^L/.test(vin) ? "Китай" : /^X[0-9A-Z]/.test(vin) && /^(XT|X7|X9|XW|XU|X4)/.test(vin) ? "Россия" : undefined,
+    candidates: CATALOG_MAKES[wmi] ?? (make ? [(make.includes("(") ? make.slice(0, make.indexOf("(")) : make).trim()] : undefined),
     modelYear: modelYearFromVin(vin),
     checkDigitOk,
   };

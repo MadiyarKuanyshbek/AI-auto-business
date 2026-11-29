@@ -1,3 +1,4 @@
+import { isEmptyConfig, sanitizeConfig, type CarConfig } from "../core/carConfig";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { VehicleScan } from "../core/scanner";
@@ -35,6 +36,8 @@ type Store = {
   addFileLog(entry: Omit<FileLogEntry, "id" | "at">): void;
   /** Запоминает оценку источника по домену (хороший или плохой); null снимает оценку. */
   rateSource(domain: string, rating: "good" | "bad" | null): void;
+  /** Сохраняет конфигурацию машины каталога; пустая конфигурация удаляет запись. */
+  setCarConfig(carId: string, config: CarConfig | null): void;
   dequeue(id: string): void;
   /** Полная копия данных в виде JSON-текста (для переноса на другой компьютер). */
   exportJson(): string;
@@ -137,6 +140,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           if (rating) next[domain] = rating;
           else delete next[domain];
           return { ...d, sourceRatings: next };
+        });
+      },
+      setCarConfig(carId, config) {
+        mutate((d) => {
+          const next = { ...d.carConfigs };
+          const clean = config ? sanitizeConfig(config) : null;
+          if (clean && !isEmptyConfig(clean)) next[carId] = clean;
+          else delete next[carId];
+          return { ...d, carConfigs: next };
         });
       },
       removeVehicle(id) {

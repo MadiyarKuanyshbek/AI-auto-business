@@ -13,6 +13,7 @@ export default function FilesLayout() {
     >
       <Stack.Screen name="index" options={{ title: "Поиск файлов" }} />
       <Stack.Screen name="car" options={{ title: "Файлы для автомобиля" }} />
+      <Stack.Screen name="log" options={{ title: "Журнал и источники" }} />
       <Stack.Screen name="item" options={{ title: "Что это за файл" }} />
     </Stack>
   );

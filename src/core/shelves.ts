@@ -1,7 +1,13 @@
 // Каталог по полкам для одной машины: прошивки, кодирование, интерфейс, русификация, приложения, обновление магнитолы.
 // У каждого пункта записано, для чего он, что изменится в машине, куда ставится, как устанавливать и для каких ещё машин подходит.
 import { RECOMMENDED_APPS } from "./adb";
-import { ALL_CARS, carYears, carsOfMake, type Car } from "./cars";
+import { ALL_CARS, carYears, carsOfMake, matchScannedCar, type Car } from "./cars";
+import { resolveModelYear } from "./vin";
+import { configNotes, type CarConfig } from "./carConfig";
+import { codingFitsEcu } from "./coding";
+import { ecuMatchesPackage } from "./install";
+import { compareVersions } from "./package";
+import type { ScannedEcu, VehicleScan } from "./scanner";
 import { type CodingPackage } from "./coding";
 import { packagesForCar, type LoadedPackageLike } from "./firmware";
 import { codingPlan, firmwarePlan, russificationPlan, appsPlan } from "./guides";
@@ -47,7 +53,41 @@ export type ShelfItem = {
 };
 
 export type AppLibraryEntry = { id: string; title: string; purpose: string; size: string; downloaded: boolean; /** Приложение, принятое вами после проверки (не из встроенного списка). */ local?: boolean };
-export type ShelfContext = { packages: LoadedPackageLike[]; codingPackages: CodingPackage[]; appLibrary: AppLibraryEntry[] };
+export type ShelfContext = {
+  packages: LoadedPackageLike[];
+  codingPackages: CodingPackage[];
+  appLibrary: AppLibraryEntry[];
+  /** Конфигурация этой машины (комплектация, двигатель, коробка, магнитола, регион). */
+  config?: CarConfig;
+  /** Блоки подключённой машины: по ним проверяется, подходят ли пакеты. */
+  ecus?: ScannedEcu[] | null;
+};
+
+export type EcuFileMatch = { kind: "firmware" | "coding"; title: string; state: "install" | "update" | "current" | "wrong-software"; note: string };
+
+const softwareOf = (e: ScannedEcu) => [e.ident.softwareNumber, e.ident.supplierSoftwareNumber, e.ident.softwareVersion].filter(Boolean).join(", ") || "не прочитан";
+
+/** Какие пакеты подходят к конкретному блоку по прочитанным номерам ПО (и какие для этого блока есть, но не подходят). */
+export function matchEcuFiles(ecu: ScannedEcu, packages: LoadedPackageLike[], codingPackages: CodingPackage[], installed?: { ecuTxId: string; packageId: string; version: string }[]): EcuFileMatch[] {
+  const out: EcuFileMatch[] = [];
+  const latest = new Map<string, LoadedPackageLike["pkg"]>();
+  for (const { pkg } of packages) {
+    const cur = latest.get(pkg.id);
+    if (!cur || compareVersions(pkg.version, cur.version) > 0) latest.set(pkg.id, pkg);
+  }
+  for (const pkg of latest.values()) {
+    if (pkg.target.txId && pkg.target.txId.toUpperCase() !== ecu.txId.toUpperCase()) continue;
+    const rec = installed?.filter((r) => r.ecuTxId === ecu.txId && r.packageId === pkg.id).sort((a, b) => compareVersions(b.version, a.version))[0];
+    if (rec && compareVersions(rec.version, pkg.version) >= 0) out.push({ kind: "firmware", title: pkg.title, state: "current", note: `Уже установлена версия ${rec.version}` });
+    else if (ecuMatchesPackage(ecu, pkg)) out.push({ kind: "firmware", title: pkg.title, state: rec ? "update" : "install", note: rec ? `Есть обновление: стоит ${rec.version}, в пакете ${pkg.version}` : `ПО блока (${softwareOf(ecu)}) совпадает с пакетом` });
+    else out.push({ kind: "firmware", title: pkg.title, state: "wrong-software", note: `Не подходит по ПО: в блоке ${softwareOf(ecu)}, пакет рассчитан на ${pkg.target.softwareNumbers.join(", ")}` });
+  }
+  for (const c of codingPackages) {
+    if (c.target.txId.toUpperCase() !== ecu.txId.toUpperCase()) continue;
+    out.push(codingFitsEcu(c, ecu) ? { kind: "coding", title: c.title, state: "install", note: "Версия ПО блока совпадает: настройки можно менять" } : { kind: "coding", title: c.title, state: "wrong-software", note: `Не подходит по ПО: в блоке ${softwareOf(ecu)}` });
+  }
+  return out;
+}
 
 /** Марка и модель, у которых несколько поколений с одним названием (Tahoe, 208): к названию добавляются годы, чтобы файлы не путались. */
 const AMBIGUOUS = (() => {
@@ -75,6 +115,7 @@ const codingMatchesCar = (c: CodingPackage, car: Car) =>
 
 /** Все пункты каталога для машины, разложенные по полкам. */
 export function buildShelves(car: Car, ctx: ShelfContext): Record<ShelfId, ShelfItem[]> {
+  const trim = ctx.config?.trim ?? "top";
   const label = carLabel(car);
   const out: Record<ShelfId, ShelfItem[]> = { firmware: [], coding: [], interface: [], language: [], apps: [], headunit: [] };
 
@@ -82,6 +123,8 @@ export function buildShelves(car: Car, ctx: ShelfContext): Record<ShelfId, Shelf
   const forCar = packagesForCar(car, ctx.packages);
   for (const p of forCar.filter((x) => x.category !== "interface")) {
     const alsoCars = ALL_CARS.filter((c) => packagesForCar(c, ctx.packages).some((x) => x.id === p.id));
+    const ecu = ctx.ecus?.find((e) => !p.target.txId || e.txId.toUpperCase() === p.target.txId.toUpperCase());
+    const ecuStatus = ctx.ecus && ctx.ecus.length ? (ecu ? (ecuMatchesPackage(ecu, p) ? `Подходит вашему блоку: ПО ${softwareOf(ecu)}` : `Не подходит вашему блоку: в нём ПО ${softwareOf(ecu)}`) : "У подключённой машины нет такого блока") : undefined;
     out.firmware.push({
       id: `fw:${p.id}`,
       shelf: "firmware",
@@ -91,7 +134,7 @@ export function buildShelves(car: Car, ctx: ShelfContext): Record<ShelfId, Shelf
       target: `Блок управления по адресу ${p.target.txId}; подходят версии ПО: ${p.target.softwareNumbers.join(", ")}`,
       how: firmwarePlan(car.make).steps,
       status: p.demo ? "demo" : "ready",
-      statusText: p.demo ? "Демо-пакет" : `Готов к установке, v${p.version}`,
+      statusText: ecuStatus ?? (p.demo ? "Демо-пакет" : `Готов к установке, v${p.version}`),
       fitsAlso: compactCars(alsoCars, car),
       packageId: p.id,
       warnings: ["Перед записью оригинал блока сохраняется на диск, но неподходящий пакет всё равно может испортить блок: проверяйте версию ПО."],
@@ -119,8 +162,8 @@ export function buildShelves(car: Car, ctx: ShelfContext): Record<ShelfId, Shelf
   // ── Интерфейс и экраны ──
   const readyByTheme: Record<string, string> = {};
   for (const p of forCar) if (p.interface?.theme) readyByTheme[p.interface.theme] = p.id;
-  for (const f of interfaceFilesFor(car, "top", readyByTheme).filter((x) => x.fits)) {
-    const sameMake = carsOfMake(car.make).filter((c) => themeFits(THEMES.find((t) => t.id === f.theme.id)!, profileFor(c, "top")).ok);
+  for (const f of interfaceFilesFor(car, trim, readyByTheme).filter((x) => x.fits)) {
+    const sameMake = carsOfMake(car.make).filter((c) => themeFits(THEMES.find((t) => t.id === f.theme.id)!, profileFor(c, trim)).ok);
     out.interface.push({
       id: `if:${f.theme.id}`,
       shelf: "interface",
@@ -166,7 +209,17 @@ export function buildShelves(car: Car, ctx: ShelfContext): Record<ShelfId, Shelf
     { id: "hu:usb", shelf: "headunit", title: `${label}: обновление с USB-флешки`, forWhat: "Для штатных магнитол: файл обновления берётся у производителя или дилера и ставится с флешки.", inCar: ["Магнитола сама предлагает установить файл с флешки"], target: "Магнитола, USB-порт", how: ["В «Приложения и русификация» выберите файл обновления и флешку (FAT32 или exFAT).", "Приложение скопирует файл и проверит его по SHA-256, ничего с флешки не удаляя.", "Безопасно извлеките флешку, вставьте в магнитолу и запустите обновление из её настроек."], status: "guide", statusText: "Инструкция", fitsAlso: allMake },
   );
 
+  for (const shelfId of Object.keys(out) as ShelfId[]) for (const it of out[shelfId]) { const notes = configNotes(shelfId, ctx.config); if (notes.length) it.warnings = [...(it.warnings ?? []), ...notes]; }
   return out;
 }
 
 export const shelfCounts = (s: Record<ShelfId, ShelfItem[]>) => SHELVES.map((x) => ({ id: x.id, title: x.title, n: s[x.id].length }));
+
+/** Блоки подключённой машины, если она совпала с выбранной страницей; иначе null. */
+export function connectedEcusFor(car: Car, scan: VehicleScan | null | undefined): ScannedEcu[] | null {
+  if (!scan) return null;
+  const make = scan.vinOnline?.make ?? scan.vinInfo?.make ?? "";
+  if (!make) return null;
+  const m = matchScannedCar(make, scan.vinOnline?.model, resolveModelYear(scan.vinInfo, scan.vinOnline));
+  return m.some((c) => c.id === car.id) ? scan.ecus : null;
+}

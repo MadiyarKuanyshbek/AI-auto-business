@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ALL_CARS, ALL_MAKES, matchScannedCar, searchCars } from "../src/core/cars";
-import { decodeVinOffline } from "../src/core/vin";
+import { decodeVinOffline, looksLikeVin } from "../src/core/vin";
 import { carLabel } from "../src/core/shelves";
 
 describe("каталог машин для вкладки поиска файлов", () => {
@@ -42,5 +42,11 @@ describe("каталог машин для вкладки поиска файл�
     expect(v.make).toBe("Volkswagen");
     expect(v.modelYear).toBe(2011);
     expect(matchScannedCar(v.make, undefined, v.modelYear).some((c) => c.model === "Golf Mk6")).toBe(true);
+  });
+  it("название машины из 17 знаков не принимается за VIN", () => {
+    for (const c of ALL_CARS) expect(looksLikeVin(`${c.make} ${c.model}`), `${c.make} ${c.model}`).toBe(false);
+    expect(looksLikeVin("WVWZZZ1KZBW123456")).toBe(true);
+    expect(looksLikeVin(" wvwzzz1kzbw123456 ")).toBe(true);
+    expect(looksLikeVin("Toyota Corolla E170")).toBe(false);
   });
 });

@@ -3,7 +3,7 @@ import { Image, Pressable, View } from "react-native";
 import { desktopBridge } from "../transport/desktop";
 import { Badge, Button, Muted, colors } from "./kit";
 
-type Photo = { url: string; title: string; author: string; license: string; page: string };
+type Photo = { url: string; title: string; author: string; license: string; kind?: "interior" | "exterior"; page: string };
 
 /** Настоящие фотографии салона этой модели из Wikimedia Commons (свободные лицензии, указан автор). */
 export function CarPhotos({ make, model }: { make: string; model: string }) {
@@ -34,7 +34,7 @@ export function CarPhotos({ make, model }: { make: string; model: string }) {
   const p = state.photos[Math.min(index, state.photos.length - 1)];
   return (
     <View style={{ gap: 8 }}>
-      <Badge tone="good" text="Фото салона" />
+      <Badge tone={p.kind === "exterior" ? "warn" : "good"} text={p.kind === "exterior" ? "Фото автомобиля (салона этой модели в свободной базе нет)" : "Фото салона"} />
       <View style={{ width: "100%", aspectRatio: 16 / 10, borderRadius: 14, overflow: "hidden", backgroundColor: "#0B0F16" }}>
         <Image source={{ uri: p.url }} accessibilityLabel={p.title} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
       </View>
@@ -49,7 +49,7 @@ export function CarPhotos({ make, model }: { make: string; model: string }) {
       ) : null}
       <Muted>{`${p.title}. Автор: ${p.author}. Лицензия: ${p.license}. Источник: Wikimedia Commons.`}</Muted>
       {p.page ? <Button title="Открыть страницу фото" kind="ghost" onPress={() => void bridge.finder.openUrl(p.page)} /> : null}
-      <Muted>Фото показывает серийный салон этой модели. Что изменит файл, показано в анимации ниже.</Muted>
+      <Muted>{p.kind === "exterior" ? "Это внешний вид модели: фото салона не нашлось. Что изменит файл, показано в анимации ниже." : "Фото показывает серийный салон этой модели. Что изменит файл, показано в анимации ниже."}</Muted>
     </View>
   );
 }

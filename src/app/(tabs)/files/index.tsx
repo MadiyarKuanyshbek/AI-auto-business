@@ -2,10 +2,11 @@ import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { carYears, matchScannedCar, searchCars } from "../../../core/cars";
-import { cleanVin, decodeVinOffline, decodeVinOnline, resolveModelYear, type VinOnline } from "../../../core/vin";
+import { cleanVin, looksLikeVin, decodeVinOffline, decodeVinOnline, resolveModelYear, type VinOnline } from "../../../core/vin";
 import { useSession } from "../../../session";
 import { carLabel } from "../../../core/shelves";
 import { useStore } from "../../../storage/store";
+import { OfflineNote, useOnline } from "../../../ui/useOnline";
 import { Badge, Body, Button, Card, Field, Muted, Screen, colors } from "../../../ui/kit";
 
 /** Вкладка «Поиск файлов»: одна строка поиска. Пишете марку или модель — сразу видны подходящие машины. */
@@ -24,7 +25,7 @@ export default function FilesSearch() {
   const { settings } = useStore().data;
   // VIN вместо названия: 17 знаков распознаются как номер кузова.
   const vin = cleanVin(query);
-  const isVin = vin.length === 17;
+  const isVin = looksLikeVin(query);
   const vinInfo = useMemo(() => (isVin ? decodeVinOffline(vin) : null), [isVin, vin]);
   const [vinOnline, setVinOnline] = useState<{ vin: string; data: VinOnline | null } | null>(null);
   useEffect(() => {
@@ -38,7 +39,14 @@ export default function FilesSearch() {
   }, [isVin, vin, settings.onlineVin]);
   const online = vinOnline && vinOnline.vin === vin ? vinOnline.data : null;
   const vinYear = vinInfo ? resolveModelYear(vinInfo, online) : undefined;
-  const vinCars = useMemo(() => (vinInfo?.make || online?.make ? matchScannedCar(online?.make ?? vinInfo?.make, online?.model, vinYear).slice(0, 40) : []), [vinInfo, online, vinYear]);
+  const vinCars = useMemo(() => {
+    const makes = online?.make ? [online.make] : (vinInfo?.candidates ?? []);
+    const seen = new Set<string>();
+    const out: ReturnType<typeof matchScannedCar> = [];
+    for (const m of makes) for (const c of matchScannedCar(m, online?.model, vinYear)) if (!seen.has(c.id) && (c.make.toLowerCase().includes(m.toLowerCase().split(" ")[0]) || m.toLowerCase().includes(c.make.toLowerCase()))) { seen.add(c.id); out.push(c); }
+    return out.slice(0, 60);
+  }, [vinInfo, online, vinYear]);
+  const isOnline = useOnline();
   const all = useMemo(() => (isVin ? [] : searchCars(query, 400)), [query, isVin]);
   const found = showAll ? all : all.slice(0, 30);
   const recent = useMemo(() => {
@@ -55,6 +63,7 @@ export default function FilesSearch() {
 
   return (
     <Screen>
+      <OfflineNote here="search" />
       <Field label="Марка или модель автомобиля" value={query} onChangeText={(t) => { setQuery(t); setShowAll(false); }} placeholder="название машины (GAC Empow, Golf) или VIN" autoCapitalize="none" autoFocus testID="files-search" />
       {connected && !query.trim() ? (
         <Pressable testID="connected-car" onPress={() => router.push({ pathname: "/files/car", params: { id: connected.id } })} style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.accent, borderRadius: 12, padding: 14, gap: 2 }}>
@@ -73,7 +82,9 @@ export default function FilesSearch() {
           <Card tone={vinInfo.valid ? "good" : "warn"}>
             <Body style={{ fontWeight: "800" }}>{vinInfo.valid ? "VIN распознан" : "VIN введён с ошибкой"}</Body>
             {vinInfo.problem ? <Badge tone="warn" text={vinInfo.problem} /> : null}
-            <Muted>{[`VIN: ${vin}`, vinInfo.make ? `Марка: ${online?.make ?? vinInfo.make}` : "Марку по VIN определить не удалось: введите название машины", online?.model ? `Модель: ${online.model}` : null, vinYear ? `Модельный год: ${vinYear}` : null, vinInfo.region ? `Регион: ${vinInfo.region}` : null, online?.engine || online?.displacementL ? `Двигатель: ${[online?.engine, online?.displacementL ? `${online.displacementL} л` : null, online?.fuel].filter(Boolean).join(", ")}` : null, online?.transmission ? `Коробка: ${online.transmission}` : null, online?.drive ? `Привод: ${online.drive}` : null, online?.plantCountry ? `Страна сборки: ${online.plantCountry}` : null].filter(Boolean).join(" · ")}</Muted>
+            <Muted>{[`VIN: ${vin}`, vinInfo.make ? `Марка: ${online?.make ?? vinInfo.make}` : `Код изготовителя ${vin.slice(0, 3)} не найден в таблице: введите название машины${vinInfo.country ? ` (страна: ${vinInfo.country})` : ""}`, online?.model ? `Модель: ${online.model}` : null, vinYear ? `Модельный год: ${vinYear}` : null, vinInfo.region ? `Регион: ${vinInfo.region}` : null, online?.engine || online?.displacementL ? `Двигатель: ${[online?.engine, online?.displacementL ? `${online.displacementL} л` : null, online?.fuel].filter(Boolean).join(", ")}` : null, online?.transmission ? `Коробка: ${online.transmission}` : null, online?.drive ? `Привод: ${online.drive}` : null, online?.plantCountry ? `Страна сборки: ${online.plantCountry}` : null].filter(Boolean).join(" · ")}</Muted>
+            {vinInfo.country ? <Muted>{`Страна изготовителя: ${vinInfo.country}.${vinInfo.country === "Китай" ? " Код изготовителя показывает завод, а не точную модель: модель выберите из списка ниже." : ""}`}</Muted> : null}
+            {!isOnline ? <Muted>Нет интернета: двигатель, коробка и модель не запрошены. Марка и год определены без сети.</Muted> : null}
             {settings.onlineVin === false ? <Muted>Подробности (двигатель, коробка) не запрашивались: определение по VIN через интернет выключено в настройках.</Muted> : !online ? <Muted>Подробности из интернета пока не получены (нет связи или сервис не знает эту машину).</Muted> : null}
           </Card>
           <Card>
@@ -97,6 +108,7 @@ export default function FilesSearch() {
           <Muted>{`Годы выпуска: ${carYears(c)}`}</Muted>
         </Pressable>
       ))}
+      {!query.trim() ? <Button title="Журнал файлов и оценки источников" kind="ghost" onPress={() => router.push("/files/log")} /> : null}
       {all.length > found.length ? <Button title={`Показать все (${all.length})`} kind="ghost" onPress={() => setShowAll(true)} /> : null}
       {!query.trim() && recent.length > 0 ? (
         <>

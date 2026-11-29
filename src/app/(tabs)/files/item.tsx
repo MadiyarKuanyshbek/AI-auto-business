@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import { ALL_CARS } from "../../../core/cars";
 import { THEMES, profileFor } from "../../../core/interfaces";
-import { SHELVES, buildShelves, carLabel, type AppLibraryEntry, type ShelfItem } from "../../../core/shelves";
+import { SHELVES, buildShelves, carLabel, connectedEcusFor, type AppLibraryEntry, type ShelfItem } from "../../../core/shelves";
 import { classifyUrl } from "../../../core/finder";
 import { useSession } from "../../../session";
 import { useStore } from "../../../storage/store";
@@ -12,6 +12,7 @@ import { CabinPreview } from "../../../ui/CabinPreview";
 import { CarPhotos } from "../../../ui/CarPhotos";
 import { loadAppLibrary } from "../../../ui/appLibrary";
 import { fitQuarantineItem, type ItemFit } from "../../../ui/quarantineFit";
+import { OfflineNote } from "../../../ui/useOnline";
 import { Badge, Body, Button, Card, Empty, H1, H2, Muted, Screen } from "../../../ui/kit";
 
 const STATUS_TONE = { ready: "good", demo: "accent", mockup: "warn", guide: "muted", app: "accent" } as const;
@@ -25,7 +26,8 @@ export default function ItemPage() {
   const { car: carId, item: itemId } = useLocalSearchParams<{ car: string; item: string }>();
   const car = ALL_CARS.find((c) => c.id === carId);
   const bridge = desktopBridge();
-  const { packages, codingPackages } = useSession();
+  const { packages, codingPackages, liveScan } = useSession();
+  const config = useStore().data.carConfigs[carId ?? ""];
   const [library, setLibrary] = useState<AppLibraryEntry[]>([]);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -36,7 +38,7 @@ export default function ItemPage() {
     return () => clearTimeout(t);
   }, [bridge]);
 
-  const shelves = useMemo(() => (car ? buildShelves(car, { packages, codingPackages, appLibrary: library }) : null), [car, packages, codingPackages, library]);
+  const shelves = useMemo(() => (car ? buildShelves(car, { packages, codingPackages, appLibrary: library, config, ecus: connectedEcusFor(car, liveScan) }) : null), [car, packages, codingPackages, library, config, liveScan]);
   const item: ShelfItem | undefined = shelves ? Object.values(shelves).flat().find((i) => i.id === itemId) : undefined;
 
   if (!car) {
@@ -71,6 +73,7 @@ export default function ItemPage() {
 
   return (
     <Screen>
+      <OfflineNote here="item" />
       <Muted>{`${shelfInfo.icon} ${shelfInfo.title}`}</Muted>
       <H1>{item.title}</H1>
       <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
@@ -93,7 +96,7 @@ export default function ItemPage() {
         <Card>
           <H2>Как это будет выглядеть</H2>
           <CarPhotos make={car.make} model={car.model} />
-          <CabinPreview compare profile={profileFor(car, "top")} theme={theme} title={`${label}: ${theme.name}`} />
+          <CabinPreview compare profile={profileFor(car, config?.trim ?? "top")} theme={theme} title={`${label}: ${theme.name}`} />
           <Muted>{item.status === "mockup" ? "Анимация показывает, как изменится вид. Настоящего файла для этой модели пока нет: это показ, а не готовый файл." : "Анимация показывает, как изменится вид после установки."}</Muted>
         </Card>
       ) : null}

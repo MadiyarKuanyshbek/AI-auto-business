@@ -5,12 +5,15 @@ import { ALL_CARS, carYears, matchScannedCar } from "../../../core/cars";
 import { IDENT_DIDS } from "../../../core/uds";
 import { resolveModelYear } from "../../../core/vin";
 import { TRUST_TEXT, buildQueries, classifyUrl, extVerdict } from "../../../core/finder";
-import { SHELVES, buildShelves, carLabel, type AppLibraryEntry, type ShelfId, type ShelfItem } from "../../../core/shelves";
+import { suggestFromVin } from "../../../core/carConfig";
+import { SHELVES, buildShelves, carLabel, connectedEcusFor, matchEcuFiles, type AppLibraryEntry, type ShelfId, type ShelfItem } from "../../../core/shelves";
 import { logEvent } from "../../../liveLog";
 import { useSession } from "../../../session";
 import { useStore } from "../../../storage/store";
 import { desktopBridge, type QuarantineItem } from "../../../transport/desktop";
 import { loadAppLibrary } from "../../../ui/appLibrary";
+import { CarConfigCard } from "../../../ui/CarConfigCard";
+import { OfflineNote, useOnline } from "../../../ui/useOnline";
 import { Badge, Body, Button, Card, Empty, Field, H1, H2, Muted, Screen, colors } from "../../../ui/kit";
 
 const STATUS_TONE = { ready: "good", demo: "accent", mockup: "warn", guide: "muted", app: "accent" } as const;
@@ -25,7 +28,9 @@ export default function CarFiles() {
   const bridge = desktopBridge();
   const { packages, codingPackages, liveScan } = useSession();
   const store = useStore();
-  const { fileLog, sourceRatings } = store.data;
+  const { fileLog, sourceRatings, carConfigs, installs } = store.data;
+  const online = useOnline();
+  const config = car ? carConfigs[car.id] : undefined;
   const [library, setLibrary] = useState<AppLibraryEntry[]>([]);
   const [quarantine, setQuarantine] = useState<QuarantineItem[]>([]);
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -56,7 +61,12 @@ export default function CarFiles() {
     }, [reload]),
   );
 
-  const shelves = useMemo(() => (car ? buildShelves(car, { packages, codingPackages, appLibrary: library }) : null), [car, packages, codingPackages, library]);
+  // Подключённая машина совпала с этой страницей: показываем, что реально стоит в блоках.
+  const connectedEcus = useMemo(() => (car ? connectedEcusFor(car, liveScan) : null), [car, liveScan]);
+  const installed = connectedEcus
+    ? connectedEcus.map((e) => ({ txId: e.txId, name: e.name, lines: IDENT_DIDS.filter((d) => ["softwareNumber", "softwareVersion", "sparePartNumber", "hardwareNumber", "supplierId"].includes(d.key) && e.ident[d.key]).map((d) => `${d.label}: ${e.ident[d.key]}`), matches: matchEcuFiles(e, packages, codingPackages, installs.map((r) => ({ ecuTxId: r.ecuTxId, packageId: r.packageId, version: r.version }))) }))
+    : null;
+  const shelves = useMemo(() => (car ? buildShelves(car, { packages, codingPackages, appLibrary: library, config, ecus: connectedEcus }) : null), [car, packages, codingPackages, library, config, connectedEcus]);
   // Файлы из карантина, привязанные к этой машине (по записи в журнале с тем же SHA-256).
   const mine = useMemo(() => {
     if (!car) return [];
@@ -69,16 +79,6 @@ export default function CarFiles() {
     return quarantine.filter((q) => !boundAny.has(q.sha256));
   }, [fileLog, quarantine]);
   const history = useMemo(() => (car ? fileLog.filter((f) => f.carId === car.id && f.action !== "downloaded").slice(0, 8) : []), [car, fileLog]);
-
-  // Подключённая машина совпала с этой страницей: показываем, что реально стоит в блоках.
-  const installed = (() => {
-    if (!car || !liveScan) return null;
-    const make = liveScan.vinOnline?.make ?? liveScan.vinInfo?.make ?? "";
-    if (!make) return null;
-    const m = matchScannedCar(make, liveScan.vinOnline?.model, resolveModelYear(liveScan.vinInfo, liveScan.vinOnline));
-    if (!m.some((c) => c.id === car.id)) return null;
-    return liveScan.ecus.map((e) => ({ txId: e.txId, name: e.name, lines: IDENT_DIDS.filter((d) => ["softwareNumber", "softwareVersion", "sparePartNumber", "hardwareNumber", "supplierId"].includes(d.key) && e.ident[d.key]).map((d) => `${d.label}: ${e.ident[d.key]}`) }));
-  })();
 
   if (!car || !shelves) {
     return (
@@ -150,8 +150,11 @@ export default function CarFiles() {
 
   return (
     <Screen>
+      <OfflineNote here="car" />
       <H1>{label}</H1>
       <Muted>{`Годы выпуска: ${carYears(car)}. Всё для этой машины разложено по полкам. Нажмите на пункт, чтобы увидеть, для чего он, как будет выглядеть в машине и как ставится.`}</Muted>
+
+      <CarConfigCard config={config} onChange={(c) => store.setCarConfig(car.id, c)} suggestion={connectedEcus ? suggestFromVin(liveScan?.vinOnline) : null} />
 
       {installed ? (
         <View style={{ gap: 8 }}>
@@ -161,6 +164,17 @@ export default function CarFiles() {
             <Card key={e.txId}>
               <Body style={{ fontWeight: "700" }}>{e.name}</Body>
               {e.lines.length ? e.lines.map((l) => <Muted key={l}>{l}</Muted>) : <Muted>Блок не отдал номер ПО (защита или блок не поддерживает чтение).</Muted>}
+              {e.matches.length ? (
+                <View style={{ gap: 4, paddingTop: 6, borderTopWidth: 1, borderTopColor: colors.border }}>
+                  <Body style={{ fontWeight: "700" }}>Файлы для этого блока</Body>
+                  {e.matches.map((m) => (
+                    <View key={m.title} style={{ gap: 2 }}>
+                      <Badge tone={m.state === "wrong-software" ? "bad" : m.state === "current" ? "muted" : "good"} text={m.state === "wrong-software" ? "Не подходит" : m.state === "current" ? "Уже стоит" : m.state === "update" ? "Есть обновление" : "Подходит"} />
+                      <Muted>{`${m.kind === "coding" ? "Кодирование" : "Прошивка"}: ${m.title}. ${m.note}`}</Muted>
+                    </View>
+                  ))}
+                </View>
+              ) : e.lines.length ? <Muted>Для этого блока в библиотеке пакетов ничего нет.</Muted> : null}
             </Card>
           ))}
         </View>
@@ -251,8 +265,8 @@ export default function CarFiles() {
                   </Pressable>
                 ))}
               </View>
-              {buildQueries(SEARCH_KIND[shelf], { make: car.make, model: car.model, year: car.from }).map((q) => (
-                <Button key={q} title={searching === q ? "Ищу…" : q} kind="ghost" disabled={searching !== null} onPress={() => void search(q)} />
+              {buildQueries(SEARCH_KIND[shelf], { make: car.make, model: [car.model, config?.engine].filter(Boolean).join(" "), year: car.from }).map((q) => (
+                <Button key={q} title={searching === q ? "Ищу…" : q} kind="ghost" disabled={searching !== null || !online} onPress={() => void search(q)} />
               ))}
               {error ? <Badge tone="bad" text={error} /> : null}
               {results.map((r) => {

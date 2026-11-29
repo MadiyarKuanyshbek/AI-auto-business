@@ -70,7 +70,7 @@ export type DesktopBridge = {
     addFromDisk(): Promise<{ ok: boolean; item?: QuarantineItem; error?: string }>;
     addLocalForTest(file: string): Promise<{ ok: boolean; item?: QuarantineItem; error?: string }>;
   };
-  photos: { find(make: string, model: string): Promise<{ ok: boolean; photos: { url: string; title: string; author: string; license: string; page: string }[]; error?: string }> };
+  photos: { find(make: string, model: string): Promise<{ ok: boolean; photos: { url: string; title: string; author: string; license: string; kind?: "interior" | "exterior"; page: string }[]; error?: string }> };
   fwbackup: {
     save(data: { vin: string; ecuName: string; txId: string; software: string; pkgId: string; pkgVersion: string; dataBase64: string }): Promise<FirmwareBackupMeta>;
     list(vin?: string): Promise<FirmwareBackupMeta[]>;

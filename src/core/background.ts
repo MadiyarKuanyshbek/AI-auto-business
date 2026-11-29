@@ -81,7 +81,8 @@ export const isObdAdapterName = (name: string) => OBD_NAMES.test(name);
 
 export const MAX_NOTES = 100;
 export const MAX_FOUND_PER_CAR = 60;
-export const SEARCH_EVERY_MS = 30 * 60 * 1000;
+export const INTERVALS_MIN = [15, 30, 60, 120] as const;
+export const DEFAULT_INTERVAL_MIN = 30;
 export const BLUETOOTH_EVERY_MS = 90 * 1000;
 export const NET_EVERY_MS = 45 * 1000;
 

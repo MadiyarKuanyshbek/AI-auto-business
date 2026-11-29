@@ -6,7 +6,7 @@ import { Badge, Button, Muted, colors } from "./kit";
 type Photo = { url: string; title: string; author: string; license: string; kind?: "interior" | "exterior"; page: string };
 
 /** Настоящие фотографии салона этой модели из Wikimedia Commons (свободные лицензии, указан автор). */
-export function CarPhotos({ make, model }: { make: string; model: string }) {
+export function CarPhotos({ make, model, topic }: { make: string; model: string; topic?: "screen" | "interior" }) {
   const bridge = desktopBridge();
   const [state, setState] = useState<{ status: "loading" | "ok" | "none" | "offline"; photos: Photo[] }>({ status: "loading", photos: [] });
   const [index, setIndex] = useState(0);
@@ -16,7 +16,7 @@ export function CarPhotos({ make, model }: { make: string; model: string }) {
     let alive = true;
     const t = setTimeout(() => {
       bridge.photos
-        .find(make, model)
+        .find(make, model, topic)
         .then((r) => alive && setState({ status: !r.ok ? "offline" : r.photos.length ? "ok" : "none", photos: r.photos }))
         .catch(() => alive && setState({ status: "offline", photos: [] }));
     }, 100);
@@ -24,12 +24,12 @@ export function CarPhotos({ make, model }: { make: string; model: string }) {
       alive = false;
       clearTimeout(t);
     };
-  }, [bridge, make, model]);
+  }, [bridge, make, model, topic]);
 
   if (!bridge) return null;
   if (state.status === "loading") return <Muted>Ищу фотографии салона…</Muted>;
   if (state.status !== "ok") {
-    return <Muted>{state.status === "offline" ? "Фотографии не загрузились: нет интернета. Ниже анимация салона." : "Свободных фотографий салона этой модели не нашлось. Ниже анимация салона."}</Muted>;
+    return <Muted>{state.status === "offline" ? "Фотографии не загрузились: нет интернета." : "Свободных фотографий этой модели в открытой базе не нашлось."}</Muted>;
   }
   const p = state.photos[Math.min(index, state.photos.length - 1)];
   return (
@@ -49,7 +49,7 @@ export function CarPhotos({ make, model }: { make: string; model: string }) {
       ) : null}
       <Muted>{`${p.title}. Автор: ${p.author}. Лицензия: ${p.license}. Источник: Wikimedia Commons.`}</Muted>
       {p.page ? <Button title="Открыть страницу фото" kind="ghost" onPress={() => void bridge.finder.openUrl(p.page)} /> : null}
-      <Muted>{p.kind === "exterior" ? "Это внешний вид модели: фото салона не нашлось. Что изменит файл, показано в анимации ниже." : "Фото показывает серийный салон этой модели. Что изменит файл, показано в анимации ниже."}</Muted>
+      <Muted>{topic === "screen" ? "Фото из открытой базы: штатный салон и экран этой модели. Что изменится после установки, показано на экране выше." : p.kind === "exterior" ? "Это внешний вид модели: фото салона не нашлось. Что изменит файл, показано в анимации ниже." : "Фото показывает серийный салон этой модели. Что изменит файл, показано в анимации ниже."}</Muted>
     </View>
   );
 }

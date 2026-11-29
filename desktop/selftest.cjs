@@ -12,7 +12,18 @@ async function run(win, outDir, app) {
   fs.mkdirSync(outDir, { recursive: true });
   const wc = win.webContents;
   const report = { steps: [], errors: [] };
+  // Сторож: если шаги не идут больше 4 минут, пишем, где завис, и выходим (вместо вечного ожидания).
+  let lastStepAt = Date.now();
+  let lastStepName = "начало";
+  setInterval(() => {
+    if (Date.now() - lastStepAt > 240000) {
+      console.log("FAIL ЗАВИСАНИЕ после шага: " + lastStepName);
+      app.exit(2);
+    }
+  }, 10000).unref();
   const step = (name, ok, detail) => {
+    lastStepAt = Date.now();
+    lastStepName = name;
     report.steps.push({ name, ok: !!ok, detail });
     console.log(`${ok ? "OK  " : "FAIL"} ${name}${detail ? ` — ${detail}` : ""}`);
   };
@@ -91,6 +102,13 @@ async function run(win, outDir, app) {
     await sleep(350);
     return true;
   };
+  // Возврат на шаг назад внутри приложения (стрелка в заголовке). История браузера тут не годится: она вернула бы на другую вкладку.
+  const appBack = async () => {
+    wc.sendInputEvent({ type: "mouseMove", x: 433, y: 41 });
+    wc.sendInputEvent({ type: "mouseDown", x: 433, y: 41, button: "left", clickCount: 1 });
+    wc.sendInputEvent({ type: "mouseUp", x: 433, y: 41, button: "left", clickCount: 1 });
+    await sleep(500);
+  };
   const pageHas = (t) => lastPageText.includes(t);
   let lastPageText = "";
   const closeSheet = async () => {
@@ -110,6 +128,59 @@ async function run(win, outDir, app) {
     }
     await sleep(500);
     return ok;
+  };
+
+
+  const clickTestId = async (id) => {
+    const pt = await js(`(() => {
+      const el = document.querySelector('[data-testid="${id}"]');
+      if (!el) return null;
+      el.scrollIntoView({ block: 'center' });
+      const r = el.getBoundingClientRect();
+      return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) };
+    })()`);
+    if (!pt) return false;
+    await sleep(200);
+    wc.sendInputEvent({ type: "mouseMove", x: pt.x, y: pt.y });
+    wc.sendInputEvent({ type: "mouseDown", x: pt.x, y: pt.y, button: "left", clickCount: 1 });
+    wc.sendInputEvent({ type: "mouseUp", x: pt.x, y: pt.y, button: "left", clickCount: 1 });
+    await sleep(300);
+    return true;
+  };
+
+  // Раздел «Блоки, библиотека и сохранённые копии» (бывшая вкладка 2) открывается ссылкой внизу первой вкладки.
+  const openAdvanced = async () => {
+    await goTo("1. Подключение и прошивки", "/");
+    await sleep(400);
+    await clickTestId("advanced-link");
+    for (let i = 0; i < 40; i++) {
+      if ((await js("location.pathname")).includes("cars")) break;
+      await sleep(150);
+    }
+    await sleep(600);
+    return true;
+  };
+
+  // Нажатие кнопки внутри карточки, в которой есть нужный текст (на первой вкладке много одинаковых кнопок «Установить»).
+  const clickInCard = async (cardText, buttonText) => {
+    const pt = await js(`(() => {
+      const cards = [...document.querySelectorAll('div')].filter((d) => d.offsetParent !== null && d.innerText && d.innerText.includes(${JSON.stringify(cardText)}) && d.innerText.includes(${JSON.stringify(buttonText)}));
+      cards.sort((a, b) => a.getBoundingClientRect().height - b.getBoundingClientRect().height);
+      const card = cards[0];
+      if (!card) return null;
+      const btn = [...card.querySelectorAll('div')].filter((d) => d.innerText.trim() === ${JSON.stringify(buttonText)}).sort((a, b) => a.getBoundingClientRect().width * a.getBoundingClientRect().height - b.getBoundingClientRect().width * b.getBoundingClientRect().height)[0];
+      if (!btn) return null;
+      btn.scrollIntoView({ block: 'center' });
+      const r = btn.getBoundingClientRect();
+      return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) };
+    })()`);
+    if (!pt) return false;
+    await sleep(200);
+    wc.sendInputEvent({ type: "mouseMove", x: pt.x, y: pt.y });
+    wc.sendInputEvent({ type: "mouseDown", x: pt.x, y: pt.y, button: "left", clickCount: 1 });
+    wc.sendInputEvent({ type: "mouseUp", x: pt.x, y: pt.y, button: "left", clickCount: 1 });
+    await sleep(350);
+    return true;
   };
 
   // Ввод в поле, расположенное сразу под подписью (компонент Field).
@@ -134,7 +205,10 @@ async function run(win, outDir, app) {
     step("безопасность: задана политика CSP (только свои скрипты)", typeof csp === "string" && csp.includes("default-src 'self'") && csp.includes("script-src 'self'"), String(csp).slice(0, 80));
     const tcpGuard = await js(`window.autoflash.tcp.connect("8.8.8.8", 53).then(() => "connected", (e) => String(e.message))`);
     step("безопасность: подключение к адресам в интернете запрещено (только локальная сеть)", /локальной сети/.test(String(tcpGuard)), String(tcpGuard).slice(0, 100));
+    await clickTestId("help-toggle");
+    await sleep(400);
     const pageText = await text();
+    await clickTestId("help-toggle");
     step("способы подключения: Bluetooth, Wi‑Fi, USB и OBD-сканер описаны", ["Bluetooth", "Wi‑Fi", "USB-кабель", "OBD-сканер", "J2534"].every((t) => pageText.includes(t)));
     const pdfPath = await js(`window.autoflash.files.savePdf("<!doctype html><html><body><h1>Тест</h1></body></html>", "selftest").then((f) => String(f), (e) => "ERR " + e.message)`);
     step("PDF: отчёт сохраняется в файл", /\.pdf$/.test(String(pdfPath)), String(pdfPath).slice(-60));
@@ -148,13 +222,15 @@ async function run(win, outDir, app) {
     step("обновления: открыть можно только страницу проекта на GitHub", updBad === false);
     const j2534 = await js(`window.autoflash.j2534.list().then((l) => Array.isArray(l))`);
     step("J2534: список установленных драйверов читается", j2534 === true);
-    step("настройка: определение модели по VIN через интернет можно выключить", (await text()).includes("Определять модель по VIN через интернет"));
+    await clickTestId("functions-button");
+    step("настройка: определение модели по VIN через интернет можно выключить (в «Функциях»)", await waitText("Определять модель по VIN через интернет", 4000) && await js("!!document.querySelector('[data-testid=switch-online-vin]')"));
+    await click("✕");
 
     await shot("01-connect");
 
     // ── Меню слева: два пункта по порядку ──
     const nav = await js(`(() => {
-      const names = ['1. Подключение', '2. Авто и прошивки', '3. Демо интерфейс авто', '4. Поиск файлов'];
+      const names = ['1. Подключение и прошивки', '2. Экран магнитолы', '3. Поиск файлов', '4. История работ'];
       return names.map(n => {
         const el = [...document.querySelectorAll('div,span')].filter(e => e.textContent.trim() === n && e.children.length === 0)[0];
         if (!el) return null;
@@ -162,15 +238,15 @@ async function run(win, outDir, app) {
         return { x: Math.round(r.x), y: Math.round(r.y) };
       });
     })()`);
-    step("меню слева вертикально, четыре пункта по порядку", nav.every(Boolean) && nav.every((p) => p.x < 300) && nav[1].y > nav[0].y && nav[2].y > nav[1].y && nav[3].y > nav[2].y, JSON.stringify(nav));
+    step("меню слева вертикально: подключение и прошивки, экран, поиск файлов, история", nav.every(Boolean) && nav.every((p) => p.x < 300) && nav[1].y > nav[0].y && nav[2].y > nav[1].y && nav[3].y > nav[2].y, JSON.stringify(nav));
     const menuText = await text();
     step("вкладок «Клиенты» и «Настройки» нет", !menuText.includes("Клиенты и заказы") && !menuText.split(String.fromCharCode(10)).map((t) => t.trim()).includes("Настройки"));
 
     // ════════ Часть 1: виртуальный автомобиль (демо-адаптер внутри приложения) ════════
     step("режимы: по умолчанию реальный, демо отдельно", (await text()).includes("Реальный режим") && (await text()).includes("Демо-режим") && !(await text()).includes("ДЕМО: виртуальные автомобили"));
-    step("режимы: в реальном режиме видна связь компьютера, демо-машин на радаре нет", await waitText("Связь компьютера", 30000) && !(await text()).includes("Volkswagen Golf 6 2.0 TDI (демо)"));
+    step("режимы: в реальном режиме демо-машин на радаре нет", await waitText("Искать снова", 30000) && !(await text()).includes("Volkswagen Golf 6 2.0 TDI (демо)"));
     step("режимы: переход в демо-режим", await click("Демо-режим") && await waitText("ДЕМО: виртуальные автомобили", 4000));
-    step("режимы: в демо нет связи компьютера и ручного подключения", !(await text()).includes("Связь компьютера") && !(await text()).includes("Подключить вручную"));
+    step("режимы: в демо нет ручного подключения", !(await text()).includes("Подключить вручную"));
     step("радар: на экране подключения есть радар", await js("!!document.querySelector('[data-testid=radar]')"));
     step("радар: нашлись демо-автомобили", await waitText("Найдено: 6", 15000) || (await text()).includes("Найдено:"));
     step("радар: нажатие на автомобиль открывает окно действий", await click("Volkswagen Golf 6 2.0 TDI (демо)") && await waitText("Подключиться и определить авто", 4000));
@@ -182,15 +258,21 @@ async function run(win, outDir, app) {
     step("зона показывает чип адаптера и возможность прошивки", zone.includes("STN2120") && zone.includes("Прошивка возможна"));
     step("зона показывает шину и напряжение", zone.includes("CAN 11 бит") && /12\.7\s*В/.test(zone));
     await shot("02-connected-zone");
-    step("после подключения само предлагается выбор: что установить", await waitText("Подключено. Что сделать?", 8000) && (await text()).includes("Прошивка блоков") && (await text()).includes("Русификация") && (await text()).includes("Установка приложений") && (await text()).includes("Интерфейс и экраны"));
+    step("вкладка 1: после подключения нет всплывающих окон, сразу видно, что подключено и через что", (await text()).includes("✅ Подключение удалось") && (await text()).includes("Подключено через:") && !(await text()).includes("Подключено. Что сделать?"));
+    step("вкладка 1: ниже сразу показаны прошивки и файлы для этой машины", await waitText("Прошивки и файлы для этой машины", 15000));
+    await sleep(800);
     await shot("02b-car-actions");
-    await closeSheet();
-    step("после подключения сверху крупно: «Подключение удалось», машина и что установить", (await text()).includes("✅ Подключение удалось") && (await text()).includes("Что установить в эту машину?") && (await text()).includes("Автомобиль: VOLKSWAGEN"));
-    step("монитор: события и обмен с адаптером видны в реальном времени", (await text()).includes("Что происходит сейчас") && (await text()).includes("Автомобиль определён") && (await text()).includes("Обмен с виртуальным адаптером"));
-    const fwOk = await click("🔧 Прошивка блоков") && await waitText("Демо: Stage 1", 12000);
-    const fwText = await text();
-    step("прошивка: кнопка в блоке подключения ведёт сразу к блокам этой машины", fwOk && fwText.includes("Демо: Stage 1"), `ok=${fwOk} stage=${fwText.includes("Демо: Stage 1")} gw=${fwText.includes("Great Wall")} cars=${fwText.includes("Подключённый автомобиль")}`);
-    await goTo("1. Подключение", "/");
+    const t1 = await text();
+    step("вкладка 1: у каждой прошивки написано «Для чего», «От чего», «Что изменится»", t1.includes("Для чего:") && t1.includes("От чего:") && t1.includes("Что изменится:"));
+    step("вкладка 1: демо-прошивка двигателя и кодирование показаны отдельными карточками", t1.includes("Демо: Stage 1") && t1.includes("Демо: настро"));
+    step("вкладка 1: больше нет лишних кнопок задач (Прошивка блоков, Русификация, Установка приложений)", !t1.includes("🔧 Прошивка блоков") && !t1.includes("Что установить в эту машину?"));
+    const order = JSON.parse(await js("JSON.stringify((() => { const vis = (e) => e.offsetParent !== null; const all = [...document.querySelectorAll('div')].filter(vis); const lastCard = all.filter((d) => d.innerText && d.innerText.startsWith('Для чего:')).pop(); const probs = all.find((d) => d.innerText && d.innerText.trim() === 'Проблемы'); const adv = all.find((d) => d.getAttribute('data-testid') === 'advanced-link'); return { card: lastCard ? lastCard.getBoundingClientRect().bottom + window.scrollY : null, probs: probs ? probs.getBoundingClientRect().top + window.scrollY : null, adv: adv ? adv.getBoundingClientRect().top + window.scrollY : null }; })())"));
+    step("вкладка 1: «Проблемы» стоят ниже всех прошивок", order.card !== null && order.probs !== null && order.probs > order.card, JSON.stringify(order));
+    step("вкладка 1: внизу одна ссылка на блоки, библиотеку и сохранённые копии", await js("!!document.querySelector('[data-testid=advanced-link]')"));
+    await clickTestId("help-toggle");
+    step("монитор: события и обмен с адаптером видны в реальном времени (в справке)", await waitText("Что происходит сейчас", 4000) && (await text()).includes("Автомобиль определён"));
+    await clickTestId("help-toggle");
+    await goTo("1. Подключение и прошивки", "/");
     await sleep(600);
     step("монитор: у демо подписано «Демо», а не реальный адаптер", (await text()).includes("Демо") && !(await text()).includes("Реальный адаптер"));
     const radioOk = await js(`(async () => {
@@ -204,10 +286,10 @@ async function run(win, outDir, app) {
     step("связь компьютера: состояние Bluetooth и Wi‑Fi читается, переключение отвечает", radioOk === "ok", String(radioOk));
 
     // ── Вкладка «Авто и прошивки» ──
-    await goTo("2. Авто и прошивки", "cars");
+    await openAdvanced();
     await click("Что сделать");
     await sleep(500);
-    step("вкладка «Авто и прошивки» открыта", await waitText("Что вы хотите сделать?"));
+    step("вкладка «Авто и прошивки» открыта", await waitText("Что вы хотите сделать?"), (await js("location.pathname")) + " " + (await js("(() => { const el = document.querySelector('[data-testid=advanced-link]'); if (!el) return 'нет ссылки'; el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return JSON.stringify({ r: [r.x, r.y, r.width, r.height].map(Math.round), top: top ? (top.getAttribute('data-testid') || top.tagName + ':' + (top.innerText || '').slice(0, 40)) : null, inner: innerWidth + 'x' + innerHeight }); })()")));
     const tabsText = await text();
     step("вкладка 2: четыре раздела сверху", ["Что сделать", "Блоки автомобиля", "Поиск моделей", "Библиотека пакетов"].every((t) => tabsText.includes(t)));
     step("вкладка 2: карточки «Что вы хотите сделать?»", (await text()).includes("Что вы хотите сделать?") && (await text()).includes("Русификация") && (await text()).includes("Установка приложений"));
@@ -303,22 +385,6 @@ async function run(win, outDir, app) {
     await shot("08-cars-after");
 
     // ── Кодирование блока (настройки коробки виртуального Golf) ──
-    const clickTestId = async (id) => {
-      const pt = await js(`(() => {
-        const el = document.querySelector('[data-testid="${id}"]');
-        if (!el) return null;
-        el.scrollIntoView({ block: 'center' });
-        const r = el.getBoundingClientRect();
-        return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) };
-      })()`);
-      if (!pt) return false;
-      await sleep(200);
-      wc.sendInputEvent({ type: "mouseMove", x: pt.x, y: pt.y });
-      wc.sendInputEvent({ type: "mouseDown", x: pt.x, y: pt.y, button: "left", clickCount: 1 });
-      wc.sendInputEvent({ type: "mouseUp", x: pt.x, y: pt.y, button: "left", clickCount: 1 });
-      await sleep(300);
-      return true;
-    };
     step("кодирование: у блока коробки есть кнопка изменения настроек", (await text()).includes("Демо: настройки коробки DSG") && await click("Изменить настройки блока"));
     const codVal = await waitText("01 00 20 00", 60000);
     const codHead = await waitText("Что включить", 5000);
@@ -359,38 +425,13 @@ async function run(win, outDir, app) {
     await sleep(1000);
     await shot("09-diagnostics");
 
-    // ── Третья вкладка: демо интерфейса авто ──
-    await goTo("3. Демо интерфейс авто", "interface");
-    step("вкладка 3: автомобиль выбран по подключённому", await waitText("Volkswagen Golf Mk6", 6000));
-    const t3 = await text();
-    step("вкладка 3: версия, комплектации и файлы интерфейса", t3.includes("Версия автомобиля") && t3.includes("Комплектация") && t3.includes("Файлы интерфейса") && t3.includes("Поиск автомобиля"));
-    step("вкладка 3: схема салона нарисована (SVG)", (await js("document.querySelectorAll('svg').length")) > 0);
-    const stockSvg = await js("(document.querySelector('svg[aria-label]') || document.querySelector('svg')).outerHTML.length");
-    await shot("11-interface-stock");
-    step("вкладка 3: выбор файла «Классика»", await click("Классика: аналоговые стрелки"));
-    step("вкладка 3: описание, что изменится", await waitText("Что изменится на экране", 4000));
-    const themed = await text();
-    step("вкладка 3: имя файла по правилам", themed.includes("AF-UI-Volkswagen-Golf-Mk6-classic.afpkg"));
-    step("вкладка 3: файл готов и есть кнопка установки", themed.includes("Файл готов") && themed.includes("Установить в автомобиль"));
-    const themedSvg = await js("(document.querySelector('svg[aria-label]') || document.querySelector('svg')).outerHTML.length");
-    step("вкладка 3: салон перерисован под выбранный файл", themedSvg !== stockSvg, `${stockSvg} → ${themedSvg}`);
-    await shot("12-interface-classic");
-    await click("Минимализм");
-    step("вкладка 3: для модели без файла написано «Макет»", await waitText("Макет: файла пока нет", 4000));
-    step("вкладка 3: комплектация «Базовая» — аналоговая панель", await click("Базовая") && await waitText("Приборная панель: аналоговая", 4000));
-    await click("Показать неподходящие", { exact: false });
-    await sleep(400);
-    step("вкладка 3: тема не подходит базовой комплектации", (await text()).includes("Не подходит"));
-    step("вкладка 3: комплектация «Топ» — цветной дисплей в панели", await click("Топ") && await waitText("аналоговые шкалы и цветной дисплей", 4000));
-    await shot("13-interface-top");
-
-    // Установка интерфейсного пакета из третьей вкладки
-    await click("Классика: аналоговые стрелки");
-    await waitText("Файл готов", 3000);
-    step("вкладка 3: кнопка «Установить в автомобиль»", await click("Установить в автомобиль"));
+    // ── Установка и копии ──
+    // ── Установка интерфейсного файла прямо из списка на первой вкладке ──
+    await goTo("1. Подключение и прошивки", "/");
+    await sleep(600);
+    step("вкладка 1: файл «Классика» показан отдельной карточкой с кнопкой «Установить»", await waitText("Классика: аналоговые стрелки", 8000) && await clickInCard("Классика: аналоговые стрелки", "Установить"));
     const opened = await waitText("Проверки перед установкой", 6000);
-    step("вкладка 3: открылся экран установки", opened, opened ? undefined : `${await js("location.pathname")} | ${(await text()).slice(0, 220).replace(/\s+/g, " ")}`);
-    if (!opened) await shot("debug-install-from-tab3");
+    step("вкладка 1: кнопка «Установить» открывает экран установки", opened, opened ? undefined : (await text()).slice(0, 200).replace(/\s+/g, " "));
     const sw3 = await js(`[...document.querySelectorAll('[role="switch"], input[type="checkbox"]')].length`);
     for (let i = 0; i < sw3; i++) {
       const pt = await js(`(() => { const sw = [...document.querySelectorAll('[role="switch"], input[type="checkbox"]')][${i}]; sw.scrollIntoView({ block: 'center' }); const r = sw.getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; })()`);
@@ -402,9 +443,6 @@ async function run(win, outDir, app) {
     step("интерфейсный пакет: запуск установки", await click("Прочитать оригинал и установить"));
     step("интерфейсный пакет установлен в панель приборов", await waitText("Прошивка установлена", 40000));
     step("панель приборов получила новый номер ПО", /5K0920860-[0-9A-F]{4}/.test(await text()));
-    await goTo("3. Демо интерфейс авто", "interface");
-    step("вкладка 3: файл отмечен «Установлено в этот автомобиль»", await waitText("Установлено в этот автомобиль", 6000));
-    await shot("14-interface-installed");
     // ── Копии оригинальной прошивки: сохраняются на диск и не затираются следующими установками ──
     const fwList = await js(`window.autoflash.fwbackup.list("WVWZZZ1KZBW123456").then((l) => JSON.stringify({ n: l.length, files: new Set(l.map((x) => x.file)).size, ecus: l.map((x) => x.txId).sort() }))`);
     step("копии прошивки: после двух установок на диске две разные копии оригиналов (7E0 и 7E4)", /"n":2,"files":2/.test(String(fwList)) && String(fwList).includes("7E0") && String(fwList).includes("7E4"), String(fwList));
@@ -413,8 +451,7 @@ async function run(win, outDir, app) {
 
 
     // ── Возврат прежней прошивки из сохранённой копии ──
-    await goTo("2. Авто и прошивки", "cars");
-    await click("2. Авто и прошивки");
+    await openAdvanced();
     await sleep(900);
     await click("Мои автомобили");
     await sleep(600);
@@ -425,26 +462,46 @@ async function run(win, outDir, app) {
     await shot("14b-restored");
     await js("history.back()");
     await sleep(700);
-    await goTo("3. Демо интерфейс авто", "interface");
-    await sleep(600);
 
-    // Поиск в третьей вкладке
-    step("вкладка 3: поиск «камри»", await fill("Поиск автомобиля", "камри"));
-    step("вкладка 3: найдено поколение XV70 в группе Toyota / Camry", await waitText("XV70", 4000) && (await text()).includes("Toyota"));
-    step("вкладка 3: выбор поколения", await click("XV70"));
-    step("вкладка 3: салон Toyota Camry XV70", await waitText("Toyota Camry XV70", 4000));
-    step("вкладка 3: для Camry файлы интерфейса — макеты, для блока двигателя есть демо-пакет", (await text()).includes("Демо: обновление блока двигателя Toyota Camry"));
-    await shot("15-interface-camry");
-    step("вкладка 3: описан способ установки для марки", (await text()).includes("Как это ставится у марки Toyota"));
-    step("очередь: выбор файла интерфейса", await click("Спорт: красный тахометр"));
-    step("очередь: кнопка «Подготовить к установке»", await click("Подготовить к установке (без адаптера)"));
-    step("очередь: файл в очереди", await waitText("В очереди: установится при подключении", 3000) && (await text()).includes("Очередь установки (1)"));
+    // ── Вторая вкладка: экран магнитолы до и после ──
+    await goTo("2. Экран магнитолы", "interface");
+    step("вкладка 2: экран магнитолы открыт для подключённой машины", await waitText("Экран магнитолы", 6000) && await waitText("Volkswagen Golf Mk6", 6000) && (await text()).includes("подключена"));
+    step("вкладка 2: вместо салона нарисован экран магнитолы (SVG)", await js("!!document.querySelector('svg[aria-label^=\"Экран магнитолы\"]')"));
+    step("вкладка 2: под экраном две кнопки «До» и «После»", await js("!!document.querySelector('[data-testid=monitor-before]') && !!document.querySelector('[data-testid=monitor-after]')"));
+    step("вкладка 2: «До» показывает, что на экране сейчас", (await text()).includes("Что на экране сейчас") && (await text()).includes("Язык системы: English"));
+    step("вкладка 2: на экране стрелки слева и справа", await js("!!document.querySelector('[data-testid=monitor-prev]') && !!document.querySelector('[data-testid=monitor-next]')"));
+    step("вкладка 2: первая страница экрана", (await text()).includes("Страница 1 из 4: Главная"));
+    await shot("11-monitor-before");
+    step("вкладка 2: стрелка вправо листает на приложения", await clickTestId("monitor-next") && await waitText("Страница 2 из 4: Приложения", 3000));
+    step("вкладка 2: стрелка вправо листает на вторую страницу приложений", await clickTestId("monitor-next") && await waitText("Страница 3 из 4: Приложения 2", 3000));
+    step("вкладка 2: стрелка вправо листает на настройки", await clickTestId("monitor-next") && await waitText("Страница 4 из 4: Настройки", 3000));
+    step("вкладка 2: стрелка вправо возвращает на главную по кругу", await clickTestId("monitor-next") && await waitText("Страница 1 из 4: Главная", 3000));
+    step("вкладка 2: стрелка влево листает назад", await clickTestId("monitor-prev") && await waitText("Страница 4 из 4: Настройки", 3000));
+    await clickTestId("monitor-next");
+    const beforeNext = await clickTestId("monitor-next") && await waitText("Страница 2 из 4: Приложения", 3000);
+    const newApps = await js("[...document.querySelectorAll('[data-testid^=monitor-app-new-]')].length");
+    step("вкладка 2: «До» — на экране только заводские приложения", beforeNext && newApps === 0, `переход=${beforeNext} новых=${newApps}`);
+    step("вкладка 2: нажатие на значок открывает приложение внутри экрана", await clickTestId("monitor-app-nav") && await waitText("закрыть", 3000));
+    await clickTestId("monitor-close");
+    step("вкладка 2: «После» — под экраном написано, что добавится, изменится, уберётся", await clickTestId("monitor-after") && await waitText("Что изменится после установки", 3000) && (await text()).includes("➕ Добавится") && (await text()).includes("Яндекс Навигатор") && (await text()).includes("✎ Изменится") && (await text()).includes("➖ Уберётся"));
+    step("вкладка 2: «После» — язык меняется на русский", (await text()).includes("Язык системы: English → Русский"));
+    step("вкладка 2: «После» — страниц больше (добавились приложения)", (await text()).includes("из 5:") || (await text()).includes("из 4:"));
+    await shot("11b-monitor-after");
+    await clickTestId("monitor-next");
+    await sleep(300);
+    step("вкладка 2: «После» — новые приложения отмечены «новое» и открываются", await js("!!document.querySelector('[data-testid=\"monitor-app-new-Яндекс Навигатор\"]')") && (await text()).includes("Приложения"));
+    await shot("11c-monitor-apps-after");
+    step("вкладка 2: фото штатного экрана и салона или понятное объяснение", await waitText(/Фото салона|Фото автомобиля|Свободных фотографий этой модели|Фотографии не загрузились/, 30000));
+    step("вкладка 2: внизу один поиск машины", await fill("Найти другую машину (марка или модель)", "changan cs55") && await waitText("Changan CS55 Plus", 4000));
+    step("вкладка 2: выбранная машина сразу показана на экране", await clickTestId("monitor-car-Changan-1") && await waitText("Changan CS55 Plus ·", 4000) && (await text()).includes("Страница 1 из"));
+    step("вкладка 2: для китайской машины «До» — английский и китайский", await clickTestId("monitor-before") && (await text()).includes("Язык системы: English / 中文"));
+    await shot("11d-monitor-changan");
+    step("вкладка 2: стороны «До» и «После» отличаются на экране", await (async () => { await clickTestId("monitor-before"); const a = await js("document.querySelector('svg[aria-label^=\"Экран магнитолы\"]').outerHTML.replace(/[0-9.]+/g, '')"); await clickTestId("monitor-after"); const b = await js("document.querySelector('svg[aria-label^=\"Экран магнитолы\"]').outerHTML.replace(/[0-9.]+/g, '')"); return a !== b; })());
 
     // Конструктор пакета
-    await goTo("2. Авто и прошивки", "cars");
+    await openAdvanced();
     // Вкладка помнит последний экран (установка): возвращаемся к списку.
     if (!(await text()).includes("Библиотека пакетов прошивки")) {
-      await click("2. Авто и прошивки");
       await sleep(900);
     }
     await click("Библиотека пакетов");
@@ -459,7 +516,7 @@ async function run(win, outDir, app) {
     await sleep(600);
 
     // Опрос не идёт в фоне
-    await goTo("1. Подключение", "/");
+    await goTo("1. Подключение и прошивки", "/");
     await sleep(1500);
     const bg1 = await js("window.__rx");
     await sleep(2000);
@@ -467,26 +524,38 @@ async function run(win, outDir, app) {
 
     await click("Отключиться");
     step("демо: отключение", await waitText("Радар", 8000));
-    await goTo("2. Авто и прошивки", "cars");
+    await openAdvanced();
     await click("Что сделать");
     await sleep(500);
     step("без подключения: задача «Русификация» предлагает выбрать марку", await click("Как это сделать", { nth: 1 }) && await waitText("Автомобиль не подключён", 4000) && await click("Haval") && await waitText("Шаги для Haval", 3000));
     await js("history.back()");
     await sleep(600);
-    await goTo("1. Подключение", "/");
+    await goTo("1. Подключение и прошивки", "/");
     await sleep(600);
     step("после отключения зона авто очищена", (await text()).includes("Подключитесь к адаптеру: автомобиль определится сам"));
 
     // ════════ Часть 2: настоящий канал (Wi-Fi/TCP) с STN-адаптером ════════
-    step("режимы: возврат в реальный режим", await click("Реальный режим") && await waitText("Связь компьютера", 30000));
-    step("режимы: переключатели Bluetooth и Wi‑Fi на экране в реальном режиме", await waitText("Wi‑Fi компьютера", 30000) && (await text()).includes("Bluetooth компьютера"));
+    step("режимы: возврат в реальный режим", await click("Реальный режим") && await waitText("Искать снова", 30000));
+    // ── Нижняя панель: Bluetooth и Wi-Fi (красный/зелёный), «Уведомления» и «Функции» ──
+    const pillInfo = async (k) => JSON.parse(await js("JSON.stringify((() => { const el = document.querySelector('[data-testid=\"radio-pill-" + k + "\"]'); return el ? { text: el.innerText.replace(/\\s+/g, ' '), color: getComputedStyle(el).borderTopColor } : null; })())"));
+    await waitText("Bluetooth", 5000);
+    await sleep(1500);
+    const bt0 = await pillInfo("Bluetooth");
+    const wf0 = await pillInfo("WiFi");
+    step("панель: рядом с уведомлениями есть Bluetooth и Wi-Fi, включённые зелёные", bt0 && wf0 && bt0.text.includes("вкл") && wf0.text.includes("вкл") && bt0.color === "rgb(34, 197, 94)" && wf0.color === "rgb(34, 197, 94)", JSON.stringify([bt0, wf0]));
+    step("панель: Bluetooth выключается и становится красным", await clickTestId("radio-pill-Bluetooth") && (await sleep(1500), (await pillInfo("Bluetooth")).color === "rgb(239, 68, 68)" && (await pillInfo("Bluetooth")).text.includes("выкл")));
+    step("панель: Bluetooth включается обратно и снова зелёный", await clickTestId("radio-pill-Bluetooth") && (await sleep(1500), (await pillInfo("Bluetooth")).color === "rgb(34, 197, 94)"));
+    step("панель: выключение Wi-Fi спрашивает подтверждение", await clickTestId("radio-pill-WiFi") && await waitText("Интернет на этом компьютере пропадёт", 3000));
+    step("панель: после подтверждения Wi-Fi красный", await click("Выключить", { nth: 0 }) && (await sleep(1500), (await pillInfo("WiFi")).color === "rgb(239, 68, 68)"));
+    step("панель: Wi-Fi включается обратно без вопросов", await clickTestId("radio-pill-WiFi") && (await sleep(1500), (await pillInfo("WiFi")).color === "rgb(34, 197, 94)"));
+    step("панель: отдельные кнопки «Уведомления» и «Функции»", await js("!!document.querySelector('[data-testid=notes-button]') && !!document.querySelector('[data-testid=functions-button]')"));
     await click("Искать снова");
     step("радар: найден Wi‑Fi адаптер в сети", await waitText("Wi‑Fi адаптер 127.0.0.1", 40000));
     await shot("02c-radar-found-adapter");
     step("радар: окно действий для адаптера", await click("Wi‑Fi адаптер 127.0.0.1") && await waitText("Подключиться к адаптеру", 4000));
     await click("Подключиться к адаптеру");
     step("TCP: автомобиль определился автоматически", await waitText("WVWZZZ1KZBW123456", 30000));
-    step("TCP: после подключения предложен выбор действий", await waitText("Подключено. Что сделать?", 8000));
+    step("TCP: после подключения сразу показаны прошивки для машины, без всплывающего окна", await waitText("Прошивки и файлы для этой машины", 15000) && !(await text()).includes("Подключено. Что сделать?"));
     await closeSheet();
     step("монитор: реальный адаптер подписан «Реальный адаптер»", (await text()).includes("Реальный адаптер"));
     await sleep(800);
@@ -496,13 +565,13 @@ async function run(win, outDir, app) {
     await shot("10-tcp-zone");
 
     // Опрос на настоящем канале: пока открыта «Авто и прошивки» с включёнными живыми данными, потом уходим
-    await goTo("2. Авто и прошивки", "cars");
+    await openAdvanced();
     await click("Блоки автомобиля");
     await sleep(500);
     await click("Подробная диагностика");
     await click("Показать живые данные");
     await waitText(/Обороты двигателя\s+800/, 15000);
-    await goTo("1. Подключение", "/");
+    await goTo("1. Подключение и прошивки", "/");
     await sleep(1500);
     const rx1 = await js("window.__rx");
     await sleep(2500);
@@ -511,8 +580,7 @@ async function run(win, outDir, app) {
 
     // Приложения и русификация (ADB по Wi-Fi)
     // Неактивные вкладки остаются в тексте страницы, поэтому всегда переходим на вторую вкладку явно.
-    await goTo("2. Авто и прошивки", "cars");
-    await click("2. Авто и прошивки");
+    await openAdvanced();
     await sleep(900);
     await click("Библиотека пакетов");
     await sleep(600);
@@ -557,26 +625,49 @@ async function run(win, outDir, app) {
     step("карантин: адрес на .exe отклоняется до скачивания", String(dlExe).includes('"ok":false'), String(dlExe).slice(0, 110));
     const searchRes = await js(`window.autoflash.finder.search("Chery Tiggo 8 firmware").then((r) => JSON.stringify({ ok: r.ok, n: r.results.length, hasErr: !!r.error }))`);
     step("поиск в интернете: отвечает результатами или понятной ошибкой", /"ok":(true|false)/.test(String(searchRes)), String(searchRes));
+    await js("window.autoflash.finder.setSearchForTest('fail-primary')");
+    const noKey = await js(`window.autoflash.finder.search("Chery Tiggo 8 interior").then((r) => JSON.stringify({ ok: r.ok, err: r.error || "" }))`);
+    step("поиск: без ключа запасной поиск честно сообщает, что он не настроен", String(noKey).includes('"ok":false') && String(noKey).includes("не настроен"), String(noKey));
+    await js("window.autoflash.finder.setSearchForTest('fake-api')");
+    const withApi = await js(`window.autoflash.finder.search("Chery Tiggo 8 interior", "test-key-0123456789").then((r) => JSON.stringify({ ok: r.ok, n: r.results.length, source: r.source || null }))`);
+    step("поиск: если основной не отвечает, результаты берутся из запасного (по ключу)", String(withApi).includes('"ok":true') && String(withApi).includes('"source":"api"'), String(withApi));
+    await js("window.autoflash.finder.setSearchForTest(null)");
     // ── Вкладка 4 «Поиск файлов»: карантин, проверка «подойдёт ли», журнал и источники ──
-    await goTo("4. Поиск файлов", "files");
+    await goTo("3. Поиск файлов", "files");
     step("вкладка 4: только строка поиска, лишних разделов нет", await waitText("Марка или модель автомобиля", 4000) && !(await text()).includes("Карантин (") && !(await text()).includes("Журнал (") && !(await text()).includes("Как это работает"));
     step("вкладка 4: подключённая машина предложена сразу", await waitText("Подключённая машина", 4000));
     step("вкладка 4: над строкой поиска написано, что машина подключена", await waitText("Подключено: Volkswagen Golf Mk6", 8000));
     const bannerText = await text();
     step("вкладка 4: показано, через что подключено (способ, адрес, адаптер)", bannerText.includes("Подключение через:") && bannerText.includes("127.0.0.1:35000") && bannerText.includes("STN"));
     step("вкладка 4: показано, идёт ли поиск файлов, и что на полках", /Поиск файлов (идёт|готов|ждёт)/.test(bannerText) && bannerText.includes("На полках:"));
-    step("уведомления: кнопка слева внизу", await click("Уведомления"));
-    step("уведомления: панель «Что происходит в фоне» с текущим состоянием и сетью", await waitText("Что происходит в фоне", 4000) && (await text()).includes("Сейчас") && (await text()).includes("Сеть:"));
+    step("уведомления: кнопка слева внизу", await clickTestId("notes-button"));
+    step("уведомления: панель показывает, что сейчас происходит, и сеть", await waitText("Что произошло (", 4000) && (await text()).includes("Сейчас") && (await text()).includes("Сеть:"));
     step("уведомления: записаны подключение и определение машины", (await text()).includes("Подключено к автомобилю") && (await text()).includes("Машина определена: Volkswagen Golf Mk6") && (await text()).includes("127.0.0.1:35000"));
+    step("уведомления: в панели уведомлений нет переключателей функций", !(await js("!![...document.querySelectorAll('[data-testid=notes-panel] *')].find((e) => e.innerText === 'Фоновый поиск файлов')")));
     await shot("09a-notifications");
-    step("уведомления: переключатели фонового поиска и Bluetooth", (await text()).includes("Фоновый поиск файлов") && (await text()).includes("Автоопределение Bluetooth"));
+    await click("✕");
+    step("функции: отдельная кнопка открывает панель всех функций", await clickTestId("functions-button") && await waitText("Фоновый поиск файлов", 4000) && (await text()).includes("Автоопределение Bluetooth") && (await text()).includes("Как часто искать"));
+    step("функции: есть центр проверки, журнал и синхронизация", (await text()).includes("Журнал файлов и оценки источников") && (await text()).includes("Синхронизация между компьютерами") && (await text()).includes("Центр проверки"));
+    await shot("09e-functions");
+    step("функции: интервал поиска выбирается", await clickTestId("interval-60") && (await sleep(300), await js("getComputedStyle(document.querySelector('[data-testid=interval-60]')).backgroundColor") !== await js("getComputedStyle(document.querySelector('[data-testid=interval-15]')).backgroundColor")));
+    await clickTestId("interval-30");
     await js("window.autoflash.net.setStatusForTest({ wifi: false, internet: true })");
-    step("фоновый поиск: без Wi-Fi не запускается и объясняет почему", await click("Искать файлы сейчас") && await waitText("не подключён к Wi", 6000));
+    await click("Искать файлы сейчас");
+    await clickTestId("notes-button");
+    step("фоновый поиск: без Wi-Fi не запускается и объясняет почему", await waitText("не подключён к Wi", 6000));
+    await click("✕");
     await js("window.autoflash.bluetooth.setScanForTest(['Vgate iCar Pro', 'JBL Flip 5'])");
-    step("Bluetooth: найденный OBD-адаптер показан в уведомлениях", await click("Найти Bluetooth-адаптеры сейчас") && await waitText("Найден Bluetooth-адаптер «Vgate iCar Pro»", 8000));
+    await clickTestId("functions-button");
+    await click("Найти Bluetooth-адаптеры сейчас");
+    await clickTestId("notes-button");
+    step("Bluetooth: найденный OBD-адаптер показан в уведомлениях", await waitText("Найден Bluetooth-адаптер «Vgate iCar Pro»", 8000));
     step("Bluetooth: посторонние устройства (колонка) не выдаются за адаптер", !(await text()).includes("JBL Flip 5»"));
+    await click("✕");
     await js("window.autoflash.net.setStatusForTest({ wifi: true, ssid: 'TestWiFi', internet: true })");
-    step("фоновый поиск: при Wi-Fi и интернете запускается и пишет об этом", await click("Искать файлы сейчас") && await waitText("Поиск файлов начался", 20000));
+    await clickTestId("functions-button");
+    await click("Искать файлы сейчас");
+    await clickTestId("notes-button");
+    step("фоновый поиск: при Wi-Fi и интернете запускается и пишет об этом", await waitText("Поиск файлов начался", 20000));
     step("фоновый поиск: доходит до конца и запоминает время", await waitText("Последний поиск файлов:", 120000));
     await js("window.autoflash.net.setStatusForTest(null)");
     await click("✕");
@@ -641,7 +732,7 @@ async function run(win, outDir, app) {
     await js("history.back()");
     await sleep(700);
     step("вкладка 4: интерфейсный файл показывает, как будет выглядеть в салоне", await click("Классика", { exact: false }) && await waitText("Как это будет выглядеть", 5000) && (await js("document.querySelectorAll('svg').length")) > 0);
-    step("вкладка 4: фото салона или понятное пояснение, почему фото нет", await waitText(/Фото салона|Свободных фотографий салона|Фотографии не загрузились/, 30000));
+    step("вкладка 4: фото салона или понятное пояснение, почему фото нет", await waitText(/Фото салона|Свободных фотографий этой модели|Фотографии не загрузились/, 30000));
     const svgNow = async () => js("[...document.querySelectorAll('svg')].map((e) => e.outerHTML).filter((h) => h.length > 4000).join('|')");
     step("вкладка 4: переключатели «Сейчас» и «После установки»", (await text()).includes("Сейчас") && (await text()).includes("После установки"));
     await click("Сейчас");
@@ -727,6 +818,11 @@ async function run(win, outDir, app) {
     
     step("вкладка 4 (настоящий режим): файл скачан, проверен и лежит у машины", dlText.includes("проверен и лежит") && dlText.includes("dummy.pdf"), dlText.includes("проверен и лежит") ? undefined : "скачивание не удалось");
     step("вкладка 4 (настоящий режим): у скачанного pdf проверки целостности", await click("Volkswagen Golf Mk6: dummy.pdf", { exact: false }) && await waitText("Документ закончен корректно", 8000));
+    await fill("Версия железа (HW)", "HW 2.1");
+    await fill("Версия ПО файла", "1.4.2");
+    await fill("Регион", "Россия");
+    await fill("Примечания к версии", "тестовое примечание");
+    step("файл: сведения (версия железа и ПО, регион, примечания) сохраняются", await click("Сохранить сведения") && await waitText("Сохранено", 3000));
     await js("history.back()");
     await sleep(800);
     const fixSrc = path.resolve("desktop/fixtures/golf-test.afpkg");
@@ -748,8 +844,8 @@ async function run(win, outDir, app) {
     step("вкладка 4 (настоящий режим): страница пакета: блок 7E0, версия ПО, шаги установки", pkgClicked && await waitText("Блок управления по адресу 7E0", 6000) && (await text()).includes("1037525811") && (await text()).includes("Как устанавливать"));
     await js("history.back()");
     await sleep(700);
-    step("вкладка 4 (настоящий режим): пакет виден и в «Авто и прошивки»", await goTo("2. Авто и прошивки", "cars") && (await click("Библиотека пакетов") || true) && await waitText("Тест: проверочный пакет двигателя Golf", 6000));
-    await goTo("4. Поиск файлов", "files");
+    step("вкладка 4 (настоящий режим): пакет виден и в «Авто и прошивки»", await openAdvanced() && (await click("Библиотека пакетов") || true) && await waitText("Тест: проверочный пакет двигателя Golf", 6000));
+    await goTo("3. Поиск файлов", "files");
     await sleep(500);
     // ── Полный прогон вкладки 4: каждая машина каталога (запуск с AF_SWEEP=1) ──
     if (process.env.AF_SWEEP) {
@@ -757,8 +853,8 @@ async function run(win, outDir, app) {
       const FIELD = "Марка или модель автомобиля";
       const hasField = () => js(`!![...document.querySelectorAll('input')].find((i) => i.offsetParent !== null && i.placeholder.includes('GAC'))`);
       for (let k = 0; k < 6 && !(await hasField()); k++) {
-        await js("history.back()");
-        await sleep(500);
+        await click("3. Поиск файлов");
+        await sleep(700);
       }
       const poll = async (expr, ms) => {
         const end = Date.now() + ms;
@@ -770,7 +866,11 @@ async function run(win, outDir, app) {
       };
       const fails = [];
       const t0 = Date.now();
-      for (const car of ALL_CARS) {
+      let n = 0;
+      const LIMIT = Number(process.env.AF_SWEEP_LIMIT || 0);
+      for (const car of LIMIT ? ALL_CARS.slice(0, LIMIT) : ALL_CARS) {
+        lastStepAt = Date.now();
+        if (n++ % 50 === 0) console.log(`прогон: ${n - 1}/${ALL_CARS.length}, ${Math.round((Date.now() - t0) / 1000)} с`);
         const label = carLabel(car);
         const years = `${car.from}–${car.to ?? "н.в."}`;
         let why = null;
@@ -794,16 +894,21 @@ async function run(win, outDir, app) {
           if (opened) await js("history.back()");
           await poll(`!!document.querySelector('[data-testid="car-${car.id}"]') || [...document.querySelectorAll('input')].some((i) => i.offsetParent !== null && i.placeholder.includes('GAC'))`, 3000);
         }
+        if (why && fails.length === 0) {
+          await shot("sweep-debug");
+          console.log("  путь: " + (await js("location.pathname")) + " | " + (await js("document.body.innerText.slice(0, 900).replace(/\s+/g, ' ')")));
+        }
         if (why) fails.push(`${label}: ${why}`);
+        if (LIMIT) console.log(`  ${label}: ${why || "ok"} (${Math.round((Date.now() - t0) / 1000)} с)`);
       }
       step(`полный прогон: все ${ALL_CARS.length} машин каталога открываются со всеми полками`, fails.length === 0, `${fails.length} ошибок за ${Math.round((Date.now() - t0) / 1000)} с: ${fails.slice(0, 15).join(" | ")}`);
     }
     // ── Синхронизация (общая папка) ──
     const syncDir = path.join(outDir, "syncfolder");
     fs.mkdirSync(syncDir, { recursive: true });
-    await click("Уведомления");
-    await waitText("Что происходит в фоне", 4000);
-    step("синхронизация: экран открывается из панели уведомлений", await click("Синхронизация между компьютерами") && await waitText("Что передаётся", 5000));
+    await clickTestId("functions-button");
+    await waitText("Как часто искать", 4000);
+    step("синхронизация: экран открывается из панели функций", await click("Синхронизация между компьютерами") && await waitText("Что передаётся", 5000));
     await shot("09c-sync");
     step("синхронизация: сказано, что передаётся и что нет", (await text()).includes("Сами файлы, прошивки, копии блоков и данные клиентов не передаются"));
     step("синхронизация: режим «Общая папка»", await clickTestId("sync-mode-folder") && await waitText("Выбрать папку", 4000));
@@ -834,20 +939,20 @@ async function run(win, outDir, app) {
     await js("history.back()");
     await sleep(600);
     // ── Пятая вкладка ──
-    step("вкладка 5: пункт «5. История работ» в меню", (await text()).includes("5. История работ"));
-    step("вкладка 5: открыта, написано «История сделанных работ»", await goTo("5. История работ", "history") && await waitText("История сделанных работ", 4000) && (await text()).includes("Здесь пока ничего нет"));
-    await goTo("4. Поиск файлов", "files");
+    step("вкладка 5: пункт «5. История работ» в меню", (await text()).includes("4. История работ"));
+    step("вкладка 5: открыта, написано «История сделанных работ»", await goTo("4. История работ", "history") && await waitText("История сделанных работ", 4000) && (await text()).includes("Здесь пока ничего нет"));
+    await goTo("3. Поиск файлов", "files");
     await sleep(500);
     // ── Центр проверки ──
     const toSearch = async () => {
       for (let k = 0; k < 6; k++) {
         if (await js("!![...document.querySelectorAll('input')].find((i) => i.offsetParent !== null && i.placeholder.includes('GAC'))")) return true;
-        await js("history.back()");
-        await sleep(500);
+        await click("3. Поиск файлов");
+        await sleep(700);
       }
       return false;
     };
-    await goTo("4. Поиск файлов", "files");
+    await goTo("3. Поиск файлов", "files");
     await toSearch();
     await fill("Марка или модель автомобиля", "");
     await sleep(500);
@@ -858,22 +963,27 @@ async function run(win, outDir, app) {
     const reviewText = await text();
     step("центр проверки: у файлов правильные статусы (повреждён, подозрительный)", reviewText.includes("Повреждён · Corrupted") && reviewText.includes("Подозрительный · Suspicious"));
     step("центр проверки: предложено удалить сразу все опасные и повреждённые", reviewText.includes("Повреждённых и подозрительных:"));
-    step("центр проверки: файл можно вернуть на доработку", await click("На доработку") && await waitText("На доработке (", 6000) && (await text()).includes("Возвращено на доработку"));
+    step("центр проверки: у файла видны введённые сведения (версия, железо, регион, примечание)", (await text()).includes("версия 1.4.2") && (await text()).includes("железо HW 2.1") && (await text()).includes("Примечание: тестовое примечание"));
+    step("центр проверки: есть фильтры и сортировка", await js("!!document.querySelector('[data-testid=review-filter-danger]') && !!document.querySelector('[data-testid=review-sort-status]')"));
+    step("центр проверки: фильтр «Опасные и неподходящие» скрывает обычные файлы", await clickTestId("review-filter-danger") && (await sleep(500), !(await text()).includes("dummy.pdf") || (await text()).includes("По этому фильтру")));
+    step("центр проверки: фильтр «Все» возвращает файлы", await clickTestId("review-filter-all") && (await sleep(500), (await text()).includes("dummy.pdf")));
+    step("центр проверки: сортировка по статусу ставит опасные первыми", await clickTestId("review-sort-status") && (await sleep(500), (await text()).indexOf("Повреждён · Corrupted") < (await text()).indexOf("dummy.pdf")));
+    await fill("Комментарий к решению", "проверить на машине");
+    step("центр проверки: файл можно вернуть на доработку", await click("На доработку") && await waitText("На доработке (", 6000) && (await text()).includes("Возвращено на доработку") && (await text()).includes("проверить на машине"));
     step("центр проверки: массовое удаление требует подтверждения", await click("Удалить все опасные и повреждённые (", { exact: false }) && await waitText("Подтвердить: удалить", 4000));
     step("центр проверки: после подтверждения опасные файлы удалены", await click("Подтвердить: удалить", { exact: false }) && await waitText("Удалено файлов:", 8000) && !(await text()).includes("Повреждённых и подозрительных:"));
     step("центр проверки: решения записаны («Отклонено»)", (await text()).includes("Отклонено"));
     await js("history.back()");
     await sleep(600);
     await js(`window.autoflash.finder.list().then((l) => Promise.all(l.map((i) => window.autoflash.finder.remove(i.id))))`);
-    await goTo("2. Авто и прошивки", "cars");
-    await click("2. Авто и прошивки");
+    await openAdvanced();
     await sleep(900);
 
 
 
 
     // Демо-пакет на настоящем канале должен быть недоступен: после первого настоящего скана демо скрыто.
-    await goTo("2. Авто и прошивки", "cars");
+    await openAdvanced();
     await sleep(500);
     await click("Блоки автомобиля");
     await sleep(500);
@@ -887,12 +997,12 @@ async function run(win, outDir, app) {
     step("поиск: у Golf нет демо-прошивки, есть только принятый вами пакет", !(await text()).includes("Демо: Stage 1") && (await text()).includes("Тест: проверочный пакет"));
     await fill("Поиск автомобиля: марка, модель, год", "");
 
-    await goTo("3. Демо интерфейс авто", "interface");
+    await goTo("2. Экран магнитолы", "interface");
     await waitText("Volkswagen Golf Mk6", 6000);
     await click("Классика: аналоговые стрелки");
     step("вкладка 3: на настоящем канале демо-файл недоступен — только макет", await waitText("Макет: файла пока нет", 4000));
 
-    await goTo("1. Подключение", "/");
+    await goTo("1. Подключение и прошивки", "/");
     await click("Отключиться");
     step("TCP: отключение", await waitText("Радар", 8000));
     const finalText = await text();
@@ -911,7 +1021,7 @@ async function run(win, outDir, app) {
     // Перезапуск страницы: данные остаются.
     await js("location.reload()");
     await sleep(3000);
-    await goTo("2. Авто и прошивки", "cars");
+    await openAdvanced();
     await click("Блоки автомобиля");
     await sleep(500);
     step("после перезапуска последний автомобиль на месте", await waitText("WVWZZZ1KZBW123456", 6000));

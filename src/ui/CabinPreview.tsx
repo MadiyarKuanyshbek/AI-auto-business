@@ -1,3 +1,4 @@
+import { usePathname } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop, Text as SvgText } from "react-native-svg";
@@ -19,12 +20,14 @@ const arc = (cx: number, cy: number, r: number, a0: number, a1: number) => {
 /** Время анимации в секундах. При animate=false кадр неподвижен (для тестов и экономии). */
 function useClock(animate: boolean) {
   const [t, setT] = useState(0);
+  // Идёт, только пока открыта страница с превью.
+  const visible = usePathname().startsWith("/files/item");
   useEffect(() => {
-    if (!animate) return;
+    if (!animate || !visible) return;
     const start = Date.now();
     const id = setInterval(() => setT((Date.now() - start) / 1000), 40);
     return () => clearInterval(id);
-  }, [animate]);
+  }, [animate, visible]);
   return t;
 }
 

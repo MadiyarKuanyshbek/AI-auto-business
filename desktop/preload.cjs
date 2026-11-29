@@ -49,7 +49,7 @@ contextBridge.exposeInMainWorld("autoflash", {
     openFolder: () => ipcRenderer.invoke("apps:open-folder"),
   },
   finder: {
-    search: (query) => ipcRenderer.invoke("web:search", { query }),
+    search: (query, apiKey) => ipcRenderer.invoke("web:search", { query, apiKey }),
     openUrl: (url) => ipcRenderer.invoke("web:open", { url }),
     download: (url) => ipcRenderer.invoke("quarantine:download", { url }),
     list: () => ipcRenderer.invoke("quarantine:list"),
@@ -57,10 +57,11 @@ contextBridge.exposeInMainWorld("autoflash", {
     readText: (id) => ipcRenderer.invoke("quarantine:read-text", { id }),
     accept: (id) => ipcRenderer.invoke("quarantine:accept", { id }),
     setPickForTest: (file) => ipcRenderer.invoke("quarantine:set-pick-for-test", file),
+    setSearchForTest: (mode) => ipcRenderer.invoke("web:set-search-for-test", mode),
     addFromDisk: () => ipcRenderer.invoke("quarantine:add-from-disk"),
     addLocalForTest: (file) => ipcRenderer.invoke("quarantine:add-local-for-test", { file }),
   },
-  photos: { find: (make, model) => ipcRenderer.invoke("photos:find", { make, model }) },
+  photos: { find: (make, model, topic) => ipcRenderer.invoke("photos:find", { make, model, topic }) },
   fwbackup: {
     save: (data) => ipcRenderer.invoke("fwbackup:save", data),
     list: (vin) => ipcRenderer.invoke("fwbackup:list", { vin }),

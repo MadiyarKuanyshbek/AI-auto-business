@@ -9,7 +9,7 @@ import { SessionProvider } from "../session";
 import { StoreProvider } from "../storage/store";
 import { BackgroundProvider } from "../background";
 import { DesktopChooser } from "../ui/DesktopChooser";
-import { NotificationCenter } from "../ui/NotificationCenter";
+import { Dock } from "../ui/Dock";
 import { colors } from "../ui/kit";
 
 /** Показывает, какая операция сейчас держит адаптер: остальные ждут своей очереди. */
@@ -60,7 +60,7 @@ export default function RootLayout() {
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         </Stack>
-        <NotificationCenter />
+        <Dock />
         </View>
         </BackgroundProvider>
       </SessionProvider>

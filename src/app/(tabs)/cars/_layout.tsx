@@ -11,7 +11,7 @@ export default function CarsLayout() {
         headerBackTitle: "Назад",
       }}
     >
-      <Stack.Screen name="index" options={{ title: "Авто и прошивки" }} />
+      <Stack.Screen name="index" options={{ title: "Блоки, библиотека и копии" }} />
       <Stack.Screen name="install" options={{ title: "Установка прошивки" }} />
       <Stack.Screen name="restore" options={{ title: "Вернуть прежнюю прошивку" }} />
       <Stack.Screen name="coding" options={{ title: "Кодирование блока" }} />

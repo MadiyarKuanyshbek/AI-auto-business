@@ -10,11 +10,10 @@ const icon = (glyph: string) =>
 /** Пункты меню по порядку рабочего процесса мастера: подключился → увидел авто и данные → доработки → заказы. */
 /** hasStack — у раздела свой вложенный стек (детали с кнопкой «Назад»), заголовок рисует он сам. */
 const SCREENS = [
-  { name: "index", title: "Подключение", step: 1, glyph: "🔌" },
-  { name: "cars", title: "Авто и прошивки", step: 2, glyph: "🚗", hasStack: true },
-  { name: "interface", title: "Демо интерфейс авто", step: 3, glyph: "🖥️" },
-  { name: "files", title: "Поиск файлов", step: 4, glyph: "🔎", hasStack: true },
-  { name: "history", title: "История работ", step: 5, glyph: "📋" },
+  { name: "index", title: "Подключение и прошивки", step: 1, glyph: "🔌" },
+  { name: "interface", title: "Экран магнитолы", step: 2, glyph: "🖥️" },
+  { name: "files", title: "Поиск файлов", step: 3, glyph: "🔎", hasStack: true },
+  { name: "history", title: "История работ", step: 4, glyph: "📋" },
 ] as const;
 
 export default function TabsLayout() {
@@ -42,6 +41,8 @@ export default function TabsLayout() {
         tabBarActiveBackgroundColor: wide ? colors.cardAlt : undefined,
       }}
     >
+      {/* Раздел «Блоки, библиотека и сохранённые копии»: открывается из первой вкладки, в меню его нет. */}
+      <Tabs.Screen name="cars" options={{ tabBarButton: () => null, tabBarItemStyle: { display: "none", height: 0, width: 0, padding: 0, margin: 0 }, headerShown: false }} />
       {SCREENS.map((s) => (
         <Tabs.Screen
           key={s.name}

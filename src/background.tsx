@@ -1,7 +1,7 @@
 import { usePathname } from "expo-router";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ALL_CARS, matchScannedCar, type Car } from "./core/cars";
-import { BLUETOOTH_EVERY_MS, NET_EVERY_MS, SEARCH_EVERY_MS, KIND_TEXT, backgroundEligibility, connectionKindText, isObdAdapterName, newLinks, queriesForCar, shouldAutoDownload, type NetStatus } from "./core/background";
+import { BLUETOOTH_EVERY_MS, NET_EVERY_MS, KIND_TEXT, backgroundEligibility, connectionKindText, isObdAdapterName, newLinks, queriesForCar, shouldAutoDownload, type NetStatus } from "./core/background";
 import { carLabel } from "./core/shelves";
 import { buildSnapshot, mergeSnapshot, parseSnapshot, type SyncState } from "./core/sync";
 import { resolveModelYear } from "./core/vin";
@@ -113,7 +113,7 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
         if (!eligibleRef.current.ok) break;
         setActivity({ state: "searching", text: `Ищу для ${label}: ${KIND_TEXT[kind]}` });
         logEvent(`Фоновый поиск: ${query}`);
-        const r = await bridge.finder.search(query).catch(() => ({ ok: false, results: [] as { title: string; url: string; snippet: string }[], error: "ошибка" }));
+        const r = await bridge.finder.search(query, dataRef.current.settings.searchKey).catch(() => ({ ok: false, results: [] as { title: string; url: string; snippet: string }[], error: "ошибка" }));
         if (!r.ok) continue;
         const known = dataRef.current.foundLinks[car.id] ?? [];
         const fresh = newLinks(known, r.results, kind, dataRef.current.sourceRatings);
@@ -209,9 +209,9 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
   }, [eligible, runCycle, store.data.bg.search]);
   useEffect(() => {
     if (!bridge) return;
-    const id = setInterval(() => void runCycle("По расписанию"), SEARCH_EVERY_MS);
+    const id = setInterval(() => void runCycle("По расписанию"), store.data.bg.intervalMin * 60 * 1000);
     return () => clearInterval(id);
-  }, [bridge, runCycle]);
+  }, [bridge, runCycle, store.data.bg.intervalMin]);
 
   // ───── Подключение к машине ─────
   const lastReady = useRef("");

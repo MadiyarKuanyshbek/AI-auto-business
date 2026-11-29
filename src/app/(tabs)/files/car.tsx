@@ -127,7 +127,7 @@ export default function CarFiles() {
     setError(null);
     setResults([]);
     logEvent(`Поиск файлов: ${q}`);
-    const r = await bridge.finder.search(q);
+    const r = await bridge.finder.search(q, store.data.settings.searchKey);
     setSearching(null);
     if (r.ok) setResults(r.results.filter((x) => rated(x.url) !== "bad").sort((a, b) => rank(a.url) - rank(b.url)));
     else setError(r.error ?? "Не удалось выполнить поиск");

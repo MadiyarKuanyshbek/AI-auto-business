@@ -59,7 +59,7 @@ export type DesktopBridge = {
     openFolder(): Promise<string>;
   };
   finder: {
-    search(query: string): Promise<{ ok: boolean; results: { title: string; url: string; snippet: string }[]; error?: string }>;
+    search(query: string, apiKey?: string): Promise<{ ok: boolean; results: { title: string; url: string; snippet: string }[]; error?: string }>;
     openUrl(url: string): Promise<boolean>;
     download(url: string): Promise<{ ok: true; item: QuarantineItem } | { ok: false; error: string }>;
     list(): Promise<QuarantineItem[]>;
@@ -67,10 +67,11 @@ export type DesktopBridge = {
     readText(id: string): Promise<string | null>;
     accept(id: string): Promise<{ ok: true; kind: "apk"; dest: string } | { ok: true; kind: "package"; text: string; id: string } | { ok: false; error: string }>;
     setPickForTest(file: string): Promise<boolean>;
+    setSearchForTest(mode: "fail-primary" | "fake-api" | null): Promise<boolean>;
     addFromDisk(): Promise<{ ok: boolean; item?: QuarantineItem; error?: string }>;
     addLocalForTest(file: string): Promise<{ ok: boolean; item?: QuarantineItem; error?: string }>;
   };
-  photos: { find(make: string, model: string): Promise<{ ok: boolean; photos: { url: string; title: string; author: string; license: string; kind?: "interior" | "exterior"; page: string }[]; error?: string }> };
+  photos: { find(make: string, model: string, topic?: "screen" | "interior"): Promise<{ ok: boolean; photos: { url: string; title: string; author: string; license: string; kind?: "interior" | "exterior"; page: string }[]; error?: string }> };
   fwbackup: {
     save(data: { vin: string; ecuName: string; txId: string; software: string; pkgId: string; pkgVersion: string; dataBase64: string }): Promise<FirmwareBackupMeta>;
     list(vin?: string): Promise<FirmwareBackupMeta[]>;

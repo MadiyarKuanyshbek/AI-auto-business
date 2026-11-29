@@ -14,6 +14,9 @@ import { CabinPreview } from "../../../ui/CabinPreview";
 import { CarPhotos } from "../../../ui/CarPhotos";
 import { loadAppLibrary } from "../../../ui/appLibrary";
 import { acceptQuarantine, rejectQuarantine } from "../../../ui/reviewActions";
+import { installActionFor } from "../../../ui/installAction";
+import { FileMetaCard } from "../../../ui/FileMetaCard";
+import { compareVersions } from "../../../core/package";
 import { fitQuarantineItem, type ItemFit } from "../../../ui/quarantineFit";
 import { OfflineNote } from "../../../ui/useOnline";
 import { Badge, Body, Button, Card, Empty, H1, H2, Muted, Screen } from "../../../ui/kit";
@@ -63,6 +66,9 @@ export default function ItemPage() {
   }
 
   const label = carLabel(car);
+  const ecusHere = connectedEcusFor(car, liveScan);
+  const connectedHere = !!ecusHere;
+  const action = installActionFor(item, packages, codingPackages, ecusHere);
   const theme = item.themeId ? (THEMES.find((t) => t.id === item.themeId) ?? null) : null;
   const shelfInfo = SHELVES.find((s) => s.id === item.shelf)!;
 
@@ -151,9 +157,8 @@ export default function ItemPage() {
       {message ? <Badge tone={message.ok ? "good" : "bad"} text={message.text} /> : null}
       {item.libraryAppId && bridge ? <Button title={busy ? "Скачиваю…" : "Скачать и проверить"} disabled={busy} onPress={() => void downloadApp()} /> : null}
       {item.url && bridge ? <Button title="Открыть страницу приложения" kind="ghost" onPress={() => void bridge.finder.openUrl(item.url!)} /> : null}
-      {item.status === "app" ? <Button title="Перейти к установке на магнитолу" kind="ghost" onPress={() => router.push("/cars/apps")} /> : null}
-      {item.shelf === "firmware" || item.shelf === "coding" || item.shelf === "interface" ? <Button title="Открыть «Блоки автомобиля»" kind="ghost" onPress={() => router.push("/cars")} /> : null}
-      {item.shelf === "language" || item.shelf === "headunit" ? <Button title="Открыть «Приложения и русификация»" kind="ghost" onPress={() => router.push("/cars/apps")} /> : null}
+      {action ? <Button title={connectedHere ? action.title : `${action.title} (нужно подключение)`} disabled={!connectedHere && (item.shelf === "firmware" || item.shelf === "coding" || item.shelf === "interface")} onPress={() => router.push(action.route as never)} /> : null}
+      {!connectedHere ? <Button title="Открыть «Подключение и прошивки»" kind="ghost" onPress={() => router.push("/")} /> : null}
     </Screen>
   );
 }
@@ -201,6 +206,13 @@ function QuarantinePage({ carId, qid }: { carId: string; qid: string }) {
     );
   }
   const q = it;
+  const myVersion = store.data.fileMeta[q.sha256]?.version ?? "";
+  const sameCarVersions = myVersion
+    ? store.data.fileLog
+        .filter((f) => f.carId === car.id && f.sha256 && f.sha256 !== q.sha256 && store.data.fileMeta[f.sha256]?.version)
+        .filter((f, i, arr) => arr.findIndex((x) => x.sha256 === f.sha256) === i)
+        .map((f) => ({ sha: f.sha256!, name: f.name, version: store.data.fileMeta[f.sha256!]!.version! }))
+    : [];
   const status = deriveStatus({ damaged: q.damaged, blocked: q.blocked, defender: q.defender, type: q.type, fitLevel: fit?.fit.level, trust: q.sourceUrl === "local" ? "local" : classifyUrl(q.sourceUrl).trust, rating: q.sourceUrl === "local" ? undefined : store.data.sourceRatings[classifyUrl(q.sourceUrl).host], manual: store.data.fileMarks[q.sha256], name: q.name, hasWarnings: q.warnings.length > 0 });
   const shelfNote = fit ? SHELVES.find((s) => s.id === (fit.shelf === "apps" ? "apps" : fit.shelf === "other" ? "firmware" : fit.shelf))?.title : undefined;
   const domain = classifyUrl(q.sourceUrl).host;
@@ -253,6 +265,16 @@ function QuarantinePage({ carId, qid }: { carId: string; qid: string }) {
           {fit.about ? <Body>{fit.about}</Body> : null}
           <Badge tone={FIT_TONE[fit.fit.level]} text={fit.fit.level === "ok" ? "Подходит" : fit.fit.level === "bad" ? "Не подходит" : fit.fit.level === "warn" ? "Проверьте" : "Пока неизвестно"} />
           <Muted>{fit.fit.text}</Muted>
+        </Card>
+      ) : null}
+
+      <FileMetaCard key={q.sha256} meta={store.data.fileMeta[q.sha256]} onSave={(m) => store.setFileMeta(q.sha256, m)} />
+      {sameCarVersions.length > 0 ? (
+        <Card>
+          <H2>Другие версии для этой машины</H2>
+          {sameCarVersions.map((o) => (
+            <Muted key={o.sha}>{`• ${o.name}: версия ${o.version} — ${compareVersions(o.version, myVersion) > 0 ? "новее этого файла" : compareVersions(o.version, myVersion) < 0 ? "старше этого файла" : "та же версия"}`}</Muted>
+          ))}
         </Card>
       ) : null}
 

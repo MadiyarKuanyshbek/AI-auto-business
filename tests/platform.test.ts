@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ALL_CARS } from "../src/core/cars";
+import { DEMO_PACKAGES } from "../src/core/sim/demoPackage";
 import { backgroundEligibility, isObdAdapterName, looksLikeFileUrl, newLinks, queriesForCar, shouldAutoDownload } from "../src/core/background";
 import { STATUS_META, STATUS_ORDER, deriveStatus } from "../src/core/fileStatus";
 import { knowledgeFor, sanitizeKnowledge, seedKnowledge, type UserKnowledge } from "../src/core/knowledge";
@@ -134,5 +135,65 @@ describe("центр проверки и сервер", () => {
     expect(d.sync.serverUrl).toContain("192.168");
     expect(d.sync.host?.port).toBe(47600);
     expect(sanitizeData({ sync: { serverUrl: "ftp://x" } }).sync.serverUrl).toBeUndefined();
+  });
+});
+
+describe("экран магнитолы и установка", () => {
+  it("до и после различаются: язык, приложения, страницы", async () => {
+    const { buildMonitor } = await import("../src/core/monitor");
+    const changan = ALL_CARS.find((c) => c.make === "Changan")!;
+    const m = buildMonitor(changan, undefined);
+    expect(m.before.language).toContain("中文");
+    expect(m.after.language).toBe("Русский");
+    expect(m.changes.added).toContain("Яндекс Навигатор");
+    expect(m.after.apps.length).toBeGreaterThan(m.before.apps.length);
+    expect(m.after.pages.length).toBeGreaterThan(m.before.pages.length);
+    expect(m.before.apps.some((a) => a.added)).toBe(false);
+    expect(m.after.apps.filter((a) => a.added).length).toBe(m.changes.added.length);
+    expect(m.changes.removed).toEqual([]);
+  });
+  it("закрытая магнитола: приложения не добавляются, оговорка показана", async () => {
+    const { buildMonitor } = await import("../src/core/monitor");
+    const m = buildMonitor(ALL_CARS.find((c) => c.make === "Haval")!, { head: "factory" });
+    expect(m.changes.added).toEqual([]);
+    expect(m.changes.note).toContain("закрытую");
+  });
+  it("русский рынок: язык уже русский, менять нечего", async () => {
+    const { buildMonitor } = await import("../src/core/monitor");
+    const m = buildMonitor(ALL_CARS.find((c) => c.make === "Toyota")!, { region: "ru" });
+    expect(m.before.language).toBe("Русский");
+    expect(m.changes.changed[0]).toContain("уже русский");
+  });
+  it("у любой машины страницы экрана строятся без ошибок", async () => {
+    const { buildMonitor } = await import("../src/core/monitor");
+    for (const c of ALL_CARS) {
+      const m = buildMonitor(c, undefined);
+      expect(m.before.pages[0]).toBe("home");
+      expect(m.after.pages.at(-1)).toBe("settings");
+      expect(m.accent).toMatch(/^#[0-9A-F]{6}$/i);
+    }
+  });
+  it("кнопка установки: пакет и блок совпали, иначе переход к описанию", async () => {
+    const { installActionFor } = await import("../src/ui/installAction");
+    const { buildShelves } = await import("../src/core/shelves");
+    const golf = ALL_CARS.find((c) => c.model === "Golf Mk6")!;
+    const packages = DEMO_PACKAGES.map((pkg) => ({ pkg }));
+    const ecu = { name: "Двигатель", txId: "7E0", rxId: "7E8", ident: { softwareNumber: "1037525811" }, refused: 0 } as never;
+    const shelves = buildShelves(golf, { packages, codingPackages: [], appLibrary: [] });
+    const fw = shelves.firmware[0];
+    expect(installActionFor(fw, packages, [], [ecu])?.title).toBe("Установить");
+    expect(installActionFor(fw, packages, [], null)).toBeNull();
+    expect(installActionFor(shelves.language[0], packages, [], null)?.title).toBe("Русификация магнитолы");
+    expect(installActionFor(shelves.apps[0], packages, [], null)?.route).toBe("/cars/apps");
+  });
+  it("сведения о файле очищаются и ограничиваются", () => {
+    const d = sanitizeData({ fileMeta: { a: { hardware: "  HW 2  ", notes: "x".repeat(5000), junk: 1 }, b: {}, c: 3 } });
+    expect(d.fileMeta.a.hardware).toBe("HW 2");
+    expect(d.fileMeta.a.notes?.length).toBe(1000);
+    expect(Object.keys(d.fileMeta)).toEqual(["a"]);
+  });
+  it("интервалы фонового поиска только из допустимых", () => {
+    expect(sanitizeData({ bg: { intervalMin: 60 } }).bg.intervalMin).toBe(60);
+    expect(sanitizeData({ bg: { intervalMin: 7 } }).bg.intervalMin).toBe(30);
   });
 });

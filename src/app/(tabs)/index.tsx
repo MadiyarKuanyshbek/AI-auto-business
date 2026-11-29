@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Platform, Pressable, Switch, Text, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
 import { parseDevices } from "../../core/adb";
 import { matchScannedCar } from "../../core/cars";
 import { DEMO_VEHICLES } from "../../core/sim/vehicles";
@@ -16,7 +16,9 @@ import { desktopBridge } from "../../transport/desktop";
 import { ActionSheet, type SheetAction } from "../../ui/ActionSheet";
 import { Badge, Body, Button, Card, Field, H1, H2, Muted, Progress, Row, Screen, colors } from "../../ui/kit";
 import { logEvent } from "../../liveLog";
-import { LiveMonitor, RadioPanel } from "../../ui/LiveStatus";
+import { ConnectedFirmwares } from "../../ui/ConnectedFirmwares";
+import { ConnectedProblems } from "../../ui/ConnectedProblems";
+import { LiveMonitor } from "../../ui/LiveStatus";
 import { Radar, type Blip } from "../../ui/Radar";
 
 type Mode = "ble" | "serial" | "wifi";
@@ -103,6 +105,7 @@ export default function ConnectScreen() {
   // Демо и реальная работа показываются раздельно: при подключении режим выбирается по самому подключению.
   const view: "real" | "demo" = ready ? (connection.kind === "demo" ? "demo" : "real") : settings.showDemo ? viewMode : "real";
   const [showManual, setShowManual] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [radarScanning, setRadarScanning] = useState(false);
   const [found, setFound] = useState<Blip[]>([]);
   const [connectedId, setConnectedId] = useState<string | null>(null);
@@ -173,8 +176,6 @@ export default function ConnectScreen() {
     if (!focused || offered.current === (liveScan.vin ?? "no-vin")) return;
     offered.current = liveScan.vin ?? "no-vin";
     logEvent(`Автомобиль определён: ${vehicleTitle(liveScan)}`, connection.kind !== "demo");
-    const t = setTimeout(() => setSheet({ id: "connected", kind: "car", label: vehicleTitle(liveScan), sub: "Подключено", connected: true }), 400);
-    return () => clearTimeout(t);
   }, [liveScan, connection, focused]);
 
   useEffect(() => {
@@ -229,7 +230,7 @@ export default function ConnectScreen() {
   return (
     <Screen>
       <H1>AutoFlash</H1>
-      {ready ? <ConnectedHero onGo={(path, params) => router.push({ pathname: path as never, params } as never)} /> : null}
+      {ready ? <ConnectedHero /> : null}
 
       {settings.showDemo && !ready ? (
         <View style={{ flexDirection: "row", gap: 8 }}>
@@ -298,7 +299,6 @@ export default function ConnectScreen() {
         {bleError ? <Body style={{ color: colors.bad }}>{bleError}</Body> : null}
       </Card>
       ) : null}
-      {view === "real" && !ready ? <RadioPanel active={focused} /> : null}
       <ActionSheet
         visible={!!sheet}
         title={sheet?.connected ? `✅ Подключено: ${sheet.label}` : sheet?.label ?? ""}
@@ -321,6 +321,9 @@ export default function ConnectScreen() {
       ) : null}
 
       <VehicleZone />
+
+      {ready ? <ConnectedFirmwares /> : null}
+      {ready ? <ConnectedProblems /> : null}
 
       {!ready && view === "real" ? <Button title={showManual ? "Скрыть ручное подключение" : "Подключить вручную"} kind="ghost" onPress={() => setShowManual((v) => !v)} /> : null}
 
@@ -389,6 +392,17 @@ export default function ConnectScreen() {
         </>
       ) : null}
 
+      <Pressable testID="advanced-link" onPress={() => router.push("/cars")} style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14 }}>
+        <Text style={{ color: colors.text, fontWeight: "800" }}>Блоки, библиотека и сохранённые копии</Text>
+        <Muted>Все блоки машины, диагностика, библиотека пакетов, «Мои автомобили» и возврат прежних прошивок.</Muted>
+      </Pressable>
+
+      <Pressable testID="help-toggle" onPress={() => setHelpOpen((v) => !v)} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 }}>
+        <Text style={{ color: colors.muted, fontWeight: "700", flex: 1 }}>Справка по подключению и журнал обмена</Text>
+        <Text style={{ color: colors.muted, fontSize: 18 }}>{helpOpen ? "▾" : "▸"}</Text>
+      </Pressable>
+      {helpOpen ? (
+        <>
       {settings.hadRealScan || view === "demo" ? null : (
       <Card>
         <H2>Какой адаптер взять</H2>
@@ -410,16 +424,9 @@ export default function ConnectScreen() {
           {j2534.length > 0 ? <Muted>В Windows установлены драйверы J2534: {j2534.map((d) => d.name).join(", ")}. Подключиться к ним приложение пока не может: драйверы чаще 32-разрядные и нужен отдельный посредник.</Muted> : null}
         </Card>
       ) : null}
-      <Card>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <View style={{ flex: 1 }}>
-            <Body style={{ fontWeight: "600" }}>Определять модель по VIN через интернет</Body>
-            <Muted>Если включено, VIN автомобиля отправляется в открытую базу NHTSA (США), чтобы узнать модель. Если выключено, модель определяется только по самому VIN без интернета, данных наружу не уходит.</Muted>
-          </View>
-          <Switch testID="switch-online-vin" value={settings.onlineVin !== false} onValueChange={(v) => store.updateSettings({ onlineVin: v })} trackColor={{ true: colors.accent }} />
-        </View>
-      </Card>
-      <LiveMonitor mode={view} active={focused} />
+          <LiveMonitor mode={view} active={focused} />
+        </>
+      ) : null}
     </Screen>
   );
 }
@@ -492,7 +499,7 @@ function VehicleZone() {
 }
 
 /** Крупный блок после подключения: подключение удалось, в какую машину и что можно установить. */
-function ConnectedHero({ onGo }: { onGo: (path: string, params?: Record<string, string>) => void }) {
+function ConnectedHero() {
   const { connection, liveScan, scanning, progress, scanError, runScan, disconnect } = useSession();
   if (connection.status !== "ready") return null;
   const demo = connection.kind === "demo";
@@ -508,10 +515,6 @@ function ConnectedHero({ onGo }: { onGo: (path: string, params?: Record<string, 
       {title ? (
         <>
           <Body style={{ fontSize: 17, fontWeight: "700" }}>Автомобиль: {title}</Body>
-          <Body style={{ fontWeight: "700" }}>Что установить в эту машину?</Body>
-          <Button title="🔧 Прошивка блоков" onPress={() => onGo("/cars", { section: "blocks" })} />
-          <Button title="🇷🇺 Русификация" kind="ghost" onPress={() => onGo("/cars/task", { kind: "russify" })} />
-          <Button title="📱 Установка приложений" kind="ghost" onPress={() => onGo("/cars/task", { kind: "apps" })} />
         </>
       ) : (
         <>

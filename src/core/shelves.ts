@@ -33,6 +33,8 @@ export type ShelfItem = {
   title: string;
   /** Для чего это. */
   forWhat: string;
+  /** От чего это помогает: какую проблему решает. */
+  solves?: string;
   /** Что изменится в машине и как это будет выглядеть. */
   inCar: string[];
   /** Куда ставится. */
@@ -218,7 +220,15 @@ export function buildShelves(car: Car, ctx: ShelfContext): Record<ShelfId, Shelf
     { id: "hu:usb", shelf: "headunit", title: `${label}: обновление с USB-флешки`, forWhat: "Для штатных магнитол: файл обновления берётся у производителя или дилера и ставится с флешки.", inCar: ["Магнитола сама предлагает установить файл с флешки"], target: "Магнитола, USB-порт", how: ["В «Приложения и русификация» выберите файл обновления и флешку (FAT32 или exFAT).", "Приложение скопирует файл и проверит его по SHA-256, ничего с флешки не удаляя.", "Безопасно извлеките флешку, вставьте в магнитолу и запустите обновление из её настроек."], status: "guide", statusText: "Инструкция", fitsAlso: allMake },
   );
 
-  for (const shelfId of Object.keys(out) as ShelfId[]) for (const it of out[shelfId]) { const notes = configNotes(shelfId, ctx.config); if (notes.length) it.warnings = [...(it.warnings ?? []), ...notes]; }
+  const SOLVES: Record<ShelfId, string> = {
+    firmware: "Ошибки и ограничения программы блока: устаревшая версия ПО или известные проблемы.",
+    coding: "Функции, которые выключены на заводе или для вашего рынка.",
+    interface: "Устаревший или неудобный вид приборной панели и экранов.",
+    language: "Меню магнитолы на английском или китайском.",
+    apps: "На магнитоле нет русского навигатора, музыки и видео.",
+    headunit: "Ошибки системы магнитолы и отсутствие новых функций.",
+  };
+  for (const shelfId of Object.keys(out) as ShelfId[]) for (const it of out[shelfId]) { it.solves ??= SOLVES[shelfId]; const notes = configNotes(shelfId, ctx.config); if (notes.length) it.warnings = [...(it.warnings ?? []), ...notes]; }
   return out;
 }
 

@@ -1,4 +1,4 @@
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, usePathname } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { View } from "react-native";
 import { PIDS, readPid, type LiveValue } from "../core/obd";
@@ -22,10 +22,12 @@ export function LivePanel() {
   const [history, setHistory] = useState<Record<number, number[]>>({});
   const rows = useRef<string[]>([]);
   const [saved, setSaved] = useState<string | null>(null);
+  // Опрос идёт, только пока открыт раздел блоков (путь /cars): уходя на другие вкладки, адаптер не опрашиваем.
+  const onScreen = usePathname().startsWith("/cars");
 
   useFocusEffect(
     useCallback(() => {
-      if (!on || !elm) return;
+      if (!on || !elm || !onScreen) return;
       alive.current = true;
       const supported = scan?.supportedPids.length ? new Set(scan.supportedPids) : null;
       const pids = SHOWN.filter((p) => !supported || supported.has(p));
@@ -56,7 +58,7 @@ export function LivePanel() {
       return () => {
         alive.current = false;
       };
-    }, [on, elm, scan, isIdle, exclusive]),
+    }, [on, elm, scan, isIdle, exclusive, onScreen]),
   );
 
   if (!elm) return <Muted>Живые данные доступны при подключённом адаптере.</Muted>;

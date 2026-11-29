@@ -221,9 +221,19 @@ function runRadio(extra) {
   });
 }
 
-ipcMain.handle("radio:get", () => runRadio(""));
+// При самопроверке радио «ненастоящее»: тест не должен выключать Bluetooth и Wi-Fi вашего компьютера.
+const fakeRadios = [
+  { kind: "Bluetooth", state: "On" },
+  { kind: "WiFi", state: "On" },
+];
+ipcMain.handle("radio:get", () => (SELFTEST ? { ok: true, radios: fakeRadios.map((r) => ({ ...r })) } : runRadio("")));
 ipcMain.handle("radio:set", (_e, { kind, on }) => {
   if (!["Bluetooth", "WiFi"].includes(kind) || typeof on !== "boolean") return { ok: false, radios: [], error: "Некорректный запрос" };
+  if (SELFTEST) {
+    const r = fakeRadios.find((x) => x.kind === kind);
+    if (r) r.state = on ? "On" : "Off";
+    return { ok: true, radios: fakeRadios.map((x) => ({ ...x })) };
+  }
   const state = on ? "On" : "Off";
   return runRadio(`$t = $radios | Where-Object { $_.Kind -eq '${kind}' } | Select-Object -First 1\nif ($t) { Await ($t.SetStateAsync('${state}')) ([Windows.Devices.Radios.RadioAccessStatus]) | Out-Null }`);
 });
@@ -799,8 +809,43 @@ function fileNameFrom(res, url) {
   return name.replace(/[^\w.\-а-яА-ЯёЁ ]+/g, "_").slice(0, 80) || "file";
 }
 
-ipcMain.handle("web:search", async (_e, { query }) => {
+// Запасной поиск: если основной не отвечает или изменил страницу, используем официальный API (нужен ваш ключ).
+let searchForTest = null;
+ipcMain.handle("web:set-search-for-test", (_e, mode) => {
+  if (!SELFTEST) return false;
+  searchForTest = mode === "fail-primary" || mode === "fake-api" ? mode : null;
+  return true;
+});
+
+// Запасной поиск через официальный API Brave Search: нужен ваш бесплатный ключ (brave.com/search/api). Ключ хранится только на этом компьютере.
+async function apiSearch(query, key) {
+  if (typeof key !== "string" || key.trim().length < 10) return { ok: false, results: [] };
+  try {
+    const r = await net.fetch("https://api.search.brave.com/res/v1/web/search?count=12&q=" + encodeURIComponent(query), { headers: { Accept: "application/json", "X-Subscription-Token": key.trim(), "User-Agent": "AutoFlash/0.3 (desktop car workshop tool)" }, signal: AbortSignal.timeout(12000) });
+    if (!r.ok) return { ok: false, results: [], error: r.status === 401 || r.status === 403 ? "Ключ запасного поиска не принят" : r.status === 429 ? "Лимит запросов запасного поиска исчерпан" : "Запасной поиск ответил ошибкой " + r.status };
+    const j = await r.json();
+    const strip = (t) => String(t || "").replace(/<[^>]+>/g, "").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&#x27;/g, "'").trim();
+    const results = ((j.web && j.web.results) || [])
+      .filter((x) => typeof x.url === "string" && /^https:\/\//.test(x.url))
+      .slice(0, 12)
+      .map((x) => ({ title: strip(x.title).slice(0, 160), url: x.url, snippet: strip(x.description).slice(0, 240) }));
+    return results.length ? { ok: true, results, source: "api" } : { ok: false, results: [] };
+  } catch {
+    return { ok: false, results: [] };
+  }
+}
+
+ipcMain.handle("web:search", async (_e, { query, apiKey }) => {
   if (typeof query !== "string" || query.trim().length < 3 || query.length > 200) return { ok: false, results: [], error: "Слишком короткий или длинный запрос" };
+  const first = searchForTest === "fail-primary" || searchForTest === "fake-api" ? { ok: false, results: [], error: "Основной поисковик недоступен (проверка)" } : await duckSearch(query);
+  if (first.ok) return first;
+  if (searchForTest === "fake-api") return { ok: true, results: [{ title: "Тестовый результат", url: "https://example.com/test.zip", snippet: "из запасного поиска" }], source: "api" };
+  const second = await apiSearch(query, apiKey);
+  if (second.ok) return second;
+  return { ...first, error: (first.error ? first.error + ". " : "") + (apiKey ? second.error ?? "Запасной поиск не дал результатов." : "Запасной поиск не настроен: добавьте бесплатный ключ в «Функции»."), };
+});
+
+async function duckSearch(query) {
   try {
     const r = await net.fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AutoFlash", Accept: "text/html" } });
     if (!r.ok) return { ok: false, results: [], error: `Поисковик ответил ошибкой ${r.status}` };
@@ -825,28 +870,31 @@ ipcMain.handle("web:search", async (_e, { query }) => {
   } catch {
     return { ok: false, results: [], error: "Нет интернета или поисковик недоступен" };
   }
-});
+}
 
 // Фото салона из Wikimedia Commons (свободные лицензии). Запрос только по марке и модели. Возвращаем адрес картинки, автора и лицензию.
 const photoCache = new Map();
-ipcMain.handle("photos:find", async (_e, { make, model }) => {
+ipcMain.handle("photos:find", async (_e, { make, model, topic }) => {
   const clean = (t) => String(t || "").replace(/[^\p{L}\p{N} .\-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60);
   const mk = clean(make);
   const md = clean(model);
   if (!mk) return { ok: false, photos: [], error: "Не указана марка" };
-  const key = `${mk}|${md}`;
+  const screenTopic = topic === "screen";
+  const key = `${mk}|${md}|${screenTopic ? "screen" : "interior"}`;
   if (photoCache.has(key)) return photoCache.get(key);
   const base = md.replace(/\b(Mk|Gen)\s?\d+\b/gi, "").replace(/\s+/g, " ").trim();
   // Сначала ищем салон; если салона нет, ищем любые свободные фото этой модели (снаружи).
-  const queries = [...new Set([`${mk} ${md} interior`, `${mk} ${base} interior`, `${mk} ${base} dashboard`].filter((q) => q.length > 8)), `${mk} ${base}`.trim()];
+  const queries = [...new Set([...(screenTopic ? [`${mk} ${md} infotainment`, `${mk} ${base} infotainment screen`] : []), `${mk} ${md} interior`, `${mk} ${base} interior`, `${mk} ${base} dashboard`].filter((q) => q.length > 8)), `${mk} ${base}`.trim()];
   const INTERIOR = /interior|dashboard|cockpit|cabin|instrument|steering|infotainment|innen|salon/;
   const words = base.toLowerCase().split(" ").filter((w) => w.length > 1);
   const strip = (t) => String(t || "").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").trim().slice(0, 120);
   try {
+    const deadline = Date.now() + 15000;
     for (const [qi, q] of queries.entries()) {
+      if (Date.now() > deadline) break;
       const exterior = qi === queries.length - 1;
       const api = `https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=12&gsrsearch=${encodeURIComponent(q + " filetype:bitmap")}&prop=imageinfo&iiprop=url|extmetadata|size&iiurlwidth=640`;
-      const r = await net.fetch(api, { headers: { "User-Agent": "AutoFlash/0.3 (desktop car workshop tool)" } });
+      const r = await net.fetch(api, { headers: { "User-Agent": "AutoFlash/0.3 (desktop car workshop tool)" }, signal: AbortSignal.timeout(6000) });
       if (!r.ok) continue;
       const j = await r.json();
       const pages = Object.values((j.query && j.query.pages) || {}).sort((a, b) => (a.index || 0) - (b.index || 0));

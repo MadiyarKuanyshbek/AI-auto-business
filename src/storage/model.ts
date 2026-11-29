@@ -50,6 +50,8 @@ export type Settings = {
   lastBackupDay: string;
   /** Определять модель по VIN через интернет (VIN отправляется в базу NHTSA, США). */
   onlineVin: boolean;
+  /** Ключ запасного поиска (Brave Search API). Хранится только здесь, в копии и синхронизацию не попадает. */
+  searchKey?: string;
 };
 
 export const DEFAULT_SETTINGS: Settings = { showDemo: true, hadRealScan: false, lastBackupDay: "", onlineVin: true };
@@ -108,6 +110,8 @@ export type AppData = {
   knowledge: UserKnowledge[];
   /** Ваши отметки статуса файла (проверен, изменённый, не подтверждён): ключ — SHA-256 файла или pkg:<id>. */
   fileMarks: Record<string, FileStatus>;
+  /** Ваши сведения о файле: версия железа и ПО, регион, примечания (ключ — SHA-256 файла). */
+  fileMeta: Record<string, FileMeta>;
   /** Время последнего изменения конфигураций, оценок и отметок (нужно для синхронизации). */
   stamps: Record<string, number>;
   /** Уведомления внутри приложения. */
@@ -115,10 +119,12 @@ export type AppData = {
   /** Что фоновый поиск нашёл для каждой машины. */
   foundLinks: Record<string, FoundLink[]>;
   /** Фоновые задачи. */
-  bg: { search: boolean; bluetooth: boolean };
+  bg: { search: boolean; bluetooth: boolean; intervalMin: number };
   /** Синхронизация между компьютерами. */
   sync: SyncConfig;
 };
+
+export type FileMeta = { hardware?: string; version?: string; region?: string; notes?: string };
 
 export type SyncConfig = {
   mode: "off" | "folder" | "server";
@@ -132,7 +138,7 @@ export type SyncConfig = {
   host?: { enabled: boolean; token: string; port: number };
 };
 
-export const EMPTY_DATA: AppData = { settings: DEFAULT_SETTINGS, packages: [], installs: [], vehicles: [], media: {}, queue: [], coding: [], headUnits: [], fileLog: [], sourceRatings: {}, carConfigs: {}, knowledge: [], fileMarks: {}, stamps: {}, notes: [], foundLinks: {}, bg: { search: true, bluetooth: true }, sync: { mode: "off", device: "" } };
+export const EMPTY_DATA: AppData = { settings: DEFAULT_SETTINGS, packages: [], installs: [], vehicles: [], media: {}, queue: [], coding: [], headUnits: [], fileLog: [], sourceRatings: {}, carConfigs: {}, knowledge: [], fileMarks: {}, fileMeta: {}, stamps: {}, notes: [], foundLinks: {}, bg: { search: true, bluetooth: true, intervalMin: 30 }, sync: { mode: "off", device: "" } };
 
 export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
@@ -153,6 +159,7 @@ export function sanitizeData(raw: unknown): AppData {
       hadRealScan: st.hadRealScan === true,
       lastBackupDay: typeof st.lastBackupDay === "string" ? st.lastBackupDay : "",
       onlineVin: st.onlineVin !== false,
+      searchKey: typeof st.searchKey === "string" && st.searchKey.trim() ? st.searchKey.trim().slice(0, 200) : undefined,
     },
     packages: Array.isArray(r.packages) ? r.packages.filter((x) => x && typeof x === "object") : [],
     installs: arr<InstallRecord>(r.installs),
@@ -176,6 +183,19 @@ export function sanitizeData(raw: unknown): AppData {
       if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) if (v === "verified" || v === "modified" || v === "unverified") out[k] = v;
       return out;
     })((r as { fileMarks?: unknown }).fileMarks),
+    fileMeta: ((o) => {
+      const out: Record<string, FileMeta> = {};
+      if (o && typeof o === "object") {
+        for (const [k, v] of Object.entries(o)) {
+          if (!v || typeof v !== "object") continue;
+          const x = v as Record<string, unknown>;
+          const cut = (t: unknown, n: number) => (typeof t === "string" && t.trim() ? t.trim().slice(0, n) : undefined);
+          const m: FileMeta = { hardware: cut(x.hardware, 60), version: cut(x.version, 40), region: cut(x.region, 40), notes: cut(x.notes, 1000) };
+          if (m.hardware || m.version || m.region || m.notes) out[k] = m;
+        }
+      }
+      return out;
+    })((r as { fileMeta?: unknown }).fileMeta),
     stamps: ((o) => {
       const out: Record<string, number> = {};
       if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) if (typeof v === "number") out[k] = v;
@@ -189,7 +209,10 @@ export function sanitizeData(raw: unknown): AppData {
       if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) out[k] = arr<FoundLink>(v).filter((l) => typeof l.url === "string" && /^https:\/\//.test(l.url)).slice(0, MAX_FOUND_PER_CAR);
       return out;
     })((r as { foundLinks?: unknown }).foundLinks),
-    bg: ((o) => ({ search: (o as { search?: unknown })?.search !== false, bluetooth: (o as { bluetooth?: unknown })?.bluetooth !== false }))((r as { bg?: unknown }).bg),
+    bg: ((o) => {
+      const x = (o ?? {}) as { search?: unknown; bluetooth?: unknown; intervalMin?: unknown };
+      return { search: x.search !== false, bluetooth: x.bluetooth !== false, intervalMin: [15, 30, 60, 120].includes(x.intervalMin as number) ? (x.intervalMin as number) : 30 };
+    })((r as { bg?: unknown }).bg),
     sync: ((o) => {
       const x = (o ?? {}) as Partial<SyncConfig>;
       return {

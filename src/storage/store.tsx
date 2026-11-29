@@ -9,7 +9,7 @@ import type { VehicleScan } from "../core/scanner";
 import { desktopBridge } from "../transport/desktop";
 import { parsePackage } from "../core/package";
 import { parseCodingPackage } from "../core/coding";
-import { EMPTY_DATA, newId, sanitizeData, vehicleTitle, type AppData, type CarMedia, type CodingRecord, type FileLogEntry, type HeadUnitSnapshot, type InstallRecord, type QueueItem, type SyncConfig, type VehicleSnapshot, type Settings, type VehicleRec } from "./model";
+import { EMPTY_DATA, newId, sanitizeData, vehicleTitle, type AppData, type CarMedia, type CodingRecord, type FileLogEntry, type HeadUnitSnapshot, type InstallRecord, type QueueItem, type FileMeta, type SyncConfig, type VehicleSnapshot, type Settings, type VehicleRec } from "./model";
 
 const KEY = "autoflash.v1";
 const MAX_SCANS_PER_VEHICLE = 20;
@@ -48,6 +48,8 @@ type Store = {
   removeKnowledge(id: string): void;
   /** Ваша отметка статуса файла; null снимает её. */
   setFileMark(key: string, status: FileStatus | null): void;
+  /** Ваши сведения о файле (версия железа и ПО, регион, примечания); null удаляет. */
+  setFileMeta(key: string, meta: FileMeta | null): void;
   /** Уведомления внутри приложения. */
   addNote(note: Omit<Note, "id" | "at" | "read">): void;
   markNotesRead(): void;
@@ -191,6 +193,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return { ...d, fileMarks: next, stamps: { ...d.stamps, [`mark:${key}`]: Date.now() } };
         });
       },
+      setFileMeta(key, meta) {
+        mutate((d) => {
+          const next = { ...d.fileMeta };
+          if (meta && (meta.hardware || meta.version || meta.region || meta.notes)) next[key] = meta;
+          else delete next[key];
+          return { ...d, fileMeta: next };
+        });
+      },
       addNote(note) {
         mutate((d) => ({ ...d, notes: [{ ...note, id: newId(), at: Date.now(), read: false }, ...d.notes].slice(0, MAX_NOTES) }));
       },
@@ -274,7 +284,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       exportJson() {
         // Ключи синхронизации в копии не попадают: копию могут положить в облако.
         const d = dataRef.current;
-        return JSON.stringify({ app: "autoflash", version: 1, exportedAt: Date.now(), ...d, sync: { ...d.sync, token: undefined, host: d.sync.host ? { ...d.sync.host, token: "" } : undefined } }, null, 2);
+        return JSON.stringify({ app: "autoflash", version: 1, exportedAt: Date.now(), ...d, settings: { ...d.settings, searchKey: undefined }, sync: { ...d.sync, token: undefined, host: d.sync.host ? { ...d.sync.host, token: "" } : undefined } }, null, 2);
       },
       importJson(json) {
         try {

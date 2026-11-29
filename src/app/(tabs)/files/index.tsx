@@ -8,6 +8,7 @@ import { carLabel } from "../../../core/shelves";
 import { useStore } from "../../../storage/store";
 import { ConnectedBanner } from "../../../ui/ConnectedBanner";
 import { OfflineNote, useOnline } from "../../../ui/useOnline";
+import { useReview } from "../../../ui/useReview";
 import { Badge, Body, Button, Card, Field, Muted, Screen, colors } from "../../../ui/kit";
 
 /** Вкладка «Поиск файлов»: одна строка поиска. Пишете марку или модель — сразу видны подходящие машины. */
@@ -48,6 +49,7 @@ export default function FilesSearch() {
     return out.slice(0, 60);
   }, [vinInfo, online, vinYear]);
   const isOnline = useOnline();
+  const review = useReview();
   const all = useMemo(() => (isVin ? [] : searchCars(query, 400)), [query, isVin]);
   const found = showAll ? all : all.slice(0, 30);
   const recent = useMemo(() => {
@@ -110,6 +112,15 @@ export default function FilesSearch() {
           <Muted>{`Годы выпуска: ${carYears(c)}`}</Muted>
         </Pressable>
       ))}
+      {!query.trim() && review.available ? (
+        <Pressable testID="review-center" onPress={() => router.push("/files/review")} style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: review.pending.length ? colors.accent : colors.border, borderRadius: 12, padding: 14, flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <Text style={{ fontSize: 22 }}>🛡️</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: colors.text, fontWeight: "800", fontSize: 16 }}>{`Центр проверки${review.pending.length ? ` (${review.pending.length})` : ""}`}</Text>
+            <Muted>{review.pending.length ? "Есть файлы, которые ждут вашего решения" : "Всё проверено: файлов, ждущих решения, нет"}</Muted>
+          </View>
+        </Pressable>
+      ) : null}
       {!query.trim() ? <Button title="Журнал файлов и оценки источников" kind="ghost" onPress={() => router.push("/files/log")} /> : null}
       {all.length > found.length ? <Button title={`Показать все (${all.length})`} kind="ghost" onPress={() => setShowAll(true)} /> : null}
       {!query.trim() && recent.length > 0 ? (

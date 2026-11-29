@@ -14,7 +14,7 @@ export type Note = {
   /** Машина, к которой относится событие: по нажатию «Открыть» откроется её страница. */
   carId?: string;
   /** Куда ведёт кнопка «Открыть», если это не машина. */
-  target?: "connect" | "sync";
+  target?: "connect" | "sync" | "review";
   read: boolean;
 };
 

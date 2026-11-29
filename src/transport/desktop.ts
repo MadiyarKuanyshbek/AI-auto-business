@@ -105,6 +105,9 @@ export type DesktopBridge = {
     folderRead(folder: string): Promise<{ ok: boolean; text?: string | null; error?: string }>;
     folderWrite(folder: string, text: string): Promise<{ ok: boolean; error?: string }>;
     server(url: string, token: string, method: "GET" | "PUT", body?: string): Promise<{ ok: boolean; status: number; text?: string; error?: string }>;
+    hostStart(token: string, port: number): Promise<{ ok: boolean; port?: number; addresses?: string[]; error?: string }>;
+    hostStop(): Promise<boolean>;
+    hostStatus(): Promise<{ running: boolean; port?: number; addresses?: string[] }>;
   };
   adb: {
     run(args: { op: "version" | "devices" | "connect" | "disconnect" | "packages" | "install" | "uninstall" | "reboot" | "locale" | "settings" | "props"; serial?: string; address?: string; pkg?: string }): Promise<{ ok: boolean; out: string }>;

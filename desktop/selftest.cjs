@@ -817,6 +817,19 @@ async function run(win, outDir, app) {
     step("синхронизация: изменение с другого компьютера подтягивается", await click("Синхронизировать сейчас") && await waitText("Получено изменений: 1", 15000));
     fs.writeFileSync(path.join(syncDir, "autoflash-sync.json"), "это не json");
     step("синхронизация: повреждённый файл на другой стороне не ломает данные и объясняется", await click("Синхронизировать сейчас") && await waitText("Синхронизация не удалась", 15000));
+    // ── Свой сервер на этом компьютере ──
+    step("сервер: режим «Свой сервер» показывает сервер на этом компьютере", await clickTestId("sync-mode-server") && await waitText("Сервер на этом компьютере (свой, бесплатный)", 4000));
+    step("сервер: включение запускает его и показывает адрес и ключ", await clickTestId("switch-host") && await waitText("Сервер работает", 8000) && (await text()).includes("/sync") && (await text()).includes("Ключ доступа:"));
+    const hostSt = await js("window.autoflash.sync.hostStatus().then((r) => JSON.stringify(r))");
+    step("сервер: приложение подтверждает, что сервер работает", String(hostSt).includes('"running":true'), String(hostSt));
+    step("сервер: этот же компьютер подключается как клиент", await click("Подключить этот же компьютер") && await waitText("Подключиться к серверу", 3000));
+    step("сервер: синхронизация через свой сервер проходит", await click("Синхронизировать сейчас") && await waitText("Синхронизировано", 15000), (await text()).includes("не удалась") ? "не удалась" : undefined);
+    step("сервер: снимок сохранён на диске сервера", fs.existsSync(path.join(outDir, "userdata", "sync-server", "snapshot.json")));
+    const badKey = await js("window.autoflash.sync.server('http://127.0.0.1:47600/sync', 'wrong-key-0000000000000000', 'GET').then((r) => JSON.stringify({ ok: r.ok, status: r.status }))");
+    step("сервер: без верного ключа ничего не отдаёт (401)", String(badKey).includes('"status":401') && String(badKey).includes('"ok":false'), String(badKey));
+    const badUrl = await js("window.autoflash.sync.server('http://example.com/sync', 'x', 'GET').then((r) => JSON.stringify({ ok: r.ok }))");
+    step("сервер: внешний адрес по http без шифрования отклоняется", String(badUrl).includes('"ok":false'));
+    step("сервер: выключение останавливает его", await clickTestId("switch-host") && (await sleep(800), String(await js("window.autoflash.sync.hostStatus().then((r) => JSON.stringify(r))")).includes('"running":false')));
     await clickTestId("sync-mode-off");
     await js("history.back()");
     await sleep(600);
@@ -825,6 +838,32 @@ async function run(win, outDir, app) {
     step("вкладка 5: открыта, написано «История сделанных работ»", await goTo("5. История работ", "history") && await waitText("История сделанных работ", 4000) && (await text()).includes("Здесь пока ничего нет"));
     await goTo("4. Поиск файлов", "files");
     await sleep(500);
+    // ── Центр проверки ──
+    const toSearch = async () => {
+      for (let k = 0; k < 6; k++) {
+        if (await js("!![...document.querySelectorAll('input')].find((i) => i.offsetParent !== null && i.placeholder.includes('GAC'))")) return true;
+        await js("history.back()");
+        await sleep(500);
+      }
+      return false;
+    };
+    await goTo("4. Поиск файлов", "files");
+    await toSearch();
+    await fill("Марка или модель автомобиля", "");
+    await sleep(500);
+    step("центр проверки: кнопка со счётчиком на странице поиска", await waitText("Центр проверки (", 6000));
+    step("центр проверки: открывается", await click("Центр проверки (", { exact: false }) && await waitText("Ждут решения (", 6000));
+    await waitText("Повреждён · Corrupted", 12000);
+    await shot("09d-review");
+    const reviewText = await text();
+    step("центр проверки: у файлов правильные статусы (повреждён, подозрительный)", reviewText.includes("Повреждён · Corrupted") && reviewText.includes("Подозрительный · Suspicious"));
+    step("центр проверки: предложено удалить сразу все опасные и повреждённые", reviewText.includes("Повреждённых и подозрительных:"));
+    step("центр проверки: файл можно вернуть на доработку", await click("На доработку") && await waitText("На доработке (", 6000) && (await text()).includes("Возвращено на доработку"));
+    step("центр проверки: массовое удаление требует подтверждения", await click("Удалить все опасные и повреждённые (", { exact: false }) && await waitText("Подтвердить: удалить", 4000));
+    step("центр проверки: после подтверждения опасные файлы удалены", await click("Подтвердить: удалить", { exact: false }) && await waitText("Удалено файлов:", 8000) && !(await text()).includes("Повреждённых и подозрительных:"));
+    step("центр проверки: решения записаны («Отклонено»)", (await text()).includes("Отклонено"));
+    await js("history.back()");
+    await sleep(600);
     await js(`window.autoflash.finder.list().then((l) => Promise.all(l.map((i) => window.autoflash.finder.remove(i.id))))`);
     await goTo("2. Авто и прошивки", "cars");
     await click("2. Авто и прошивки");

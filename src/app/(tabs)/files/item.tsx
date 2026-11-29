@@ -13,6 +13,7 @@ import { desktopBridge, type QuarantineItem } from "../../../transport/desktop";
 import { CabinPreview } from "../../../ui/CabinPreview";
 import { CarPhotos } from "../../../ui/CarPhotos";
 import { loadAppLibrary } from "../../../ui/appLibrary";
+import { acceptQuarantine, rejectQuarantine } from "../../../ui/reviewActions";
 import { fitQuarantineItem, type ItemFit } from "../../../ui/quarantineFit";
 import { OfflineNote } from "../../../ui/useOnline";
 import { Badge, Body, Button, Card, Empty, H1, H2, Muted, Screen } from "../../../ui/kit";
@@ -206,36 +207,15 @@ function QuarantinePage({ carId, qid }: { carId: string; qid: string }) {
   const entry = { name: q.name, source: q.sourceUrl, sha256: q.sha256, size: q.size, car: { title: label, vin: "" }, carId: car.id };
 
   async function accept() {
-    const r = await bridge!.finder.accept(q.id);
-    if (!r.ok) return setMessage({ ok: false, text: r.error });
-    if (r.kind === "apk") {
-      store.addFileLog({ ...entry, kind: "apk", action: "accepted", shelf: "apps", note: "Приложение в библиотеке приложений" });
-      if (q.sourceUrl !== "local") store.rateSource(domain, store.data.sourceRatings[domain] ?? "good");
-      setMessage({ ok: true, text: `Приложение принято и лежит в библиотеке: ${r.dest}. Установить можно в разделе «Приложения и русификация».` });
-      setIt(null);
-      return;
-    }
-    let parsed: unknown = null;
-    try {
-      parsed = JSON.parse(r.text);
-    } catch {
-      parsed = null;
-    }
-    const res = parsed ? store.addPackage(parsed) : ({ ok: false, error: "Файл не читается как пакет AutoFlash" } as const);
-    if (res.ok) {
-      const coding = (parsed as { format?: string }).format === "autoflash-coding";
-      store.addFileLog({ ...entry, kind: coding ? "coding" : "firmware", action: "accepted", shelf: coding ? "coding" : "firmware", note: `Пакет в библиотеке: ${res.title}` });
-      await bridge!.finder.remove(q.id);
-      setMessage({ ok: true, text: `Пакет принят: ${res.title}. Он появился на нужной полке машины.` });
-      setIt(null);
-    } else setMessage({ ok: false, text: `Пакет не принят: ${res.error}` });
+    const r = await acceptQuarantine(bridge!, store, q, car);
+    setMessage(r);
+    if (r.ok) setIt(null);
   }
 
   async function reject() {
-    store.addFileLog({ ...entry, kind: "other", action: "rejected", note: "Удалён из карантина" });
-    await bridge!.finder.remove(q.id);
+    const r = await rejectQuarantine(bridge!, store, q, car);
     setIt(null);
-    setMessage({ ok: true, text: "Файл удалён." });
+    setMessage(r);
   }
 
   const checks = q.checks ?? [];
@@ -279,7 +259,7 @@ function QuarantinePage({ carId, qid }: { carId: string; qid: string }) {
       <Card>
         <H2>Что дальше</H2>
         <Body>{q.blocked ? "Принять этот файл нельзя. Удалите его и скачайте другой." : "Если всё проверено, нажмите «Принять»: приложение добавится в библиотеку приложений, пакет прошивки или кодирования встанет на свою полку. Устанавливается файл потом отдельно, со всеми подтверждениями и сохранением оригинала."}</Body>
-        <Button title="Принять" disabled={q.blocked || fit?.fit.level === "bad"} onPress={() => void accept()} />
+        <Button title="Принять" disabled={q.blocked || fit?.fit.level === "bad" || !(q.type === "apk" || q.type === "json")} onPress={() => void accept()} />
         {q.sourceUrl !== "local" ? (
           <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
             <View style={{ flexGrow: 1 }}>

@@ -91,6 +91,9 @@ contextBridge.exposeInMainWorld("autoflash", {
     folderRead: (folder) => ipcRenderer.invoke("sync:folder-read", { folder }),
     folderWrite: (folder, text) => ipcRenderer.invoke("sync:folder-write", { folder, text }),
     server: (url, token, method, body) => ipcRenderer.invoke("sync:server", { url, token, method, body }),
+    hostStart: (token, port) => ipcRenderer.invoke("sync:host-start", { token, port }),
+    hostStop: () => ipcRenderer.invoke("sync:host-stop"),
+    hostStatus: () => ipcRenderer.invoke("sync:host-status"),
   },
   adb: {
     run: (args) => ipcRenderer.invoke("adb:run", args),

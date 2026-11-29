@@ -114,3 +114,25 @@ describe("фоновый поиск", () => {
     expect(["JBL Flip 5", "Galaxy Buds", "Без имени"].some(isObdAdapterName)).toBe(false);
   });
 });
+
+describe("центр проверки и сервер", () => {
+  it("последнее решение по файлу берётся из журнала", async () => {
+    const { lastDecision } = await import("../src/ui/reviewActions");
+    const log = [
+      { id: "3", at: 3, kind: "other", action: "accepted", name: "a", sha256: "S" },
+      { id: "2", at: 2, kind: "other", action: "returned", name: "a", sha256: "S" },
+      { id: "1", at: 1, kind: "other", action: "downloaded", name: "a", sha256: "S" },
+    ] as never[];
+    expect(lastDecision(log, "S")?.action).toBe("accepted");
+    expect(lastDecision(log.slice(1), "S")?.action).toBe("returned");
+    expect(lastDecision(log.slice(2), "S")).toBeUndefined();
+    expect(lastDecision(log, "OTHER")).toBeUndefined();
+  });
+  it("настройки сервера на этом компьютере проходят проверку", () => {
+    const d = sanitizeData({ sync: { mode: "server", serverUrl: "http://192.168.1.5:47600/sync", host: { enabled: true, token: "x".repeat(20), port: 80 } } });
+    expect(d.sync.mode).toBe("server");
+    expect(d.sync.serverUrl).toContain("192.168");
+    expect(d.sync.host?.port).toBe(47600);
+    expect(sanitizeData({ sync: { serverUrl: "ftp://x" } }).sync.serverUrl).toBeUndefined();
+  });
+});

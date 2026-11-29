@@ -31,6 +31,7 @@ export function NotificationCenter() {
     if (n.carId) router.push({ pathname: "/files/car", params: { id: n.carId } });
     else if (n.target === "connect") router.push("/");
     else if (n.target === "sync") router.push("/files/sync");
+    else if (n.target === "review") router.push("/files/review");
   }
 
   const stateColor = { off: colors.muted, waiting: "#EAB308", searching: colors.accent, bluetooth: colors.accent, syncing: colors.accent, idle: colors.good }[bg.activity.state];

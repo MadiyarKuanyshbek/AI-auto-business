@@ -1124,10 +1124,106 @@ ipcMain.handle("sync:folder-write", (_e, { folder, text }) => {
   }
 });
 
+// Сервер синхронизации на этом компьютере: другие компьютеры в той же сети подключаются к нему по адресу и ключу.
+// Хранит один файл (снимок заметок и настроек). Без ключа ничего не отдаёт и не принимает. Файлы и прошивки не хранит.
+const http = require("node:http");
+let syncHost = null;
+
+function lanAddresses() {
+  const out = [];
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const i of list || []) if (i.family === "IPv4" && !i.internal) out.push(i.address);
+  }
+  return out;
+}
+
+function hostFile() {
+  const dir = path.join(app.getPath("userData"), "sync-server");
+  fs.mkdirSync(dir, { recursive: true });
+  return path.join(dir, "snapshot.json");
+}
+
+ipcMain.handle("sync:host-start", async (_e, { token, port }) => {
+  if (typeof token !== "string" || token.length < 16) return { ok: false, error: "Ключ должен быть не короче 16 знаков" };
+  const p = Number.isInteger(port) && port > 1023 && port < 65536 ? port : 47600;
+  if (syncHost) {
+    syncHost.token = token;
+    return { ok: true, port: syncHost.port, addresses: lanAddresses() };
+  }
+  const state = { token, port: p, server: null };
+  const server = http.createServer((req, res) => {
+    const send = (code, body, type = "application/json") => {
+      res.writeHead(code, { "Content-Type": type, "Cache-Control": "no-store" });
+      res.end(body);
+    };
+    if ((req.headers.authorization || "") !== "Bearer " + state.token) return send(401, JSON.stringify({ error: "unauthorized" }));
+    if (!req.url || req.url.split("?")[0] !== "/sync") return send(404, JSON.stringify({ error: "not found" }));
+    if (req.method === "GET") {
+      const file = hostFile();
+      return fs.existsSync(file) ? send(200, fs.readFileSync(file, "utf8")) : send(404, JSON.stringify({ error: "empty" }));
+    }
+    if (req.method === "PUT") {
+      let size = 0;
+      const chunks = [];
+      req.on("data", (c) => {
+        size += c.length;
+        if (size > SYNC_MAX) req.destroy();
+        else chunks.push(c);
+      });
+      req.on("end", () => {
+        try {
+          const text = Buffer.concat(chunks).toString("utf8");
+          const parsed = JSON.parse(text);
+          if (!parsed || parsed.format !== "autoflash-sync") return send(400, JSON.stringify({ error: "not autoflash" }));
+          const tmp = hostFile() + ".tmp";
+          fs.writeFileSync(tmp, text, "utf8");
+          fs.renameSync(tmp, hostFile());
+          send(200, JSON.stringify({ ok: true }));
+        } catch {
+          send(400, JSON.stringify({ error: "bad json" }));
+        }
+      });
+      return;
+    }
+    send(405, JSON.stringify({ error: "method" }));
+  });
+  state.server = server;
+  return new Promise((resolve) => {
+    server.once("error", (e) => resolve({ ok: false, error: e && e.code === "EADDRINUSE" ? "Порт " + p + " уже занят другой программой" : "Не удалось запустить сервер" }));
+    server.listen(p, SELFTEST ? "127.0.0.1" : "0.0.0.0", () => {
+      syncHost = state;
+      resolve({ ok: true, port: p, addresses: lanAddresses() });
+    });
+  });
+});
+
+ipcMain.handle("sync:host-stop", () => {
+  if (syncHost) {
+    syncHost.server.close();
+    syncHost = null;
+  }
+  return true;
+});
+
+ipcMain.handle("sync:host-status", () => (syncHost ? { running: true, port: syncHost.port, addresses: lanAddresses() } : { running: false }));
+
+// Адрес сервера синхронизации: интернет только по https, а http разрешён только для своей сети (192.168.x.x, 10.x.x.x, 172.16-31.x.x) и этого компьютера.
+function isPrivateIp(host) {
+  const m = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(host);
+  return !!m && (m[1] === "10" || (m[1] === "192" && m[2] === "168") || (m[1] === "172" && +m[2] >= 16 && +m[2] <= 31));
+}
+
+function syncUrlAllowed(u) {
+  if (u.protocol === "https:") return true;
+  if (u.protocol !== "http:") return false;
+  const h = u.hostname;
+  return h === "localhost" || /^127\./.test(h) || isPrivateIp(h);
+}
+
 ipcMain.handle("sync:server", async (_e, { url, token, method, body }) => {
   try {
     const u = new URL(String(url));
-    if (u.protocol !== "https:") return { ok: false, status: 0, error: "Сервер должен работать по https" };
+    if (!syncUrlAllowed(u)) return { ok: false, status: 0, error: "Адрес должен быть https, либо http из вашей локальной сети (192.168…, 10…)" };
     if (method !== "GET" && method !== "PUT") return { ok: false, status: 0, error: "Неверный запрос" };
     if (typeof body === "string" && body.length > SYNC_MAX) return { ok: false, status: 0, error: "Слишком много данных" };
     const res = await net.fetch(u.toString(), { method, headers: { Authorization: "Bearer " + String(token || ""), "Content-Type": "application/json" }, body: method === "PUT" ? String(body ?? "") : undefined, signal: AbortSignal.timeout(15000) });

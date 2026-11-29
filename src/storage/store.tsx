@@ -272,7 +272,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         mutate((d) => ({ ...d, settings: { ...d.settings, ...patch } }));
       },
       exportJson() {
-        return JSON.stringify({ app: "autoflash", version: 1, exportedAt: Date.now(), ...dataRef.current }, null, 2);
+        // Ключи синхронизации в копии не попадают: копию могут положить в облако.
+        const d = dataRef.current;
+        return JSON.stringify({ app: "autoflash", version: 1, exportedAt: Date.now(), ...d, sync: { ...d.sync, token: undefined, host: d.sync.host ? { ...d.sync.host, token: "" } : undefined } }, null, 2);
       },
       importJson(json) {
         try {

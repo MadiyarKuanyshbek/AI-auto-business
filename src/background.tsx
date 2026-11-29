@@ -1,3 +1,4 @@
+import { usePathname } from "expo-router";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ALL_CARS, matchScannedCar, type Car } from "./core/cars";
 import { BLUETOOTH_EVERY_MS, NET_EVERY_MS, SEARCH_EVERY_MS, KIND_TEXT, backgroundEligibility, connectionKindText, isObdAdapterName, newLinks, queriesForCar, shouldAutoDownload, type NetStatus } from "./core/background";
@@ -59,6 +60,11 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
     storeRef.current = store;
     connRef.current = connection;
   });
+  const pathname = usePathname();
+  const pathRef = useRef(pathname);
+  useEffect(() => {
+    pathRef.current = pathname;
+  }, [pathname]);
   const runningRef = useRef(false);
   const btSeen = useRef(new Set<string>());
   const waitingNoted = useRef(false);
@@ -119,7 +125,7 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
             if (d && d.ok) {
               link.downloaded = true;
               st.addFileLog({ kind: LOG_KIND_OF[kind], action: "downloaded", name: d.item.name, source: d.item.sourceUrl, sha256: d.item.sha256, size: d.item.size, car: { title: label, vin: "" }, carId: car.id, shelf: SHELF_OF[kind], note: d.item.blocked ? `Заблокирован проверкой: ${d.item.warnings[0] ?? ""}` : "Скачано автоматически (официальный или надёжный источник)" });
-              note({ kind: "download", title: `Скачан файл для ${label}`, text: `${d.item.name}: ${d.item.blocked ? "не принят проверкой" : "проверен и ждёт вашего решения"}.`, carId: car.id });
+              note({ kind: "download", title: `Скачан файл для ${label}`, text: `${d.item.name}: ${d.item.blocked ? "не принят проверкой" : "проверен и ждёт вашего решения в центре проверки"}.`, target: "review" });
             }
           }
           foundNew++;
@@ -236,6 +242,8 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
       if (!bridge) return;
       const c = connRef.current;
       if (c.status === "connecting" || (!manual && c.status === "ready")) return;
+      // На вкладке подключения вы можете сами искать Bluetooth: фоновый поиск не мешает ему.
+      if (!manual && pathRef.current === "/") return;
       setActivity((a) => (a.state === "searching" ? a : { state: "bluetooth", text: "Ищу Bluetooth-адаптеры рядом" }));
       const r = await bridge.bluetooth.scan().catch(() => ({ ok: false, devices: [] as { id: string; name: string }[], error: "ошибка" }));
       setLastBluetoothAt(Date.now());
@@ -268,6 +276,15 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
       clearInterval(id);
     };
   }, [bridge, store.data.bg.bluetooth, scanBluetooth]);
+
+  // ───── Сервер синхронизации на этом компьютере: поднимаем при запуске, если был включён ─────
+  const hostCfg = store.data.sync.host;
+  useEffect(() => {
+    if (!bridge || !store.loaded || !hostCfg?.enabled || !hostCfg.token) return;
+    void bridge.sync.hostStart(hostCfg.token, hostCfg.port).then((r) => {
+      if (!r.ok) note({ kind: "error", title: "Сервер синхронизации не запустился", text: r.error ?? "Не удалось запустить", target: "sync" });
+    });
+  }, [bridge, store.loaded, hostCfg?.enabled, hostCfg?.token, hostCfg?.port, note]);
 
   // ───── Синхронизация ─────
   const syncNow = useCallback(async (): Promise<string> => {

@@ -72,7 +72,7 @@ export type FileLogEntry = {
   at: number;
   /** Тип файла: прошивка, кодирование, приложение, обновление магнитолы, прочее. */
   kind: "firmware" | "coding" | "apk" | "headunit" | "other";
-  action: "downloaded" | "accepted" | "rejected" | "installed" | "restored" | "uninstalled";
+  action: "downloaded" | "accepted" | "rejected" | "returned" | "installed" | "restored" | "uninstalled";
   name: string;
   source?: string;
   sha256?: string;
@@ -120,7 +120,17 @@ export type AppData = {
   sync: SyncConfig;
 };
 
-export type SyncConfig = { mode: "off" | "folder" | "server"; folder?: string; serverUrl?: string; token?: string; device: string; lastAt?: number; lastResult?: string };
+export type SyncConfig = {
+  mode: "off" | "folder" | "server";
+  folder?: string;
+  serverUrl?: string;
+  token?: string;
+  device: string;
+  lastAt?: number;
+  lastResult?: string;
+  /** Сервер синхронизации на этом компьютере (для других компьютеров в той же сети). */
+  host?: { enabled: boolean; token: string; port: number };
+};
 
 export const EMPTY_DATA: AppData = { settings: DEFAULT_SETTINGS, packages: [], installs: [], vehicles: [], media: {}, queue: [], coding: [], headUnits: [], fileLog: [], sourceRatings: {}, carConfigs: {}, knowledge: [], fileMarks: {}, stamps: {}, notes: [], foundLinks: {}, bg: { search: true, bluetooth: true }, sync: { mode: "off", device: "" } };
 
@@ -185,7 +195,8 @@ export function sanitizeData(raw: unknown): AppData {
       return {
         mode: x.mode === "folder" || x.mode === "server" ? x.mode : "off",
         folder: typeof x.folder === "string" ? x.folder : undefined,
-        serverUrl: typeof x.serverUrl === "string" && /^https:\/\//.test(x.serverUrl) ? x.serverUrl : undefined,
+        serverUrl: typeof x.serverUrl === "string" && /^https?:\/\//.test(x.serverUrl) ? x.serverUrl : undefined,
+        host: x.host && typeof x.host === "object" && typeof x.host.token === "string" ? { enabled: x.host.enabled === true, token: x.host.token.slice(0, 80), port: Number.isInteger(x.host.port) && x.host.port > 1023 && x.host.port < 65536 ? x.host.port : 47600 } : undefined,
         token: typeof x.token === "string" ? x.token : undefined,
         device: typeof x.device === "string" && x.device ? x.device : "",
         lastAt: typeof x.lastAt === "number" ? x.lastAt : undefined,

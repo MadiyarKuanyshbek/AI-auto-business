@@ -12,6 +12,12 @@ Get-Process AutoFlash -ErrorAction SilentlyContinue | Stop-Process -Force
 if (Test-Path $target) { Remove-Item $target -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $target | Out-Null
 Copy-Item (Join-Path $source "*") $target -Recurse -Force
+# Verify that everything was copied, otherwise the app will not start.
+$srcCount = (Get-ChildItem $source -Recurse -File | Measure-Object).Count
+$dstCount = (Get-ChildItem $target -Recurse -File | Measure-Object).Count
+if ($srcCount -ne $dstCount -or -not (Test-Path (Join-Path $target 'resources'))) {
+  throw ('Install incomplete: copied ' + $dstCount + ' of ' + $srcCount + ' files. Close AutoFlash and retry.')
+}
 # Снимаем пометку «файл из интернета», чтобы Windows не блокировал запуск скопированных файлов.
 Get-ChildItem $target -Recurse -File | Unblock-File -ErrorAction SilentlyContinue
 

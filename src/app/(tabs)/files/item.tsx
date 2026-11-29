@@ -5,6 +5,8 @@ import { ALL_CARS } from "../../../core/cars";
 import { THEMES, profileFor } from "../../../core/interfaces";
 import { SHELVES, buildShelves, carLabel, connectedEcusFor, type AppLibraryEntry, type ShelfItem } from "../../../core/shelves";
 import { classifyUrl } from "../../../core/finder";
+import { MANUAL_STATUSES, STATUS_META, deriveStatus, type FileStatus } from "../../../core/fileStatus";
+import { StatusBadge, StatusLegend } from "../../../ui/StatusBadge";
 import { useSession } from "../../../session";
 import { useStore } from "../../../storage/store";
 import { desktopBridge, type QuarantineItem } from "../../../transport/desktop";
@@ -27,7 +29,9 @@ export default function ItemPage() {
   const car = ALL_CARS.find((c) => c.id === carId);
   const bridge = desktopBridge();
   const { packages, codingPackages, liveScan } = useSession();
-  const config = useStore().data.carConfigs[carId ?? ""];
+  const store = useStore();
+  const config = store.data.carConfigs[carId ?? ""];
+  const fileMarks = store.data.fileMarks;
   const [library, setLibrary] = useState<AppLibraryEntry[]>([]);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -38,7 +42,7 @@ export default function ItemPage() {
     return () => clearTimeout(t);
   }, [bridge]);
 
-  const shelves = useMemo(() => (car ? buildShelves(car, { packages, codingPackages, appLibrary: library, config, ecus: connectedEcusFor(car, liveScan) }) : null), [car, packages, codingPackages, library, config, liveScan]);
+  const shelves = useMemo(() => (car ? buildShelves(car, { packages, codingPackages, appLibrary: library, config, ecus: connectedEcusFor(car, liveScan), fileMarks }) : null), [car, packages, codingPackages, library, config, liveScan, fileMarks]);
   const item: ShelfItem | undefined = shelves ? Object.values(shelves).flat().find((i) => i.id === itemId) : undefined;
 
   if (!car) {
@@ -78,7 +82,10 @@ export default function ItemPage() {
       <H1>{item.title}</H1>
       <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
         <Badge tone={STATUS_TONE[item.status]} text={item.statusText} />
+        {item.fileStatus ? <StatusBadge status={item.fileStatus} /> : null}
       </View>
+      {item.fileStatus ? <Muted>{STATUS_META[item.fileStatus].meaning}</Muted> : null}
+      {item.markKey && !["incompatible", "corrupted", "suspicious"].includes(item.fileStatus ?? "") ? <MarkRow markKey={item.markKey} current={fileMarks[item.markKey]} onMark={(k, v) => store.setFileMark(k, v)} /> : null}
 
       <Card>
         <H2>Для чего это</H2>
@@ -193,6 +200,7 @@ function QuarantinePage({ carId, qid }: { carId: string; qid: string }) {
     );
   }
   const q = it;
+  const status = deriveStatus({ damaged: q.damaged, blocked: q.blocked, defender: q.defender, type: q.type, fitLevel: fit?.fit.level, trust: q.sourceUrl === "local" ? "local" : classifyUrl(q.sourceUrl).trust, rating: q.sourceUrl === "local" ? undefined : store.data.sourceRatings[classifyUrl(q.sourceUrl).host], manual: store.data.fileMarks[q.sha256], name: q.name, hasWarnings: q.warnings.length > 0 });
   const shelfNote = fit ? SHELVES.find((s) => s.id === (fit.shelf === "apps" ? "apps" : fit.shelf === "other" ? "firmware" : fit.shelf))?.title : undefined;
   const domain = classifyUrl(q.sourceUrl).host;
   const entry = { name: q.name, source: q.sourceUrl, sha256: q.sha256, size: q.size, car: { title: label, vin: "" }, carId: car.id };
@@ -236,9 +244,12 @@ function QuarantinePage({ carId, qid }: { carId: string; qid: string }) {
       <Muted>Скачано для автомобиля</Muted>
       <H1>{`${label}: ${q.name}`}</H1>
       <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
-        <Badge tone={q.blocked ? "bad" : q.warnings.length ? "warn" : "good"} text={q.damaged ? "Файл повреждён" : q.blocked ? "Заблокирован проверкой" : q.warnings.length ? "Есть замечания" : "Проверен: всё в порядке"} />
+        <StatusBadge status={status.status} />
         {shelfNote && fit?.shelf !== "other" ? <Badge text={`Полка: ${shelfNote}`} /> : null}
       </View>
+      <Muted>{`${STATUS_META[status.status].meaning} Причина: ${status.reason}`}</Muted>
+      {!['incompatible', 'corrupted', 'suspicious'].includes(status.status) ? <MarkRow markKey={q.sha256} current={store.data.fileMarks[q.sha256]} onMark={(k, v) => store.setFileMark(k, v)} /> : null}
+      <StatusLegend />
       {message ? <Badge tone={message.ok ? "good" : "bad"} text={message.text} /> : null}
 
       <Card>
@@ -282,5 +293,22 @@ function QuarantinePage({ carId, qid }: { carId: string; qid: string }) {
         <Button title="Удалить файл" kind="ghost" onPress={() => void reject()} />
       </Card>
     </Screen>
+  );
+}
+
+/** Ваша отметка: «Проверен», «Изменённый», «Не подтверждён». Остальные статусы ставят проверки, их вручную не меняют. */
+function MarkRow({ markKey, current, onMark }: { markKey: string; current?: FileStatus; onMark: (key: string, v: FileStatus | null) => void }) {
+  return (
+    <Card>
+      <H2>Ваша отметка</H2>
+      <Muted>Если вы сами проверили файл, отметьте его. Опасные, повреждённые и неподходящие файлы отметить нельзя.</Muted>
+      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+        {MANUAL_STATUSES.map((st) => (
+          <View key={st} style={{ flexGrow: 1 }}>
+            <Button title={`${STATUS_META[st].icon} ${STATUS_META[st].label}`} kind={current === st ? "primary" : "ghost"} onPress={() => onMark(markKey, current === st ? null : st)} />
+          </View>
+        ))}
+      </View>
+    </Card>
   );
 }

@@ -1006,6 +1006,138 @@ ipcMain.handle("quarantine:accept", (_e, { id }) => {
   return { ok: false, error: "Приложение не знает, как использовать этот тип файла: для прошивок нужен пакет формата AutoFlash (конструктор пакета), для обновления магнитолы файл копируется на флешку в разделе «Приложения и русификация»." };
 });
 
+
+// ───────────── Состояние сети: Wi-Fi и интернет (для фонового поиска) ─────────────
+let netForTest = null;
+ipcMain.handle("net:set-status-for-test", (_e, st) => {
+  if (!SELFTEST) return false;
+  netForTest = st && typeof st === "object" ? st : null;
+  return true;
+});
+
+function wifiState() {
+  return new Promise((resolve) => {
+    if (process.platform !== "win32") return resolve({ wifi: true });
+    execFile("netsh", ["wlan", "show", "interfaces"], { windowsHide: true, timeout: 5000, encoding: "buffer" }, (err, out) => {
+      if (err || !out) return resolve({ wifi: false });
+      let text = "";
+      try {
+        text = new TextDecoder("ibm866").decode(out);
+      } catch {
+        text = out.toString("latin1");
+      }
+      const state = /^\s*(?:State|Состояние)\s*:\s*(.+)$/im.exec(text);
+      const value = state ? state[1].trim().toLowerCase() : "";
+      const connected = (value.includes("connected") && !value.includes("disconnected")) || (value.includes("подключено") && !value.includes("отключено"));
+      const ssid = /^\s*SSID\s*:\s*(.+)$/im.exec(text);
+      resolve({ wifi: connected, ssid: connected && ssid ? ssid[1].trim() : undefined });
+    });
+  });
+}
+
+ipcMain.handle("net:status", async () => {
+  if (netForTest) return netForTest;
+  const wifi = await wifiState();
+  let internet = false;
+  if (net.isOnline()) {
+    try {
+      const r = await net.fetch("https://html.duckduckgo.com/html/", { method: "HEAD", signal: AbortSignal.timeout(4000) });
+      internet = r.status < 500;
+    } catch {
+      internet = false;
+    }
+  }
+  return { ...wifi, internet };
+});
+
+// ───────────── Автоопределение Bluetooth-устройств рядом (только список имён, без подключения) ─────────────
+let btScan = null;
+let btForTest = null;
+ipcMain.handle("bluetooth:set-scan-for-test", (_e, list) => {
+  if (!SELFTEST) return false;
+  btForTest = Array.isArray(list) ? list.map((x) => ({ id: String(x), name: String(x) })) : null;
+  return true;
+});
+
+ipcMain.handle("bluetooth:scan", async () => {
+  if (btForTest) return { ok: true, devices: btForTest };
+  if (!win || pendingChooser || btScan) return { ok: false, devices: [], error: "Занято: идёт другой поиск Bluetooth" };
+  btScan = { devices: [], callback: null };
+  const state = btScan;
+  const request = win.webContents
+    .executeJavaScript("(async () => { try { if (!navigator.bluetooth) return 'no-bluetooth'; await navigator.bluetooth.requestDevice({ acceptAllDevices: true }); return 'chosen'; } catch (e) { return String((e && e.name) || e); } })()", true)
+    .catch(() => "error");
+  await new Promise((r) => setTimeout(r, 6000));
+  try {
+    if (state.callback) state.callback("");
+  } catch {
+    // окно выбора уже закрыто
+  }
+  const result = await Promise.race([request, new Promise((r) => setTimeout(() => r("timeout"), 2500))]);
+  btScan = null;
+  if (result === "no-bluetooth") return { ok: false, devices: [], error: "Bluetooth в этом компьютере недоступен" };
+  return { ok: true, devices: state.devices };
+});
+
+// ───────────── Синхронизация: общая папка (OneDrive, Google Drive, Dropbox, сетевая) или свой сервер ─────────────
+const SYNC_FILE = "autoflash-sync.json";
+const SYNC_MAX = 20 * 1024 * 1024;
+let syncFolderForTest = null;
+ipcMain.handle("sync:set-folder-for-test", (_e, folder) => {
+  if (!SELFTEST) return false;
+  syncFolderForTest = String(folder);
+  return true;
+});
+
+ipcMain.handle("sync:choose-folder", async () => {
+  if (SELFTEST && syncFolderForTest) return syncFolderForTest;
+  const r = await dialog.showOpenDialog(win, { title: "Папка для синхронизации (например, в OneDrive или Google Drive)", properties: ["openDirectory", "createDirectory"] });
+  return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
+});
+
+function syncFolderPath(folder) {
+  if (typeof folder !== "string" || !path.isAbsolute(folder) || !fs.existsSync(folder) || !fs.statSync(folder).isDirectory()) throw new Error("Папка не найдена");
+  return path.join(folder, SYNC_FILE);
+}
+
+ipcMain.handle("sync:folder-read", (_e, { folder }) => {
+  try {
+    const file = syncFolderPath(folder);
+    if (!fs.existsSync(file)) return { ok: true, text: null };
+    if (fs.statSync(file).size > SYNC_MAX) return { ok: false, error: "Файл синхронизации слишком большой" };
+    return { ok: true, text: fs.readFileSync(file, "utf8") };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+});
+
+ipcMain.handle("sync:folder-write", (_e, { folder, text }) => {
+  try {
+    const file = syncFolderPath(folder);
+    if (typeof text !== "string" || text.length > SYNC_MAX) return { ok: false, error: "Слишком много данных" };
+    const tmp = file + ".tmp";
+    fs.writeFileSync(tmp, text, "utf8");
+    fs.renameSync(tmp, file);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+});
+
+ipcMain.handle("sync:server", async (_e, { url, token, method, body }) => {
+  try {
+    const u = new URL(String(url));
+    if (u.protocol !== "https:") return { ok: false, status: 0, error: "Сервер должен работать по https" };
+    if (method !== "GET" && method !== "PUT") return { ok: false, status: 0, error: "Неверный запрос" };
+    if (typeof body === "string" && body.length > SYNC_MAX) return { ok: false, status: 0, error: "Слишком много данных" };
+    const res = await net.fetch(u.toString(), { method, headers: { Authorization: "Bearer " + String(token || ""), "Content-Type": "application/json" }, body: method === "PUT" ? String(body ?? "") : undefined, signal: AbortSignal.timeout(15000) });
+    const text = await res.text();
+    return { ok: res.ok, status: res.status, text: text.length > SYNC_MAX ? "" : text };
+  } catch (e) {
+    return { ok: false, status: 0, error: "Нет связи с сервером: " + (e instanceof Error ? e.message : String(e)) };
+  }
+});
+
 // ───────────── Проверка обновлений приложения (по запросу пользователя) ─────────────
 // Обращается к открытой странице релизов на GitHub. Ничего не скачивает и не устанавливает само: только сообщает о новой версии.
 const UPDATE_REPO = "MadiyarKuanyshbek/AI-auto-business";
@@ -1159,6 +1291,12 @@ function createWindow() {
   // Bluetooth LE: список находок отправляем в интерфейс.
   win.webContents.on("select-bluetooth-device", (event, deviceList, callback) => {
     event.preventDefault();
+    // Фоновое сканирование: только собираем список, окно выбора не показываем.
+    if (btScan) {
+      btScan.devices = deviceList.map((d) => ({ id: d.deviceId, name: d.deviceName || "Без имени" }));
+      btScan.callback = callback;
+      return;
+    }
     offerDevices(
       "bluetooth",
       deviceList.map((d) => ({ id: d.deviceId, name: d.deviceName || "Без имени" })),

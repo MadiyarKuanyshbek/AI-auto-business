@@ -1,5 +1,5 @@
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { ALL_CARS, carYears, matchScannedCar } from "../../../core/cars";
 import { IDENT_DIDS } from "../../../core/uds";
@@ -12,7 +12,14 @@ import { useSession } from "../../../session";
 import { useStore } from "../../../storage/store";
 import { desktopBridge, type QuarantineItem } from "../../../transport/desktop";
 import { loadAppLibrary } from "../../../ui/appLibrary";
+import { CarCard } from "../../../ui/CarCard";
 import { CarConfigCard } from "../../../ui/CarConfigCard";
+import { KnowledgeSection } from "../../../ui/KnowledgeSection";
+import { StatusBadge, StatusLegend } from "../../../ui/StatusBadge";
+import { deriveStatus, type FileStatus } from "../../../core/fileStatus";
+import { knowledgeFor } from "../../../core/knowledge";
+import { looksLikeFileUrl } from "../../../core/background";
+import { fitQuarantineItem, type ItemFit } from "../../../ui/quarantineFit";
 import { OfflineNote, useOnline } from "../../../ui/useOnline";
 import { Badge, Body, Button, Card, Empty, Field, H1, H2, Muted, Screen, colors } from "../../../ui/kit";
 
@@ -26,9 +33,9 @@ export default function CarFiles() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const car = ALL_CARS.find((c) => c.id === id);
   const bridge = desktopBridge();
-  const { packages, codingPackages, liveScan } = useSession();
+  const { packages, codingPackages, liveScan, connection } = useSession();
   const store = useStore();
-  const { fileLog, sourceRatings, carConfigs, installs } = store.data;
+  const { fileLog, sourceRatings, carConfigs, installs, fileMarks, knowledge, foundLinks, headUnits } = store.data;
   const online = useOnline();
   const config = car ? carConfigs[car.id] : undefined;
   const [library, setLibrary] = useState<AppLibraryEntry[]>([]);
@@ -66,13 +73,31 @@ export default function CarFiles() {
   const installed = connectedEcus
     ? connectedEcus.map((e) => ({ txId: e.txId, name: e.name, lines: IDENT_DIDS.filter((d) => ["softwareNumber", "softwareVersion", "sparePartNumber", "hardwareNumber", "supplierId"].includes(d.key) && e.ident[d.key]).map((d) => `${d.label}: ${e.ident[d.key]}`), matches: matchEcuFiles(e, packages, codingPackages, installs.map((r) => ({ ecuTxId: r.ecuTxId, packageId: r.packageId, version: r.version }))) }))
     : null;
-  const shelves = useMemo(() => (car ? buildShelves(car, { packages, codingPackages, appLibrary: library, config, ecus: connectedEcus }) : null), [car, packages, codingPackages, library, config, connectedEcus]);
+  const shelves = useMemo(() => (car ? buildShelves(car, { packages, codingPackages, appLibrary: library, config, ecus: connectedEcus, fileMarks }) : null), [car, packages, codingPackages, library, config, connectedEcus, fileMarks]);
   // Файлы из карантина, привязанные к этой машине (по записи в журнале с тем же SHA-256).
   const mine = useMemo(() => {
     if (!car) return [];
     const bound = new Map(fileLog.filter((f) => f.carId === car.id && f.action === "downloaded" && f.sha256).map((f) => [f.sha256!, f.shelf as ShelfId | undefined]));
     return quarantine.filter((q) => bound.has(q.sha256)).map((q) => ({ q, shelf: bound.get(q.sha256) }));
   }, [car, fileLog, quarantine]);
+  // Совместимость каждого скачанного файла с этой машиной (нужна для правильного статуса).
+  const [fits, setFits] = useState<Record<string, ItemFit>>({});
+  useEffect(() => {
+    if (!bridge || !car || mine.length === 0) return;
+    let alive = true;
+    const headAbi = (headUnits.find((h) => liveScan && h.vin === (liveScan.vin ?? "")) ?? headUnits[0])?.props["ro.product.cpu.abi"];
+    void (async () => {
+      const next: Record<string, ItemFit> = {};
+      for (const { q } of mine) next[q.id] = await fitQuarantineItem(bridge, q, { make: car.make, model: car.model, year: car.from }, headAbi, liveScan?.ecus ?? null);
+      if (alive) setFits(next);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [bridge, car, mine, headUnits, liveScan]);
+  const statusOf = (q: QuarantineItem): FileStatus =>
+    deriveStatus({ damaged: q.damaged, blocked: q.blocked, defender: q.defender, type: q.type, fitLevel: fits[q.id]?.fit.level, trust: q.sourceUrl === "local" ? "local" : classifyUrl(q.sourceUrl).trust, rating: q.sourceUrl === "local" ? undefined : sourceRatings[classifyUrl(q.sourceUrl).host], manual: fileMarks[q.sha256], name: q.name, hasWarnings: q.warnings.length > 0 }).status;
+
   // Файлы, лежащие в карантине без привязки к машине (например, скачанные в прошлых версиях).
   const unbound = useMemo(() => {
     const boundAny = new Set(fileLog.filter((f) => f.carId && f.sha256).map((f) => f.sha256!));
@@ -151,8 +176,8 @@ export default function CarFiles() {
   return (
     <Screen>
       <OfflineNote here="car" />
-      <H1>{label}</H1>
-      <Muted>{`Годы выпуска: ${carYears(car)}. Всё для этой машины разложено по полкам. Нажмите на пункт, чтобы увидеть, для чего он, как будет выглядеть в машине и как ставится.`}</Muted>
+      <CarCard car={car} config={config} shelves={shelves} connection={connectedEcus && connection.status === "ready" ? { kind: connection.kind, label: connection.label } : null} vin={connectedEcus ? liveScan?.vin : undefined} ecus={connectedEcus} headUnit={connectedEcus ? headUnits.find((h) => h.vin === (liveScan?.vin ?? "")) : undefined} issues={knowledgeFor(car, knowledge).length} lastAction={fileLog.find((f) => f.carId === car.id) ? `${fileLog.find((f) => f.carId === car.id)!.name} (${new Date(fileLog.find((f) => f.carId === car.id)!.at).toLocaleDateString("ru-RU")})` : undefined} />
+      <Muted>Всё для этой машины разложено по полкам. Нажмите на пункт, чтобы увидеть, для чего он, как будет выглядеть в машине и как ставится.</Muted>
 
       <CarConfigCard config={config} onChange={(c) => store.setCarConfig(car.id, c)} suggestion={connectedEcus ? suggestFromVin(liveScan?.vinOnline) : null} />
 
@@ -204,6 +229,7 @@ export default function CarFiles() {
                     <Body style={{ fontWeight: "700" }}>{it.title}</Body>
                     <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
                       <Badge tone={STATUS_TONE[it.status]} text={it.statusText} />
+                      {it.fileStatus ? <StatusBadge status={it.fileStatus} compact /> : null}
                       {it.fitsAlso.length > 0 ? <Badge text={`Подходит и: ${it.fitsAlso.length > 3 ? `${it.fitsAlso.slice(0, 3).join(", ")}…` : it.fitsAlso.join(", ")}`} /> : null}
                     </View>
                   </Pressable>
@@ -214,6 +240,33 @@ export default function CarFiles() {
         );
       })}
 
+      <StatusLegend />
+
+      {(foundLinks[car.id] ?? []).length > 0 ? (
+        <View style={{ gap: 8 }}>
+          <H2>{`Найдено автоматически (${(foundLinks[car.id] ?? []).length})`}</H2>
+          <Muted>Фоновый поиск нашёл эти ссылки. Файлы с официальных и надёжных сайтов скачиваются на проверку сами, остальное только показано.</Muted>
+          {(foundLinks[car.id] ?? []).slice(0, 12).map((l) => {
+            const a = classifyUrl(l.url);
+            return (
+              <Card key={l.url}>
+                <Body style={{ fontWeight: "700" }}>{l.title}</Body>
+                <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+                  <Badge tone={TRUST_TONE[a.trust]} text={`${a.label} · ${a.host}`} />
+                  {l.downloaded ? <Badge tone="good" text="Скачан на проверку" /> : null}
+                  <Muted>{new Date(l.at).toLocaleDateString("ru-RU")}</Muted>
+                </View>
+                {l.snippet ? <Muted>{l.snippet}</Muted> : null}
+                {bridge ? <Button title="Открыть в браузере" kind="ghost" onPress={() => void bridge.finder.openUrl(l.url)} /> : null}
+                {bridge && !l.downloaded && looksLikeFileUrl(l.url) ? <Button title="Скачать на проверку" kind="ghost" disabled={busyUrl !== null || !online} onPress={() => void download(l.url)} /> : null}
+              </Card>
+            );
+          })}
+        </View>
+      ) : null}
+
+      <KnowledgeSection car={car} />
+
       {mine.length > 0 ? (
         <View style={{ gap: 8 }}>
           <H2>{`Скачано и проверено (${mine.length})`}</H2>
@@ -221,7 +274,7 @@ export default function CarFiles() {
             <Pressable key={q.id} testID={`quarantine-${q.id}`} onPress={() => openItem(`q:${q.id}`)} style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: q.blocked ? colors.bad : colors.border, borderRadius: 12, padding: 12, gap: 6 }}>
               <Body style={{ fontWeight: "700" }}>{`${label}: ${q.name}`}</Body>
               <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
-                <Badge tone={q.damaged ? "bad" : q.blocked ? "bad" : "good"} text={q.damaged ? "Файл повреждён" : q.blocked ? "Заблокирован проверкой" : "Проверен"} />
+                <StatusBadge status={statusOf(q)} />
                 {sh ? <Badge text={SHELVES.find((x) => x.id === sh)?.title ?? sh} /> : null}
               </View>
             </Pressable>

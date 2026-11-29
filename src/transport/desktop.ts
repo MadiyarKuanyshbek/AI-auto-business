@@ -91,8 +91,21 @@ export type DesktopBridge = {
   bluetooth: {
     sendFile(file: string): Promise<{ ok: boolean; error?: string }>;
     openSettings(): Promise<void>;
+    scan(): Promise<{ ok: boolean; devices: { id: string; name: string }[]; error?: string }>;
+    setScanForTest(list: string[] | null): Promise<boolean>;
   };
-  net: { scan(): Promise<{ ip: string; port: number }[]> };
+  net: {
+    scan(): Promise<{ ip: string; port: number }[]>;
+    status(): Promise<{ wifi: boolean; ssid?: string; internet: boolean }>;
+    setStatusForTest(st: { wifi: boolean; ssid?: string; internet: boolean } | null): Promise<boolean>;
+  };
+  sync: {
+    chooseFolder(): Promise<string | null>;
+    setFolderForTest(folder: string): Promise<boolean>;
+    folderRead(folder: string): Promise<{ ok: boolean; text?: string | null; error?: string }>;
+    folderWrite(folder: string, text: string): Promise<{ ok: boolean; error?: string }>;
+    server(url: string, token: string, method: "GET" | "PUT", body?: string): Promise<{ ok: boolean; status: number; text?: string; error?: string }>;
+  };
   adb: {
     run(args: { op: "version" | "devices" | "connect" | "disconnect" | "packages" | "install" | "uninstall" | "reboot" | "locale" | "settings" | "props"; serial?: string; address?: string; pkg?: string }): Promise<{ ok: boolean; out: string }>;
     pickApk(): Promise<string | null>;

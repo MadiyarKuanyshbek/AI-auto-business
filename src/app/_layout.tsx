@@ -7,7 +7,9 @@ import { useStore } from "../storage/store";
 import { StatusBar } from "expo-status-bar";
 import { SessionProvider } from "../session";
 import { StoreProvider } from "../storage/store";
+import { BackgroundProvider } from "../background";
 import { DesktopChooser } from "../ui/DesktopChooser";
+import { NotificationCenter } from "../ui/NotificationCenter";
 import { colors } from "../ui/kit";
 
 /** Показывает, какая операция сейчас держит адаптер: остальные ждут своей очереди. */
@@ -47,6 +49,8 @@ export default function RootLayout() {
         <SaveBanner />
         <AdapterBusyBar />
         <DesktopChooser />
+        <BackgroundProvider>
+        <View style={{ flex: 1 }}>
         <Stack
           screenOptions={{
             headerStyle: { backgroundColor: colors.bg },
@@ -56,6 +60,9 @@ export default function RootLayout() {
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         </Stack>
+        <NotificationCenter />
+        </View>
+        </BackgroundProvider>
       </SessionProvider>
     </StoreProvider>
   );

@@ -81,8 +81,17 @@ contextBridge.exposeInMainWorld("autoflash", {
   bluetooth: {
     sendFile: (file) => ipcRenderer.invoke("bluetooth:send-file", { file }),
     openSettings: () => ipcRenderer.invoke("bluetooth:open-settings"),
+    scan: () => ipcRenderer.invoke("bluetooth:scan"),
+    setScanForTest: (list) => ipcRenderer.invoke("bluetooth:set-scan-for-test", list),
   },
-  net: { scan: () => ipcRenderer.invoke("net:scan") },
+  net: { scan: () => ipcRenderer.invoke("net:scan"), status: () => ipcRenderer.invoke("net:status"), setStatusForTest: (st) => ipcRenderer.invoke("net:set-status-for-test", st) },
+  sync: {
+    chooseFolder: () => ipcRenderer.invoke("sync:choose-folder"),
+    setFolderForTest: (folder) => ipcRenderer.invoke("sync:set-folder-for-test", folder),
+    folderRead: (folder) => ipcRenderer.invoke("sync:folder-read", { folder }),
+    folderWrite: (folder, text) => ipcRenderer.invoke("sync:folder-write", { folder, text }),
+    server: (url, token, method, body) => ipcRenderer.invoke("sync:server", { url, token, method, body }),
+  },
   adb: {
     run: (args) => ipcRenderer.invoke("adb:run", args),
     pickApk: () => ipcRenderer.invoke("adb:pick-apk"),

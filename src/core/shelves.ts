@@ -4,6 +4,7 @@ import { RECOMMENDED_APPS } from "./adb";
 import { ALL_CARS, carYears, carsOfMake, matchScannedCar, type Car } from "./cars";
 import { resolveModelYear } from "./vin";
 import { configNotes, type CarConfig } from "./carConfig";
+import { deriveStatus, type FileStatus } from "./fileStatus";
 import { codingFitsEcu } from "./coding";
 import { ecuMatchesPackage } from "./install";
 import { compareVersions } from "./package";
@@ -45,6 +46,10 @@ export type ShelfItem = {
   fitsAlso: string[];
   warnings?: string[];
   themeId?: ThemeId;
+  /** Статус файла (цвет и слово), если пункт это файл. */
+  fileStatus?: FileStatus;
+  /** Ключ вашей отметки статуса (проверен, изменённый, не подтверждён). */
+  markKey?: string;
   packageId?: string;
   codingId?: string;
   libraryAppId?: string;
@@ -59,6 +64,8 @@ export type ShelfContext = {
   appLibrary: AppLibraryEntry[];
   /** Конфигурация этой машины (комплектация, двигатель, коробка, магнитола, регион). */
   config?: CarConfig;
+  /** Ваши отметки статусов файлов. */
+  fileMarks?: Record<string, FileStatus>;
   /** Блоки подключённой машины: по ним проверяется, подходят ли пакеты. */
   ecus?: ScannedEcu[] | null;
 };
@@ -137,6 +144,8 @@ export function buildShelves(car: Car, ctx: ShelfContext): Record<ShelfId, Shelf
       statusText: ecuStatus ?? (p.demo ? "Демо-пакет" : `Готов к установке, v${p.version}`),
       fitsAlso: compactCars(alsoCars, car),
       packageId: p.id,
+      markKey: `pkg:${p.id}`,
+      fileStatus: p.demo ? "unverified" : deriveStatus({ trust: "local", manual: ctx.fileMarks?.[`pkg:${p.id}`], fitLevel: ctx.ecus && ctx.ecus.length ? (ecu ? (ecuMatchesPackage(ecu, p) ? "ok" : "bad") : "bad") : "unknown" }).status,
       warnings: ["Перед записью оригинал блока сохраняется на диск, но неподходящий пакет всё равно может испортить блок: проверяйте версию ПО."],
     });
   }
@@ -196,7 +205,7 @@ export function buildShelves(car: Car, ctx: ShelfContext): Record<ShelfId, Shelf
   // ── Приложения ──
   const ap = appsPlan(car.make);
   for (const a of ctx.appLibrary) {
-    out.apps.push({ id: `app:${a.id}`, shelf: "apps", title: `${label}: ${a.title}`, forWhat: a.purpose, inCar: ["Приложение появляется на магнитоле, прошивка машины не меняется"], target: "Магнитола Android (если установка приложений разрешена)", how: ap.steps, status: "app", statusText: a.local ? "Принято после проверки, лежит в папке приложений" : a.downloaded ? "Скачано, лежит в библиотеке" : `Можно скачать (${a.size})`, fitsAlso: ["Все машины с магнитолой на Android"], libraryAppId: a.local ? undefined : a.id, warnings: ap.notes });
+    out.apps.push({ id: `app:${a.id}`, shelf: "apps", title: `${label}: ${a.title}`, forWhat: a.purpose, inCar: ["Приложение появляется на магнитоле, прошивка машины не меняется"], target: "Магнитола Android (если установка приложений разрешена)", how: ap.steps, status: "app", statusText: a.local ? "Принято после проверки, лежит в папке приложений" : a.downloaded ? "Скачано, лежит в библиотеке" : `Можно скачать (${a.size})`, fitsAlso: ["Все машины с магнитолой на Android"], libraryAppId: a.local ? undefined : a.id, markKey: a.local ? `app:${a.id}` : undefined, fileStatus: a.local ? deriveStatus({ trust: "local", manual: ctx.fileMarks?.[`app:${a.id}`] }).status : deriveStatus({ trust: "official" }).status, warnings: ap.notes });
   }
   for (const r of RECOMMENDED_APPS.filter((x) => !ctx.appLibrary.some((a) => a.title.toLowerCase().includes(x.name.toLowerCase())))) {
     out.apps.push({ id: `app:${r.name}`, shelf: "apps", title: `${label}: ${r.name}`, forWhat: r.purpose, inCar: ["Приложение появляется на магнитоле, прошивка машины не меняется"], target: "Магнитола Android (если установка приложений разрешена)", how: ap.steps, status: "app", statusText: "Скачивается у разработчика или в магазине", fitsAlso: ["Все машины с магнитолой на Android"], url: r.url, warnings: ap.notes });

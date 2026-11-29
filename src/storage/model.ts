@@ -1,3 +1,7 @@
+import type { FoundLink, Note } from "../core/background";
+import { MAX_FOUND_PER_CAR, MAX_NOTES } from "../core/background";
+import type { FileStatus } from "../core/fileStatus";
+import { sanitizeKnowledge, type UserKnowledge } from "../core/knowledge";
 import { isEmptyConfig, sanitizeConfig, type CarConfig } from "../core/carConfig";
 import type { VehicleScan } from "../core/scanner";
 import { resolveModelYear } from "../core/vin";
@@ -100,9 +104,25 @@ export type AppData = {
   sourceRatings: Record<string, "good" | "bad">;
   /** Конфигурация каждой машины каталога (комплектация, двигатель, коробка, магнитола, регион). */
   carConfigs: Record<string, CarConfig>;
+  /** Ваша база знаний: известные проблемы и заметки по машинам и маркам. */
+  knowledge: UserKnowledge[];
+  /** Ваши отметки статуса файла (проверен, изменённый, не подтверждён): ключ — SHA-256 файла или pkg:<id>. */
+  fileMarks: Record<string, FileStatus>;
+  /** Время последнего изменения конфигураций, оценок и отметок (нужно для синхронизации). */
+  stamps: Record<string, number>;
+  /** Уведомления внутри приложения. */
+  notes: Note[];
+  /** Что фоновый поиск нашёл для каждой машины. */
+  foundLinks: Record<string, FoundLink[]>;
+  /** Фоновые задачи. */
+  bg: { search: boolean; bluetooth: boolean };
+  /** Синхронизация между компьютерами. */
+  sync: SyncConfig;
 };
 
-export const EMPTY_DATA: AppData = { settings: DEFAULT_SETTINGS, packages: [], installs: [], vehicles: [], media: {}, queue: [], coding: [], headUnits: [], fileLog: [], sourceRatings: {}, carConfigs: {} };
+export type SyncConfig = { mode: "off" | "folder" | "server"; folder?: string; serverUrl?: string; token?: string; device: string; lastAt?: number; lastResult?: string };
+
+export const EMPTY_DATA: AppData = { settings: DEFAULT_SETTINGS, packages: [], installs: [], vehicles: [], media: {}, queue: [], coding: [], headUnits: [], fileLog: [], sourceRatings: {}, carConfigs: {}, knowledge: [], fileMarks: {}, stamps: {}, notes: [], foundLinks: {}, bg: { search: true, bluetooth: true }, sync: { mode: "off", device: "" } };
 
 export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
@@ -140,6 +160,38 @@ export function sanitizeData(raw: unknown): AppData {
       if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) { const c = sanitizeConfig(v); if (!isEmptyConfig(c)) out[k] = c; }
       return out;
     })((r as { carConfigs?: unknown }).carConfigs),
+    knowledge: sanitizeKnowledge((r as { knowledge?: unknown }).knowledge),
+    fileMarks: ((o) => {
+      const out: Record<string, FileStatus> = {};
+      if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) if (v === "verified" || v === "modified" || v === "unverified") out[k] = v;
+      return out;
+    })((r as { fileMarks?: unknown }).fileMarks),
+    stamps: ((o) => {
+      const out: Record<string, number> = {};
+      if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) if (typeof v === "number") out[k] = v;
+      return out;
+    })((r as { stamps?: unknown }).stamps),
+    notes: arr<Note>((r as { notes?: unknown }).notes)
+      .filter((n) => typeof n.id === "string" && typeof n.title === "string" && typeof n.text === "string")
+      .slice(0, MAX_NOTES),
+    foundLinks: ((o) => {
+      const out: Record<string, FoundLink[]> = {};
+      if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) out[k] = arr<FoundLink>(v).filter((l) => typeof l.url === "string" && /^https:\/\//.test(l.url)).slice(0, MAX_FOUND_PER_CAR);
+      return out;
+    })((r as { foundLinks?: unknown }).foundLinks),
+    bg: ((o) => ({ search: (o as { search?: unknown })?.search !== false, bluetooth: (o as { bluetooth?: unknown })?.bluetooth !== false }))((r as { bg?: unknown }).bg),
+    sync: ((o) => {
+      const x = (o ?? {}) as Partial<SyncConfig>;
+      return {
+        mode: x.mode === "folder" || x.mode === "server" ? x.mode : "off",
+        folder: typeof x.folder === "string" ? x.folder : undefined,
+        serverUrl: typeof x.serverUrl === "string" && /^https:\/\//.test(x.serverUrl) ? x.serverUrl : undefined,
+        token: typeof x.token === "string" ? x.token : undefined,
+        device: typeof x.device === "string" && x.device ? x.device : "",
+        lastAt: typeof x.lastAt === "number" ? x.lastAt : undefined,
+        lastResult: typeof x.lastResult === "string" ? x.lastResult : undefined,
+      } satisfies SyncConfig;
+    })((r as { sync?: unknown }).sync),
     headUnits: arr<HeadUnitSnapshot>(r.headUnits).filter((h) => typeof h.device === "string" && typeof h.props === "object"),
     coding: arr<CodingRecord>(r.coding).filter((c) => typeof c.txId === "string" && Array.isArray(c.before) && Array.isArray(c.after)),
   };

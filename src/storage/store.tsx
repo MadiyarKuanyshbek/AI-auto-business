@@ -1,11 +1,15 @@
 import { isEmptyConfig, sanitizeConfig, type CarConfig } from "../core/carConfig";
+import { MAX_FOUND_PER_CAR, MAX_NOTES, type FoundLink, type Note } from "../core/background";
+import type { FileStatus } from "../core/fileStatus";
+import type { UserKnowledge } from "../core/knowledge";
+import type { SyncState } from "../core/sync";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { VehicleScan } from "../core/scanner";
 import { desktopBridge } from "../transport/desktop";
 import { parsePackage } from "../core/package";
 import { parseCodingPackage } from "../core/coding";
-import { EMPTY_DATA, newId, sanitizeData, vehicleTitle, type AppData, type CarMedia, type CodingRecord, type FileLogEntry, type HeadUnitSnapshot, type InstallRecord, type QueueItem, type VehicleSnapshot, type Settings, type VehicleRec } from "./model";
+import { EMPTY_DATA, newId, sanitizeData, vehicleTitle, type AppData, type CarMedia, type CodingRecord, type FileLogEntry, type HeadUnitSnapshot, type InstallRecord, type QueueItem, type SyncConfig, type VehicleSnapshot, type Settings, type VehicleRec } from "./model";
 
 const KEY = "autoflash.v1";
 const MAX_SCANS_PER_VEHICLE = 20;
@@ -38,6 +42,23 @@ type Store = {
   rateSource(domain: string, rating: "good" | "bad" | null): void;
   /** Сохраняет конфигурацию машины каталога; пустая конфигурация удаляет запись. */
   setCarConfig(carId: string, config: CarConfig | null): void;
+  /** База знаний: добавить, изменить и удалить свою запись. */
+  addKnowledge(entry: Omit<UserKnowledge, "id" | "updatedAt" | "date"> & { date?: string }): string;
+  updateKnowledge(id: string, patch: Partial<Omit<UserKnowledge, "id">>): void;
+  removeKnowledge(id: string): void;
+  /** Ваша отметка статуса файла; null снимает её. */
+  setFileMark(key: string, status: FileStatus | null): void;
+  /** Уведомления внутри приложения. */
+  addNote(note: Omit<Note, "id" | "at" | "read">): void;
+  markNotesRead(): void;
+  clearNotes(): void;
+  /** Запоминает найденные фоновым поиском ссылки для машины. */
+  addFoundLinks(carId: string, links: FoundLink[]): void;
+  markFoundDownloaded(carId: string, url: string): void;
+  setBg(patch: Partial<AppData["bg"]>): void;
+  setSync(patch: Partial<SyncConfig>): void;
+  /** Применяет результат слияния с другим компьютером. */
+  applySyncState(state: SyncState): void;
   dequeue(id: string): void;
   /** Полная копия данных в виде JSON-текста (для переноса на другой компьютер). */
   exportJson(): string;
@@ -139,7 +160,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const next = { ...d.sourceRatings };
           if (rating) next[domain] = rating;
           else delete next[domain];
-          return { ...d, sourceRatings: next };
+          return { ...d, sourceRatings: next, stamps: { ...d.stamps, [`rate:${domain}`]: Date.now() } };
         });
       },
       setCarConfig(carId, config) {
@@ -148,8 +169,51 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const clean = config ? sanitizeConfig(config) : null;
           if (clean && !isEmptyConfig(clean)) next[carId] = clean;
           else delete next[carId];
-          return { ...d, carConfigs: next };
+          return { ...d, carConfigs: next, stamps: { ...d.stamps, [`cfg:${carId}`]: Date.now() } };
         });
+      },
+      addKnowledge(entry) {
+        const id = newId();
+        mutate((d) => ({ ...d, knowledge: [{ ...entry, id, date: entry.date ?? new Date().toISOString().slice(0, 10), updatedAt: Date.now() }, ...d.knowledge].slice(0, 2000) }));
+        return id;
+      },
+      updateKnowledge(id, patch) {
+        mutate((d) => ({ ...d, knowledge: d.knowledge.map((k) => (k.id === id ? { ...k, ...patch, id, updatedAt: Date.now() } : k)) }));
+      },
+      removeKnowledge(id) {
+        mutate((d) => ({ ...d, knowledge: d.knowledge.map((k) => (k.id === id ? { ...k, deleted: true, updatedAt: Date.now() } : k)) }));
+      },
+      setFileMark(key, status) {
+        mutate((d) => {
+          const next = { ...d.fileMarks };
+          if (status) next[key] = status;
+          else delete next[key];
+          return { ...d, fileMarks: next, stamps: { ...d.stamps, [`mark:${key}`]: Date.now() } };
+        });
+      },
+      addNote(note) {
+        mutate((d) => ({ ...d, notes: [{ ...note, id: newId(), at: Date.now(), read: false }, ...d.notes].slice(0, MAX_NOTES) }));
+      },
+      markNotesRead() {
+        mutate((d) => (d.notes.some((n) => !n.read) ? { ...d, notes: d.notes.map((n) => ({ ...n, read: true })) } : d));
+      },
+      clearNotes() {
+        mutate((d) => ({ ...d, notes: [] }));
+      },
+      addFoundLinks(carId, links) {
+        mutate((d) => ({ ...d, foundLinks: { ...d.foundLinks, [carId]: [...links, ...(d.foundLinks[carId] ?? [])].slice(0, MAX_FOUND_PER_CAR) } }));
+      },
+      markFoundDownloaded(carId, url) {
+        mutate((d) => ({ ...d, foundLinks: { ...d.foundLinks, [carId]: (d.foundLinks[carId] ?? []).map((l) => (l.url === url ? { ...l, downloaded: true } : l)) } }));
+      },
+      setBg(patch) {
+        mutate((d) => ({ ...d, bg: { ...d.bg, ...patch } }));
+      },
+      setSync(patch) {
+        mutate((d) => ({ ...d, sync: { ...d.sync, ...patch } }));
+      },
+      applySyncState(state) {
+        mutate((d) => ({ ...d, knowledge: state.knowledge, carConfigs: state.carConfigs, sourceRatings: state.sourceRatings, fileMarks: state.fileMarks, stamps: state.stamps }));
       },
       removeVehicle(id) {
         mutate((d) => ({ ...d, vehicles: d.vehicles.filter((v) => v.id !== id) }));

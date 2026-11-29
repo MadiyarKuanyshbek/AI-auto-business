@@ -6,6 +6,7 @@ import { cleanVin, looksLikeVin, decodeVinOffline, decodeVinOnline, resolveModel
 import { useSession } from "../../../session";
 import { carLabel } from "../../../core/shelves";
 import { useStore } from "../../../storage/store";
+import { ConnectedBanner } from "../../../ui/ConnectedBanner";
 import { OfflineNote, useOnline } from "../../../ui/useOnline";
 import { Badge, Body, Button, Card, Field, Muted, Screen, colors } from "../../../ui/kit";
 
@@ -63,6 +64,7 @@ export default function FilesSearch() {
 
   return (
     <Screen>
+      <ConnectedBanner />
       <OfflineNote here="search" />
       <Field label="Марка или модель автомобиля" value={query} onChangeText={(t) => { setQuery(t); setShowAll(false); }} placeholder="название машины (GAC Empow, Golf) или VIN" autoCapitalize="none" autoFocus testID="files-search" />
       {connected && !query.trim() ? (

@@ -7,6 +7,7 @@ import type { FileLogEntry } from "../../../storage/model";
 import { useStore } from "../../../storage/store";
 import { desktopBridge } from "../../../transport/desktop";
 import { Badge, Body, Button, Card, H1, H2, Muted, Screen, colors } from "../../../ui/kit";
+import { StatusLegend } from "../../../ui/StatusBadge";
 
 const ACTION_TEXT: Record<FileLogEntry["action"], string> = { downloaded: "Скачано в карантин", accepted: "Принято", rejected: "Отклонено", installed: "Установлено", restored: "Возвращено из копии", uninstalled: "Удалено с магнитолы" };
 const KIND_TEXT: Record<FileLogEntry["kind"], string> = { firmware: "Прошивка", coding: "Кодирование", apk: "Приложение", headunit: "Обновление магнитолы", other: "Файл" };
@@ -50,6 +51,7 @@ export default function LogScreen() {
         {pill("sources", `Источники (${domains.length})`)}
       </View>
       {message ? <Badge tone="good" text={message} /> : null}
+      <StatusLegend />
 
       {tab === "log" ? (
         <>

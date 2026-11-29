@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld("autoflash", {
   },
   apps: {
     list: () => ipcRenderer.invoke("apps:list"),
+    listLocal: () => ipcRenderer.invoke("apps:list-local"),
     download: (id) => ipcRenderer.invoke("apps:download", { id }),
     choose: (file) => ipcRenderer.invoke("apps:choose", { file }),
     openFolder: () => ipcRenderer.invoke("apps:open-folder"),
@@ -59,6 +60,7 @@ contextBridge.exposeInMainWorld("autoflash", {
     addFromDisk: () => ipcRenderer.invoke("quarantine:add-from-disk"),
     addLocalForTest: (file) => ipcRenderer.invoke("quarantine:add-local-for-test", { file }),
   },
+  photos: { find: (make, model) => ipcRenderer.invoke("photos:find", { make, model }) },
   fwbackup: {
     save: (data) => ipcRenderer.invoke("fwbackup:save", data),
     list: (vin) => ipcRenderer.invoke("fwbackup:list", { vin }),

@@ -51,3 +51,19 @@ describe("полки машины", () => {
     expect(out[3]).toMatch(/и ещё/);
   });
 });
+
+describe("полки для всех машин каталога", () => {
+  it("ни у одной машины нет пустых строк и повторяющихся идентификаторов", () => {
+    for (const car of ALL_CARS) {
+      const all = Object.values(buildShelves(car, ctx)).flat();
+      expect(new Set(all.map((i) => i.id)).size).toBe(all.length);
+      for (const it of all) {
+        for (const line of [it.title, it.forWhat, it.target, ...it.inCar, ...it.how, ...it.fitsAlso]) {
+          expect(typeof line).toBe("string");
+          expect(line.length).toBeGreaterThan(1);
+          expect(line).not.toContain("undefined");
+        }
+      }
+    }
+  });
+});

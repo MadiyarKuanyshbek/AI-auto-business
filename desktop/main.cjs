@@ -313,6 +313,19 @@ ipcMain.handle("apps:list", () =>
   }),
 );
 
+// Приложения, которые вы приняли после проверки (лежат в папке приложений, но не из встроенного списка).
+ipcMain.handle("apps:list-local", () => {
+  const known = new Set(APP_CATALOG.map((a) => a.file));
+  try {
+    return fs
+      .readdirSync(appsDir(), { withFileTypes: true })
+      .filter((d) => d.isFile() && /\.apk$/i.test(d.name) && !known.has(d.name))
+      .map((d) => ({ name: d.name, size: fs.statSync(path.join(appsDir(), d.name)).size }));
+  } catch {
+    return [];
+  }
+});
+
 ipcMain.handle("apps:download", async (_e, { id }) => {
   const entry = APP_CATALOG.find((a) => a.id === id);
   if (!entry) return { ok: false, error: "Неизвестное приложение" };
@@ -522,7 +535,7 @@ ipcMain.handle("adb:run", async (_e, { op, serial, address, pkg }) => {
 });
 
 ipcMain.handle("adb:pick-apk", async () => {
-  const r = await dialog.showOpenDialog(win, { title: "Выберите приложение (.apk)", properties: ["openFile"], filters: [{ name: "Приложение Android", extensions: ["apk"] }] });
+  const r = await dialog.showOpenDialog(win, { title: "Выберите приложение (.apk)", defaultPath: appsDir(), properties: ["openFile"], filters: [{ name: "Приложение Android", extensions: ["apk"] }] });
   if (r.canceled || !r.filePaths[0]) return null;
   pickedApk = r.filePaths[0];
   return path.basename(pickedApk);
@@ -633,7 +646,7 @@ function sniffType(file) {
   const probe = Buffer.alloc(2000);
   const got = fs.readSync(fd3, probe, 0, 2000, 0);
   fs.closeSync(fd3);
-  if (probe.slice(0, got).toString("utf8").trimStart().startsWith("{")) return "json";
+  if (probe.slice(0, got).toString("utf8").replace(/^\uFEFF/, "").trimStart().startsWith("{")) return "json";
   return "bin";
 }
 
@@ -692,7 +705,8 @@ function integrityChecks(file, name, type, size) {
         const total = tail.readUInt16LE(at + 10);
         const cdSize = tail.readUInt32LE(at + 12);
         const cdOff = tail.readUInt32LE(at + 16);
-        const fits = cdOff + cdSize <= size && (total > 0 || size < 100);
+        const zip64 = cdOff === 0xffffffff || total === 0xffff;
+        const fits = zip64 || (cdOff + cdSize <= size && (total > 0 || size < 100));
         add(fits, fits ? `Оглавление архива цело, записей: ${total}` : "Оглавление архива указывает за пределы файла: файл повреждён");
         if (type === "apk") {
           const text = tail.toString("latin1");
@@ -704,7 +718,7 @@ function integrityChecks(file, name, type, size) {
       if (size > 20 * 1024 * 1024) add(false, "Текстовый пакет слишком большой");
       else {
         try {
-          JSON.parse(fs.readFileSync(file, "utf8"));
+          JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
           add(true, "Текст пакета читается без ошибок");
         } catch {
           add(false, "Пакет не читается: текст повреждён или обрезан");
@@ -755,6 +769,18 @@ function qMeta(id) {
 
 function saveQuarantined(tmpFile, name, sourceUrl) {
   return analyzeFile(tmpFile, name).then((a) => {
+    // Тот же файл уже лежит в карантине: второй копии не делаем.
+    for (const f of fs.readdirSync(quarantineDir()).filter((x) => x.endsWith(".json") && !x.includes("-"))) {
+      try {
+        const m = JSON.parse(fs.readFileSync(path.join(quarantineDir(), f), "utf8"));
+        if (m.sha256 === a.sha256 && m.name === name && fs.existsSync(m.stored)) {
+          fs.rmSync(tmpFile, { force: true });
+          return { ...m, duplicate: true };
+        }
+      } catch {
+        // повреждённое описание пропускаем
+      }
+    }
     const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     const stored = path.join(quarantineDir(), `${id}-${name}`);
     fs.renameSync(tmpFile, stored);
@@ -798,6 +824,53 @@ ipcMain.handle("web:search", async (_e, { query }) => {
     return results.length ? { ok: true, results } : { ok: false, results: [], error: "Поисковик не вернул результатов (или изменил страницу): откройте поиск в браузере" };
   } catch {
     return { ok: false, results: [], error: "Нет интернета или поисковик недоступен" };
+  }
+});
+
+// Фото салона из Wikimedia Commons (свободные лицензии). Запрос только по марке и модели. Возвращаем адрес картинки, автора и лицензию.
+const photoCache = new Map();
+ipcMain.handle("photos:find", async (_e, { make, model }) => {
+  const clean = (t) => String(t || "").replace(/[^\p{L}\p{N} .\-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+  const mk = clean(make);
+  const md = clean(model);
+  if (!mk) return { ok: false, photos: [], error: "Не указана марка" };
+  const key = `${mk}|${md}`;
+  if (photoCache.has(key)) return photoCache.get(key);
+  const base = md.replace(/\b(Mk|Gen)\s?\d+\b/gi, "").replace(/\s+/g, " ").trim();
+  const queries = [...new Set([`${mk} ${md} interior`, `${mk} ${base} interior`, `${mk} ${base} dashboard`].filter((q) => q.length > 8))];
+  const words = base.toLowerCase().split(" ").filter((w) => w.length > 1);
+  const strip = (t) => String(t || "").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").trim().slice(0, 120);
+  try {
+    for (const q of queries) {
+      const api = `https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=12&gsrsearch=${encodeURIComponent(q + " filetype:bitmap")}&prop=imageinfo&iiprop=url|extmetadata|size&iiurlwidth=640`;
+      const r = await net.fetch(api, { headers: { "User-Agent": "AutoFlash/0.3 (desktop car workshop tool)" } });
+      if (!r.ok) continue;
+      const j = await r.json();
+      const pages = Object.values((j.query && j.query.pages) || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
+      const photos = [];
+      for (const p of pages) {
+        const info = p.imageinfo && p.imageinfo[0];
+        if (!info || !info.thumburl || !/^https:\/\/upload\.wikimedia\.org\//.test(info.thumburl)) continue;
+        const title = String(p.title || "").toLowerCase();
+        if (!/interior|dashboard|cockpit|cabin|instrument|steering|infotainment|innen|salon/.test(title)) continue;
+        if (words.length && !words.some((w) => title.includes(w))) continue;
+        const meta = info.extmetadata || {};
+        const license = strip(meta.LicenseShortName && meta.LicenseShortName.value);
+        if (!license) continue;
+        photos.push({ url: info.thumburl, title: String(p.title).replace(/^File:/, "").slice(0, 100), author: strip(meta.Artist && meta.Artist.value) || "автор не указан", license, page: info.descriptionurl && /^https:\/\/commons\.wikimedia\.org\//.test(info.descriptionurl) ? info.descriptionurl : "" });
+        if (photos.length >= 3) break;
+      }
+      if (photos.length) {
+        const out = { ok: true, photos };
+        photoCache.set(key, out);
+        return out;
+      }
+    }
+    const none = { ok: true, photos: [] };
+    photoCache.set(key, none);
+    return none;
+  } catch {
+    return { ok: false, photos: [], error: "Нет интернета или Wikimedia Commons недоступен" };
   }
 });
 

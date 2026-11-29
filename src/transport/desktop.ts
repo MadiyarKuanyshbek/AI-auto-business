@@ -18,6 +18,8 @@ export type QuarantineItem = {
   checks?: { ok: boolean; text: string }[];
   damaged?: boolean;
   blocked: boolean;
+  /** Такой файл уже лежал в карантине: новая копия не создавалась. */
+  duplicate?: boolean;
 };
 
 export type DesktopBridge = {
@@ -51,6 +53,7 @@ export type DesktopBridge = {
   };
   apps: {
     list(): Promise<{ id: string; title: string; purpose: string; size: string; hasChecksum: boolean; downloaded: boolean; file: string | null }[]>;
+    listLocal(): Promise<{ name: string; size: number }[]>;
     download(id: string): Promise<{ ok: true; file: string; sha256: string; verified: boolean } | { ok: false; error: string }>;
     choose(file: string): Promise<string | null>;
     openFolder(): Promise<string>;
@@ -67,6 +70,7 @@ export type DesktopBridge = {
     addFromDisk(): Promise<{ ok: boolean; item?: QuarantineItem; error?: string }>;
     addLocalForTest(file: string): Promise<{ ok: boolean; item?: QuarantineItem; error?: string }>;
   };
+  photos: { find(make: string, model: string): Promise<{ ok: boolean; photos: { url: string; title: string; author: string; license: string; page: string }[]; error?: string }> };
   fwbackup: {
     save(data: { vin: string; ecuName: string; txId: string; software: string; pkgId: string; pkgVersion: string; dataBase64: string }): Promise<FirmwareBackupMeta>;
     list(vin?: string): Promise<FirmwareBackupMeta[]>;

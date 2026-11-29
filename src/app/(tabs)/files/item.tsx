@@ -9,6 +9,8 @@ import { useSession } from "../../../session";
 import { useStore } from "../../../storage/store";
 import { desktopBridge, type QuarantineItem } from "../../../transport/desktop";
 import { CabinPreview } from "../../../ui/CabinPreview";
+import { CarPhotos } from "../../../ui/CarPhotos";
+import { loadAppLibrary } from "../../../ui/appLibrary";
 import { fitQuarantineItem, type ItemFit } from "../../../ui/quarantineFit";
 import { Badge, Body, Button, Card, Empty, H1, H2, Muted, Screen } from "../../../ui/kit";
 
@@ -30,7 +32,7 @@ export default function ItemPage() {
 
   useEffect(() => {
     if (!bridge) return;
-    const t = setTimeout(() => void bridge.apps.list().then((l) => setLibrary(l.map((a) => ({ id: a.id, title: a.title, purpose: a.purpose, size: a.size, downloaded: a.downloaded })))), 100);
+    const t = setTimeout(() => void loadAppLibrary(bridge).then(setLibrary).catch(() => undefined), 100);
     return () => clearTimeout(t);
   }, [bridge]);
 
@@ -64,7 +66,7 @@ export default function ItemPage() {
     const r = await bridge.apps.download(item.libraryAppId);
     setBusy(false);
     setMessage(r.ok ? { ok: true, text: r.verified ? "Скачано и проверено по контрольной сумме. Установка: «Приложения и русификация»." : "Скачано. Контрольной суммы у разработчика нет: проверьте источник." } : { ok: false, text: r.error });
-    setLibrary((await bridge.apps.list()).map((a) => ({ id: a.id, title: a.title, purpose: a.purpose, size: a.size, downloaded: a.downloaded })));
+    setLibrary(await loadAppLibrary(bridge));
   }
 
   return (
@@ -90,8 +92,9 @@ export default function ItemPage() {
       {theme ? (
         <Card>
           <H2>Как это будет выглядеть</H2>
-          <CabinPreview profile={profileFor(car, "top")} theme={theme} title={`${label}: ${theme.name}`} />
-          <Muted>{item.status === "mockup" ? "Это макет: так будет выглядеть после установки. Настоящего файла для этой модели пока нет." : "Так будет выглядеть после установки."}</Muted>
+          <CarPhotos make={car.make} model={car.model} />
+          <CabinPreview compare profile={profileFor(car, "top")} theme={theme} title={`${label}: ${theme.name}`} />
+          <Muted>{item.status === "mockup" ? "Анимация показывает, как изменится вид. Настоящего файла для этой модели пока нет: это показ, а не готовый файл." : "Анимация показывает, как изменится вид после установки."}</Muted>
         </Card>
       ) : null}
 

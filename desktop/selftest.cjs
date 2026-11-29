@@ -4,6 +4,7 @@
 // скриншоты и report.json. Код выхода 0 — всё прошло.
 const fs = require("node:fs");
 const path = require("node:path");
+const zlib = require("node:zlib");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -546,9 +547,9 @@ async function run(win, outDir, app) {
     step("вкладка 4: только строка поиска, лишних разделов нет", await waitText("Марка или модель автомобиля", 4000) && !(await text()).includes("Карантин (") && !(await text()).includes("Журнал (") && !(await text()).includes("Как это работает"));
     step("вкладка 4: ввод «golf» сразу показывает машины", await fill("Марка или модель автомобиля", "golf") && await waitText("Volkswagen Golf Mk6", 4000));
     await shot("08d-files-tab");
-    step("вкладка 4: открытие машины — страница с полками", await click("Volkswagen Golf Mk6", { exact: false }) && await waitText("Прошивки блоков", 5000));
+    step("вкладка 4: открытие машины — страница с полками", await click("Volkswagen Golf Mk6", { exact: false }) && await waitText("Прошивки блоков", 5000) && await waitText("Обновление магнитолы (", 5000));
     const shelvesText = await text();
-    step("вкладка 4: все шесть полок на странице машины", ["Прошивки блоков", "Кодирование", "Интерфейс и экраны", "Русификация", "Приложения", "Обновление магнитолы"].every((t) => shelvesText.includes(t)));
+    step("вкладка 4: все шесть полок на странице машины", ["Прошивки блоков", "Кодирование", "Интерфейс и экраны", "Русификация", "Приложения", "Обновление магнитолы"].every((t) => shelvesText.includes(t)), shelvesText.replace(/s+/g, " ").slice(0, 400));
     step("вкладка 4: название файла записано под эту машину", shelvesText.includes("Volkswagen Golf Mk6: язык в настройках магнитолы") && shelvesText.includes("Прошивки блоков (0)"));
     step("вкладка 4: открытие файла — страница с пояснением", await click("язык в настройках магнитолы", { exact: false }) && await waitText("Для чего это", 5000));
     const itemText = await text();
@@ -556,6 +557,21 @@ async function run(win, outDir, app) {
     await js("history.back()");
     await sleep(700);
     step("вкладка 4: интерфейсный файл показывает, как будет выглядеть в салоне", await click("Классика", { exact: false }) && await waitText("Как это будет выглядеть", 5000) && (await js("document.querySelectorAll('svg').length")) > 0);
+    step("вкладка 4: фото салона или понятное пояснение, почему фото нет", await waitText(/Фото салона|Свободных фотографий салона|Фотографии не загрузились/, 30000));
+    const svgNow = async () => js("[...document.querySelectorAll('svg')].map((e) => e.outerHTML).filter((h) => h.length > 4000).join('|')");
+    step("вкладка 4: переключатели «Сейчас» и «После установки»", (await text()).includes("Сейчас") && (await text()).includes("После установки"));
+    await click("Сейчас");
+    const before1 = await svgNow();
+    await sleep(900);
+    const before2 = await svgNow();
+    step("вкладка 4: анимация салона идёт (кадры меняются)", before1.length > 0 && before1 !== before2);
+    await click("После установки");
+    await sleep(300);
+    const afterSvg = await svgNow();
+    step("вкладка 4: «После установки» выглядит иначе, чем «Сейчас»", afterSvg.replace(/[0-9.\-]+/g, "") !== before2.replace(/[0-9.\-]+/g, ""));
+    await shot("08e-files-preview");
+    const photoRes = await js(`window.autoflash.photos.find("Toyota", "Camry XV70").then((r) => JSON.stringify({ ok: r.ok, n: r.photos.length, shape: r.photos.every((p) => /^https:\\/\\/upload\\.wikimedia\\.org\\//.test(p.url) && p.license && p.author) }))`);
+    step("фото: поиск Wikimedia отвечает фото с лицензией и автором или честным «нет»", /"ok":(true|false)/.test(String(photoRes)) && !String(photoRes).includes('"shape":false'), String(photoRes));
     await js("history.back()");
     await sleep(700);
     step("вкладка 4: приложения на своей полке с пояснением", await click("VLC для Android", { exact: false }) && await waitText("Скачать и проверить", 6000));
@@ -573,6 +589,38 @@ async function run(win, outDir, app) {
     step("вкладка 4: удаление файла записывается в журнал", await click("Удалить файл") && await waitText("Файл удалён", 5000));
     const qList = await js(`window.autoflash.finder.list().then((l) => JSON.stringify(l.map((i) => ({ n: i.name, d: !!i.damaged, b: i.blocked }))))`);
     step("карантин: повреждённый файл помечен damaged и заблокирован", String(qList).includes('"n":"damaged.apk","d":true,"b":true'), String(qList).slice(0, 200));
+    // Дубликат, BOM в json и принятие настоящего APK
+    fs.writeFileSync(path.join(qDir, "bom.json"), "\uFEFF" + JSON.stringify({ a: 1 }));
+    const bomRes = await js(`window.autoflash.finder.addLocalForTest(${JSON.stringify(path.join(qDir, "bom.json"))}).then((r) => JSON.stringify({ t: r.item.type, d: !!r.item.damaged }))`);
+    step("карантин: json с BOM читается и не считается повреждённым", String(bomRes).includes('"t":"json"') && String(bomRes).includes('"d":false'), String(bomRes));
+    const dup = await js(`window.autoflash.finder.addLocalForTest(${JSON.stringify(path.join(qDir, "bom.json"))}).then(() => window.autoflash.finder.list()).then((l) => l.filter((i) => i.name === "bom.json").length)`);
+    step("карантин: один и тот же файл не копится дважды", dup === 1, String(dup));
+    const crc = (b) => zlib.crc32(b);
+    const entry = (name, data, offset) => {
+      const nb = Buffer.from(name);
+      const lh = Buffer.alloc(30);
+      lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt32LE(crc(data), 14); lh.writeUInt32LE(data.length, 18); lh.writeUInt32LE(data.length, 22); lh.writeUInt16LE(nb.length, 26);
+      const cd = Buffer.alloc(46);
+      cd.writeUInt32LE(0x02014b50, 0); cd.writeUInt16LE(20, 4); cd.writeUInt16LE(20, 6); cd.writeUInt32LE(crc(data), 16); cd.writeUInt32LE(data.length, 20); cd.writeUInt32LE(data.length, 24); cd.writeUInt16LE(nb.length, 28); cd.writeUInt32LE(offset, 42);
+      return { local: Buffer.concat([lh, nb, data]), central: Buffer.concat([cd, nb]) };
+    };
+    const e1 = entry("AndroidManifest.xml", Buffer.from("manifest"), 0);
+    const e2 = entry("META-INF/CERT.RSA", Buffer.from("signature"), e1.local.length);
+    const cdAll = Buffer.concat([e1.central, e2.central]);
+    const eocd = Buffer.alloc(22);
+    eocd.writeUInt32LE(0x06054b50, 0); eocd.writeUInt16LE(2, 8); eocd.writeUInt16LE(2, 10); eocd.writeUInt32LE(cdAll.length, 12); eocd.writeUInt32LE(e1.local.length + e2.local.length, 16);
+    fs.writeFileSync(path.join(qDir, "valid.apk"), Buffer.concat([e1.local, e2.local, cdAll, eocd]));
+    await js("history.back()");
+    await sleep(800);
+    await js(`window.autoflash.finder.setPickForTest(${JSON.stringify(path.join(qDir, "valid.apk"))})`);
+    step("вкладка 4: целый APK проходит проверку", await click("Добавить файл с компьютера") && await waitText("Скачано и проверено", 8000));
+    step("вкладка 4: у целого APK все проверки зелёные", await click("Volkswagen Golf Mk6: valid.apk", { exact: false }) && await waitText("Есть подпись разработчика", 6000) && !(await text()).includes("✖"));
+    step("вкладка 4: принятие APK", await click("Принять") && await waitText("Приложение принято", 6000));
+    await js("history.back()");
+    await sleep(800);
+    step("вкладка 4: принятый APK виден на полке «Приложения»", await waitText("Volkswagen Golf Mk6: valid.apk", 6000) && (await text()).includes("Принято после проверки"));
+    const local = await js(`window.autoflash.apps.listLocal().then((l) => JSON.stringify(l.map((x) => x.name)))`);
+    step("приложения: принятый APK лежит в папке приложений", String(local).includes("valid.apk"), String(local));
     await js(`window.autoflash.finder.list().then((l) => Promise.all(l.map((i) => window.autoflash.finder.remove(i.id))))`);
     await goTo("2. Авто и прошивки", "cars");
     await click("2. Авто и прошивки");

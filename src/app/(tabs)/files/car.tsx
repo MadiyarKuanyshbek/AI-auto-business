@@ -1,5 +1,5 @@
-import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { ALL_CARS, carYears } from "../../../core/cars";
 import { TRUST_TEXT, buildQueries, classifyUrl, extVerdict } from "../../../core/finder";
@@ -8,6 +8,7 @@ import { logEvent } from "../../../liveLog";
 import { useSession } from "../../../session";
 import { useStore } from "../../../storage/store";
 import { desktopBridge, type QuarantineItem } from "../../../transport/desktop";
+import { loadAppLibrary } from "../../../ui/appLibrary";
 import { Badge, Body, Button, Card, Empty, Field, H1, H2, Muted, Screen, colors } from "../../../ui/kit";
 
 const STATUS_TONE = { ready: "good", demo: "accent", mockup: "warn", guide: "muted", app: "accent" } as const;
@@ -37,14 +38,21 @@ export default function CarFiles() {
 
   const reload = useCallback(async () => {
     if (!bridge) return;
-    setQuarantine(await bridge.finder.list());
-    setLibrary((await bridge.apps.list()).map((a) => ({ id: a.id, title: a.title, purpose: a.purpose, size: a.size, downloaded: a.downloaded })));
+    try {
+      setQuarantine(await bridge.finder.list());
+      setLibrary(await loadAppLibrary(bridge));
+    } catch {
+      setMessage({ ok: false, text: "Не удалось прочитать список файлов. Попробуйте открыть страницу ещё раз." });
+    }
   }, [bridge]);
 
-  useEffect(() => {
-    const t = setTimeout(() => void reload(), 100);
-    return () => clearTimeout(t);
-  }, [reload]);
+  // Список обновляется каждый раз, когда страница снова открыта (например, после принятия файла).
+  useFocusEffect(
+    useCallback(() => {
+      const t = setTimeout(() => void reload(), 100);
+      return () => clearTimeout(t);
+    }, [reload]),
+  );
 
   const shelves = useMemo(() => (car ? buildShelves(car, { packages, codingPackages, appLibrary: library }) : null), [car, packages, codingPackages, library]);
   // Файлы из карантина, привязанные к этой машине (по записи в журнале с тем же SHA-256).
@@ -53,6 +61,11 @@ export default function CarFiles() {
     const bound = new Map(fileLog.filter((f) => f.carId === car.id && f.action === "downloaded" && f.sha256).map((f) => [f.sha256!, f.shelf as ShelfId | undefined]));
     return quarantine.filter((q) => bound.has(q.sha256)).map((q) => ({ q, shelf: bound.get(q.sha256) }));
   }, [car, fileLog, quarantine]);
+  // Файлы, лежащие в карантине без привязки к машине (например, скачанные в прошлых версиях).
+  const unbound = useMemo(() => {
+    const boundAny = new Set(fileLog.filter((f) => f.carId && f.sha256).map((f) => f.sha256!));
+    return quarantine.filter((q) => !boundAny.has(q.sha256));
+  }, [fileLog, quarantine]);
   const history = useMemo(() => (car ? fileLog.filter((f) => f.carId === car.id && f.action !== "downloaded").slice(0, 8) : []), [car, fileLog]);
 
   if (!car || !shelves) {
@@ -177,9 +190,22 @@ export default function CarFiles() {
         </View>
       ) : null}
 
+      {unbound.length > 0 ? (
+        <View style={{ gap: 8 }}>
+          <H2>{`Без привязки к машине (${unbound.length})`}</H2>
+          <Muted>Эти файлы проверены, но не отнесены ни к одной машине. Привяжите файл к этой машине, чтобы он встал на её полку.</Muted>
+          {unbound.map((q) => (
+            <Card key={q.id}>
+              <Body style={{ fontWeight: "700" }}>{q.name}</Body>
+              <Button title={`Привязать к ${label}`} kind="ghost" onPress={() => noteDownloaded(q)} />
+            </Card>
+          ))}
+        </View>
+      ) : null}
+
       {history.length > 0 ? (
         <View style={{ gap: 6 }}>
-          <H2>Что уже сделано для этой машины</H2>
+          <H2>Принято и сделано для этой машины</H2>
           {history.map((h) => (
             <Muted key={h.id}>{`${new Date(h.at).toLocaleDateString("ru-RU")} · ${h.name}${h.note ? `: ${h.note}` : ""}`}</Muted>
           ))}

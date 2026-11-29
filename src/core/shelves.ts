@@ -46,7 +46,7 @@ export type ShelfItem = {
   sources?: { title: string; url: string }[];
 };
 
-export type AppLibraryEntry = { id: string; title: string; purpose: string; size: string; downloaded: boolean };
+export type AppLibraryEntry = { id: string; title: string; purpose: string; size: string; downloaded: boolean; /** Приложение, принятое вами после проверки (не из встроенного списка). */ local?: boolean };
 export type ShelfContext = { packages: LoadedPackageLike[]; codingPackages: CodingPackage[]; appLibrary: AppLibraryEntry[] };
 
 export const carLabel = (c: Car) => `${c.make} ${c.model}`;
@@ -147,7 +147,7 @@ export function buildShelves(car: Car, ctx: ShelfContext): Record<ShelfId, Shelf
   // ── Приложения ──
   const ap = appsPlan(car.make);
   for (const a of ctx.appLibrary) {
-    out.apps.push({ id: `app:${a.id}`, shelf: "apps", title: `${label}: ${a.title}`, forWhat: a.purpose, inCar: ["Приложение появляется на магнитоле, прошивка машины не меняется"], target: "Магнитола Android (если установка приложений разрешена)", how: ap.steps, status: "app", statusText: a.downloaded ? "Скачано, лежит в библиотеке" : `Можно скачать (${a.size})`, fitsAlso: ["Все машины с магнитолой на Android"], libraryAppId: a.id, warnings: ap.notes });
+    out.apps.push({ id: `app:${a.id}`, shelf: "apps", title: `${label}: ${a.title}`, forWhat: a.purpose, inCar: ["Приложение появляется на магнитоле, прошивка машины не меняется"], target: "Магнитола Android (если установка приложений разрешена)", how: ap.steps, status: "app", statusText: a.local ? "Принято после проверки, лежит в папке приложений" : a.downloaded ? "Скачано, лежит в библиотеке" : `Можно скачать (${a.size})`, fitsAlso: ["Все машины с магнитолой на Android"], libraryAppId: a.local ? undefined : a.id, warnings: ap.notes });
   }
   for (const r of RECOMMENDED_APPS.filter((x) => !ctx.appLibrary.some((a) => a.title.toLowerCase().includes(x.name.toLowerCase())))) {
     out.apps.push({ id: `app:${r.name}`, shelf: "apps", title: `${label}: ${r.name}`, forWhat: r.purpose, inCar: ["Приложение появляется на магнитоле, прошивка машины не меняется"], target: "Магнитола Android (если установка приложений разрешена)", how: ap.steps, status: "app", statusText: "Скачивается у разработчика или в магазине", fitsAlso: ["Все машины с магнитолой на Android"], url: r.url, warnings: ap.notes });

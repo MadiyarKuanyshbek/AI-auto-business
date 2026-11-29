@@ -894,12 +894,13 @@ ipcMain.handle("quarantine:download", async (_e, { url }) => {
   try {
     const res = await net.fetch(u.toString(), { redirect: "follow" });
     if (!res.ok || !res.body) return { ok: false, error: `Сервер ответил ошибкой ${res.status}` };
-    if (!String(res.url).startsWith("https://")) return { ok: false, error: "Сервер перенаправил на небезопасный адрес" };
+    const finalUrl = res.url ? String(res.url) : u.toString();
+    if (!finalUrl.startsWith("https://")) return { ok: false, error: "Сервер перенаправил на небезопасный адрес" };
     const ctype = String(res.headers.get("content-type") || "").toLowerCase();
     if (ctype.includes("text/html")) return { ok: false, error: "Это веб-страница, а не файл. Откройте её в браузере и найдите прямую ссылку на файл." };
     const len = Number(res.headers.get("content-length") || 0);
     if (len > MAX_DOWNLOAD) return { ok: false, error: "Файл больше 600 МБ: скачивание отменено" };
-    const name = fileNameFrom(res, String(res.url));
+    const name = fileNameFrom(res, finalUrl);
     const ext = (name.split(".").pop() || "").toLowerCase();
     if (BLOCKED_EXT.includes(ext)) return { ok: false, error: `Файлы .${ext} запускают программы на компьютере: скачивание запрещено` };
     if (name.includes(".") && !ALLOWED_EXT.includes(ext)) return { ok: false, error: `Тип .${ext} не из списка разрешённых` };
@@ -910,7 +911,7 @@ ipcMain.handle("quarantine:download", async (_e, { url }) => {
       if (bytes > MAX_DOWNLOAD) src.destroy(new Error("Файл больше 600 МБ"));
     });
     await pipeline(src, fs.createWriteStream(tmp));
-    const meta = await saveQuarantined(tmp, name, String(res.url));
+    const meta = await saveQuarantined(tmp, name, finalUrl);
     return { ok: true, item: meta };
   } catch (err) {
     fs.rmSync(tmp, { force: true });

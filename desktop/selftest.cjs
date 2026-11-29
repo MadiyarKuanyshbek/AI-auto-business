@@ -545,6 +545,7 @@ async function run(win, outDir, app) {
     // ── Вкладка 4 «Поиск файлов»: карантин, проверка «подойдёт ли», журнал и источники ──
     await goTo("4. Поиск файлов", "files");
     step("вкладка 4: только строка поиска, лишних разделов нет", await waitText("Марка или модель автомобиля", 4000) && !(await text()).includes("Карантин (") && !(await text()).includes("Журнал (") && !(await text()).includes("Как это работает"));
+    step("вкладка 4: подключённая машина предложена сразу", await waitText("Подключённая машина", 4000));
     step("вкладка 4: ввод «golf» сразу показывает машины", await fill("Марка или модель автомобиля", "golf") && await waitText("Volkswagen Golf Mk6", 4000));
     await shot("08d-files-tab");
     step("вкладка 4: открытие машины — страница с полками", await click("Volkswagen Golf Mk6", { exact: false }) && await waitText("Прошивки блоков", 5000) && await waitText("Обновление магнитолы (", 5000));
@@ -621,6 +622,41 @@ async function run(win, outDir, app) {
     step("вкладка 4: принятый APK виден на полке «Приложения»", await waitText("Volkswagen Golf Mk6: valid.apk", 6000) && (await text()).includes("Принято после проверки"));
     const local = await js(`window.autoflash.apps.listLocal().then((l) => JSON.stringify(l.map((x) => x.name)))`);
     step("приложения: принятый APK лежит в папке приложений", String(local).includes("valid.apk"), String(local));
+    // ── Вкладка 4 в настоящем режиме: настоящая сеть и настоящий (не демо) пакет ──
+    const realMode = !(await text()).includes("Демо:");
+    step("вкладка 4 (настоящий режим): демо-пакетов на странице нет", realMode);
+    await click("Русификация", { nth: 1 });
+    const q1 = await click("русификация магнитолы русский язык", { exact: false });
+    step("вкладка 4 (настоящий режим): запрос в интернете из страницы машины", q1 && await waitText(/Открыть в браузере|Нет интернета|Поисковик/, 45000), (await text()).includes("Нет интернета") ? "нет интернета" : undefined);
+    const netOk = (await text()).includes("Открыть в браузере");
+    step("вкладка 4 (настоящий режим): интернет-поиск вернул настоящие ссылки с оценкой источника", netOk, netOk ? undefined : "поисковик не вернул ссылки (нет сети или он изменил страницу)");
+    await fill("Или прямая ссылка на файл (https)", "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf");
+    step("вкладка 4 (настоящий режим): скачивание настоящего файла по ссылке", await click("Скачать в карантин и проверить") && await waitText(/проверен и лежит|не принят|Сервер ответил|Нет|Не удалось/, 60000));
+    const dlText = await text();
+    const dlDirect = await js(`window.autoflash.finder.download("https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf").then((r) => JSON.stringify(r).slice(0, 300))`);
+    step("карантин: прямая проверка скачивания pdf", String(dlDirect).includes('"ok":true'), String(dlDirect));
+    
+    step("вкладка 4 (настоящий режим): файл скачан, проверен и лежит у машины", dlText.includes("проверен и лежит") && dlText.includes("dummy.pdf"), dlText.includes("проверен и лежит") ? undefined : "скачивание не удалось");
+    step("вкладка 4 (настоящий режим): у скачанного pdf проверки целостности", await click("Volkswagen Golf Mk6: dummy.pdf", { exact: false }) && await waitText("Документ закончен корректно", 8000));
+    await js("history.back()");
+    await sleep(800);
+    const fixSrc = path.resolve("desktop/fixtures/golf-test.afpkg");
+    const fixDst = path.join(qDir, "golf-test.afpkg");
+    if (fs.existsSync(fixSrc)) fs.copyFileSync(fixSrc, fixDst);
+    await js(`window.autoflash.finder.setPickForTest(${JSON.stringify(fixDst)})`);
+    step("вкладка 4 (настоящий режим): добавлен настоящий пакет прошивки", await click("Добавить файл с компьютера") && await waitText("golf-test.afpkg", 8000));
+    step("вкладка 4 (настоящий режим): пакет читается и подходит Golf", await click("Volkswagen Golf Mk6: golf-test.afpkg", { exact: false }) && await waitText("Подходит", 8000) && (await text()).includes("Тест: проверочный пакет двигателя Golf"));
+    step("вкладка 4 (настоящий режим): принятие пакета", await click("Принять") && await waitText("Пакет принят", 6000));
+    await js("history.back()");
+    await sleep(800);
+    step("вкладка 4 (настоящий режим): пакет встал на полку «Прошивки блоков»", await waitText("Прошивки блоков (1)", 6000) && (await text()).includes("Тест: проверочный пакет двигателя Golf"));
+    const pkgClicked = await click("Volkswagen Golf Mk6: Тест: проверочный пакет", { exact: false });
+    step("вкладка 4 (настоящий режим): страница пакета: блок 7E0, версия ПО, шаги установки", pkgClicked && await waitText("Блок управления по адресу 7E0", 6000) && (await text()).includes("1037525811") && (await text()).includes("Как устанавливать"));
+    await js("history.back()");
+    await sleep(700);
+    step("вкладка 4 (настоящий режим): пакет виден и в «Авто и прошивки»", await goTo("2. Авто и прошивки", "cars") && (await click("Библиотека пакетов") || true) && await waitText("Тест: проверочный пакет двигателя Golf", 6000));
+    await goTo("4. Поиск файлов", "files");
+    await sleep(500);
     await js(`window.autoflash.finder.list().then((l) => Promise.all(l.map((i) => window.autoflash.finder.remove(i.id))))`);
     await goTo("2. Авто и прошивки", "cars");
     await click("2. Авто и прошивки");
@@ -641,7 +677,7 @@ async function run(win, outDir, app) {
     await sleep(500);
     await fill("Поиск автомобиля: марка, модель, год", "golf 2010");
     await waitText("Volkswagen Golf Mk6", 3000);
-    step("поиск: у Golf больше нет демо-прошивки", (await text()).includes("Прошивок нет"));
+    step("поиск: у Golf нет демо-прошивки, есть только принятый вами пакет", !(await text()).includes("Демо: Stage 1") && (await text()).includes("Тест: проверочный пакет"));
     await fill("Поиск автомобиля: марка, модель, год", "");
 
     await goTo("3. Демо интерфейс авто", "interface");

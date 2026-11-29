@@ -1,7 +1,9 @@
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { searchCars } from "../../../core/cars";
+import { matchScannedCar, searchCars } from "../../../core/cars";
+import { resolveModelYear } from "../../../core/vin";
+import { useSession } from "../../../session";
 import { carLabel, carLabelYears } from "../../../core/shelves";
 import { useStore } from "../../../storage/store";
 import { Body, Card, Field, Muted, Screen, colors } from "../../../ui/kit";
@@ -10,6 +12,14 @@ import { Body, Card, Field, Muted, Screen, colors } from "../../../ui/kit";
 export default function FilesSearch() {
   const [query, setQuery] = useState("");
   const { fileLog } = useStore().data;
+  const { liveScan } = useSession();
+  // Подключённая машина (настоящая или демо): подбираем её в каталоге, чтобы не вводить название вручную.
+  const connected = useMemo(() => {
+    if (!liveScan) return null;
+    const make = liveScan.vinOnline?.make ?? liveScan.vinInfo?.make ?? "";
+    if (!make) return null;
+    return matchScannedCar(make, liveScan.vinOnline?.model, resolveModelYear(liveScan.vinInfo, liveScan.vinOnline))[0] ?? null;
+  }, [liveScan]);
   const found = useMemo(() => searchCars(query, 30), [query]);
   const recent = useMemo(() => {
     const seen = new Set<string>();
@@ -26,6 +36,12 @@ export default function FilesSearch() {
   return (
     <Screen>
       <Field label="Марка или модель автомобиля" value={query} onChangeText={setQuery} placeholder="например: GAC Empow, Chery Tiggo, Golf" autoCapitalize="none" autoFocus testID="files-search" />
+      {connected && !query.trim() ? (
+        <Pressable testID="connected-car" onPress={() => router.push({ pathname: "/files/car", params: { id: connected.id } })} style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.accent, borderRadius: 12, padding: 14, gap: 2 }}>
+          <Muted>Подключённая машина</Muted>
+          <Text style={{ color: colors.text, fontWeight: "800", fontSize: 16 }}>{carLabel(connected)}</Text>
+        </Pressable>
+      ) : null}
       {query.trim() && found.length === 0 ? (
         <Card>
           <Body>Такой машины в списке нет.</Body>

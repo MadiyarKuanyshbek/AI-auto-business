@@ -1,7 +1,9 @@
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { ALL_CARS, carYears } from "../../../core/cars";
+import { ALL_CARS, carYears, matchScannedCar } from "../../../core/cars";
+import { IDENT_DIDS } from "../../../core/uds";
+import { resolveModelYear } from "../../../core/vin";
 import { TRUST_TEXT, buildQueries, classifyUrl, extVerdict } from "../../../core/finder";
 import { SHELVES, buildShelves, carLabel, type AppLibraryEntry, type ShelfId, type ShelfItem } from "../../../core/shelves";
 import { logEvent } from "../../../liveLog";
@@ -21,7 +23,7 @@ export default function CarFiles() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const car = ALL_CARS.find((c) => c.id === id);
   const bridge = desktopBridge();
-  const { packages, codingPackages } = useSession();
+  const { packages, codingPackages, liveScan } = useSession();
   const store = useStore();
   const { fileLog, sourceRatings } = store.data;
   const [library, setLibrary] = useState<AppLibraryEntry[]>([]);
@@ -67,6 +69,16 @@ export default function CarFiles() {
     return quarantine.filter((q) => !boundAny.has(q.sha256));
   }, [fileLog, quarantine]);
   const history = useMemo(() => (car ? fileLog.filter((f) => f.carId === car.id && f.action !== "downloaded").slice(0, 8) : []), [car, fileLog]);
+
+  // Подключённая машина совпала с этой страницей: показываем, что реально стоит в блоках.
+  const installed = (() => {
+    if (!car || !liveScan) return null;
+    const make = liveScan.vinOnline?.make ?? liveScan.vinInfo?.make ?? "";
+    if (!make) return null;
+    const m = matchScannedCar(make, liveScan.vinOnline?.model, resolveModelYear(liveScan.vinInfo, liveScan.vinOnline));
+    if (!m.some((c) => c.id === car.id)) return null;
+    return liveScan.ecus.map((e) => ({ txId: e.txId, name: e.name, lines: IDENT_DIDS.filter((d) => ["softwareNumber", "softwareVersion", "sparePartNumber", "hardwareNumber", "supplierId"].includes(d.key) && e.ident[d.key]).map((d) => `${d.label}: ${e.ident[d.key]}`) }));
+  })();
 
   if (!car || !shelves) {
     return (
@@ -140,6 +152,19 @@ export default function CarFiles() {
     <Screen>
       <H1>{label}</H1>
       <Muted>{`Годы выпуска: ${carYears(car)}. Всё для этой машины разложено по полкам. Нажмите на пункт, чтобы увидеть, для чего он, как будет выглядеть в машине и как ставится.`}</Muted>
+
+      {installed ? (
+        <View style={{ gap: 8 }}>
+          <H2>Что стоит сейчас</H2>
+          <Muted>{`Прочитано из подключённой машины (VIN ${liveScan?.vin ?? "не определён"}). Это данные самих блоков.`}</Muted>
+          {installed.map((e) => (
+            <Card key={e.txId}>
+              <Body style={{ fontWeight: "700" }}>{e.name}</Body>
+              {e.lines.length ? e.lines.map((l) => <Muted key={l}>{l}</Muted>) : <Muted>Блок не отдал номер ПО (защита или блок не поддерживает чтение).</Muted>}
+            </Card>
+          ))}
+        </View>
+      ) : null}
 
       {SHELVES.map((s) => {
         const items = shelves[s.id];

@@ -3,12 +3,16 @@
 $ErrorActionPreference = "Stop"
 
 $source = Join-Path $PSScriptRoot "out\AutoFlash-win32-x64"
+if (-not (Test-Path (Join-Path $source 'resources/app.asar'))) { throw "Build is incomplete (no resources). Run: npm run desktop:build" }
 if (-not (Test-Path (Join-Path $source "AutoFlash.exe"))) {
   throw "Сначала соберите приложение: npm run desktop:build"
 }
 
 $target = Join-Path $env:LOCALAPPDATA "Programs\AutoFlash"
 Get-Process AutoFlash -ErrorAction SilentlyContinue | Stop-Process -Force
+# The background adb.exe (started by the app) keeps files locked: stop only the one from the install folder.
+Get-Process adb -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($target) } | Stop-Process -Force
+Start-Sleep -Milliseconds 800
 if (Test-Path $target) { Remove-Item $target -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $target | Out-Null
 Copy-Item (Join-Path $source "*") $target -Recurse -Force

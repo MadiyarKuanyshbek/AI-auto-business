@@ -1,12 +1,12 @@
 import { router } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { carYears, matchScannedCar, searchCars } from "../../../core/cars";
-import { resolveModelYear } from "../../../core/vin";
+import { cleanVin, decodeVinOffline, decodeVinOnline, resolveModelYear, type VinOnline } from "../../../core/vin";
 import { useSession } from "../../../session";
 import { carLabel } from "../../../core/shelves";
 import { useStore } from "../../../storage/store";
-import { Body, Button, Card, Field, Muted, Screen, colors } from "../../../ui/kit";
+import { Badge, Body, Button, Card, Field, Muted, Screen, colors } from "../../../ui/kit";
 
 /** Вкладка «Поиск файлов»: одна строка поиска. Пишете марку или модель — сразу видны подходящие машины. */
 export default function FilesSearch() {
@@ -21,7 +21,25 @@ export default function FilesSearch() {
     return matchScannedCar(make, liveScan.vinOnline?.model, resolveModelYear(liveScan.vinInfo, liveScan.vinOnline))[0] ?? null;
   }, [liveScan]);
   const [showAll, setShowAll] = useState(false);
-  const all = useMemo(() => searchCars(query, 400), [query]);
+  const { settings } = useStore().data;
+  // VIN вместо названия: 17 знаков распознаются как номер кузова.
+  const vin = cleanVin(query);
+  const isVin = vin.length === 17;
+  const vinInfo = useMemo(() => (isVin ? decodeVinOffline(vin) : null), [isVin, vin]);
+  const [vinOnline, setVinOnline] = useState<{ vin: string; data: VinOnline | null } | null>(null);
+  useEffect(() => {
+    if (!isVin || settings.onlineVin === false) return;
+    let alive = true;
+    const t = setTimeout(() => void decodeVinOnline(vin).then((d) => alive && setVinOnline({ vin, data: d })), 400);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [isVin, vin, settings.onlineVin]);
+  const online = vinOnline && vinOnline.vin === vin ? vinOnline.data : null;
+  const vinYear = vinInfo ? resolveModelYear(vinInfo, online) : undefined;
+  const vinCars = useMemo(() => (vinInfo?.make || online?.make ? matchScannedCar(online?.make ?? vinInfo?.make, online?.model, vinYear).slice(0, 40) : []), [vinInfo, online, vinYear]);
+  const all = useMemo(() => (isVin ? [] : searchCars(query, 400)), [query, isVin]);
   const found = showAll ? all : all.slice(0, 30);
   const recent = useMemo(() => {
     const seen = new Set<string>();
@@ -37,18 +55,40 @@ export default function FilesSearch() {
 
   return (
     <Screen>
-      <Field label="Марка или модель автомобиля" value={query} onChangeText={(t) => { setQuery(t); setShowAll(false); }} placeholder="например: GAC Empow, Chery Tiggo, Golf" autoCapitalize="none" autoFocus testID="files-search" />
+      <Field label="Марка или модель автомобиля" value={query} onChangeText={(t) => { setQuery(t); setShowAll(false); }} placeholder="название машины (GAC Empow, Golf) или VIN" autoCapitalize="none" autoFocus testID="files-search" />
       {connected && !query.trim() ? (
         <Pressable testID="connected-car" onPress={() => router.push({ pathname: "/files/car", params: { id: connected.id } })} style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.accent, borderRadius: 12, padding: 14, gap: 2 }}>
           <Muted>Подключённая машина</Muted>
           <Text style={{ color: colors.text, fontWeight: "800", fontSize: 16 }}>{carLabel(connected)}</Text>
         </Pressable>
       ) : null}
-      {query.trim() && found.length === 0 ? (
+      {query.trim() && !isVin && found.length === 0 ? (
         <Card>
           <Body>Такой машины в списке нет.</Body>
           <Muted>Проверьте написание или введите только марку.</Muted>
         </Card>
+      ) : null}
+      {isVin && vinInfo ? (
+        <>
+          <Card tone={vinInfo.valid ? "good" : "warn"}>
+            <Body style={{ fontWeight: "800" }}>{vinInfo.valid ? "VIN распознан" : "VIN введён с ошибкой"}</Body>
+            {vinInfo.problem ? <Badge tone="warn" text={vinInfo.problem} /> : null}
+            <Muted>{[`VIN: ${vin}`, vinInfo.make ? `Марка: ${online?.make ?? vinInfo.make}` : "Марку по VIN определить не удалось: введите название машины", online?.model ? `Модель: ${online.model}` : null, vinYear ? `Модельный год: ${vinYear}` : null, vinInfo.region ? `Регион: ${vinInfo.region}` : null, online?.engine || online?.displacementL ? `Двигатель: ${[online?.engine, online?.displacementL ? `${online.displacementL} л` : null, online?.fuel].filter(Boolean).join(", ")}` : null, online?.transmission ? `Коробка: ${online.transmission}` : null, online?.drive ? `Привод: ${online.drive}` : null, online?.plantCountry ? `Страна сборки: ${online.plantCountry}` : null].filter(Boolean).join(" · ")}</Muted>
+            {settings.onlineVin === false ? <Muted>Подробности (двигатель, коробка) не запрашивались: определение по VIN через интернет выключено в настройках.</Muted> : !online ? <Muted>Подробности из интернета пока не получены (нет связи или сервис не знает эту машину).</Muted> : null}
+          </Card>
+          <Card>
+            <Body style={{ fontWeight: "700" }}>Какая прошивка стоит сейчас?</Body>
+            <Muted>По одному VIN этого узнать нельзя: номера ПО записаны внутри блоков. Подключите адаптер на вкладке «1. Подключение»: приложение прочитает номер и версию ПО каждого блока и покажет их на странице машины в разделе «Что стоит сейчас».</Muted>
+            <Muted>Что можно установить, видно на странице машины по полкам.</Muted>
+          </Card>
+          {vinCars.length ? <Muted>Подходящие машины в каталоге:</Muted> : null}
+          {vinCars.map((c) => (
+            <Pressable key={c.id} testID={`car-${c.id}`} onPress={() => router.push({ pathname: "/files/car", params: { id: c.id } })} style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, gap: 2 }}>
+              <Text style={{ color: colors.text, fontWeight: "800", fontSize: 16 }}>{carLabel(c)}</Text>
+              <Muted>{`Годы выпуска: ${carYears(c)}`}</Muted>
+            </Pressable>
+          ))}
+        </>
       ) : null}
       {query.trim() && all.length > 0 ? <Muted>{all.length > found.length ? `Показано ${found.length} из ${all.length}. Допишите модель, чтобы сузить список.` : `Найдено: ${all.length}`}</Muted> : null}
       {found.map((c) => (

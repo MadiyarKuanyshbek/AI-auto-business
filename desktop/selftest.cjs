@@ -546,6 +546,13 @@ async function run(win, outDir, app) {
     await goTo("4. Поиск файлов", "files");
     step("вкладка 4: только строка поиска, лишних разделов нет", await waitText("Марка или модель автомобиля", 4000) && !(await text()).includes("Карантин (") && !(await text()).includes("Журнал (") && !(await text()).includes("Как это работает"));
     step("вкладка 4: подключённая машина предложена сразу", await waitText("Подключённая машина", 4000));
+    step("вкладка 4: VIN в строке поиска распознаётся", await fill("Марка или модель автомобиля", "WVWZZZ1KZBW123456") && await waitText("VIN распознан", 6000) && (await text()).includes("Марка: Volkswagen") && (await text()).includes("Модельный год: 2011"));
+    step("вкладка 4: по VIN честно сказано, что прошивку читает адаптер", (await text()).includes("Какая прошивка стоит сейчас?") && (await text()).includes("По одному VIN этого узнать нельзя"));
+    step("вкладка 4: по VIN предложены подходящие машины, открытие страницы", await click("Volkswagen Golf Mk6", { exact: false }) && await waitText("Прошивки блоков", 5000));
+    step("вкладка 4: у подключённой машины показано, что стоит в блоках (номер ПО)", await waitText("Что стоит сейчас", 4000) && (await text()).includes("Номер ПО блока"));
+    await js("history.back()");
+    await sleep(700);
+    step("вкладка 4: неверный VIN объясняется", await fill("Марка или модель автомобиля", "WVWZZZ1KZBW12345I") && await waitText("В VIN не бывает букв I, O, Q", 4000));
     step("вкладка 4: ввод «golf» сразу показывает машины", await fill("Марка или модель автомобиля", "golf") && await waitText("Volkswagen Golf Mk6", 4000));
     await shot("08d-files-tab");
     step("вкладка 4: открытие машины — страница с полками", await click("Volkswagen Golf Mk6", { exact: false }) && await waitText("Прошивки блоков", 5000) && await waitText("Обновление магнитолы (", 5000));
@@ -762,6 +769,12 @@ async function run(win, outDir, app) {
   fs.writeFileSync(path.join(outDir, "report.json"), JSON.stringify(report, null, 2));
   const failed = report.steps.filter((s) => !s.ok).length;
   console.log(`ИТОГО: ${report.steps.length - failed}/${report.steps.length} шагов, ошибок консоли: ${report.errors.length}`);
+  // adb.exe остаётся в памяти после проверки и блокирует пересборку: останавливаем его.
+  try {
+    require("node:child_process").execFileSync(path.join(process.resourcesPath, "adb", "adb.exe"), ["kill-server"], { timeout: 8000, windowsHide: true });
+  } catch {
+    // adb мог не запускаться
+  }
   app.exit(failed === 0 ? 0 : 1);
 }
 

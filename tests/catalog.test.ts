@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ALL_CARS, ALL_MAKES, searchCars } from "../src/core/cars";
+import { ALL_CARS, ALL_MAKES, matchScannedCar, searchCars } from "../src/core/cars";
+import { decodeVinOffline } from "../src/core/vin";
 import { carLabel } from "../src/core/shelves";
 
 describe("каталог машин для вкладки поиска файлов", () => {
@@ -35,5 +36,11 @@ describe("каталог машин для вкладки поиска файл�
     expect(searchCars("peugeot 2008", 20).some((c) => c.model === "2008")).toBe(true);
     expect(searchCars("2008", 20).some((c) => c.model === "2008")).toBe(true);
     expect(searchCars("camry 2019", 20).every((c) => c.from <= 2019 && (c.to ?? 2026) >= 2019)).toBe(true);
+  });
+  it("VIN определяет марку и год и подбирает машины каталога", () => {
+    const v = decodeVinOffline("WVWZZZ1KZBW123456");
+    expect(v.make).toBe("Volkswagen");
+    expect(v.modelYear).toBe(2011);
+    expect(matchScannedCar(v.make, undefined, v.modelYear).some((c) => c.model === "Golf Mk6")).toBe(true);
   });
 });

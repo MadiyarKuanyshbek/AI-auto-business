@@ -1,9 +1,8 @@
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { ALL_CARS, carYears, matchScannedCar } from "../../../core/cars";
+import { ALL_CARS } from "../../../core/cars";
 import { IDENT_DIDS } from "../../../core/uds";
-import { resolveModelYear } from "../../../core/vin";
 import { TRUST_TEXT, buildQueries, classifyUrl, extVerdict } from "../../../core/finder";
 import { suggestFromVin } from "../../../core/carConfig";
 import { SHELVES, buildShelves, carLabel, connectedEcusFor, matchEcuFiles, type AppLibraryEntry, type ShelfId, type ShelfItem } from "../../../core/shelves";
@@ -21,7 +20,7 @@ import { knowledgeFor } from "../../../core/knowledge";
 import { looksLikeFileUrl } from "../../../core/background";
 import { fitQuarantineItem, type ItemFit } from "../../../ui/quarantineFit";
 import { OfflineNote, useOnline } from "../../../ui/useOnline";
-import { Badge, Body, Button, Card, Empty, Field, H1, H2, Muted, Screen, colors } from "../../../ui/kit";
+import { Badge, Body, Button, Card, Empty, Field, H2, Muted, Screen, colors } from "../../../ui/kit";
 
 const STATUS_TONE = { ready: "good", demo: "accent", mockup: "warn", guide: "muted", app: "accent" } as const;
 const TRUST_TONE = { official: "good", store: "accent", community: "warn", filehost: "bad", unknown: "bad" } as const;

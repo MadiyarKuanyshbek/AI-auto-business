@@ -206,7 +206,7 @@ export function Dock() {
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
               <View style={{ flex: 1 }}>
                 <Text style={{ color: colors.text, fontWeight: "700" }}>Фоновый поиск файлов</Text>
-                <Muted>Идёт, пока приложение открыто и есть Wi‑Fi с интернетом.</Muted>
+                <Muted>Идёт, пока приложение открыто и есть интернет по Wi‑Fi или сетевому кабелю.</Muted>
               </View>
               <Switch testID="switch-bg-search" value={bgSettings.search} onValueChange={(v) => store.setBg({ search: v })} trackColor={{ true: colors.accent }} />
             </View>

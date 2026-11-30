@@ -65,7 +65,14 @@ export function Button({
         { backgroundColor: bg, borderColor: kind === "ghost" ? colors.border : bg, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 },
       ]}
     >
-      {loading ? <ActivityIndicator color="#fff" /> : <Text style={s.buttonText}>{title}</Text>}
+      {loading ? (
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}>
+          <ActivityIndicator color="#fff" size="small" />
+          <Text style={s.buttonText}>{title}</Text>
+        </View>
+      ) : (
+        <Text style={s.buttonText}>{title}</Text>
+      )}
     </Pressable>
   );
 }

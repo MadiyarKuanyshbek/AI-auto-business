@@ -87,7 +87,7 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
     connectedRef.current = connectedCar;
   }, [connectedCar]);
 
-  const note = useCallback((n: Parameters<typeof store.addNote>[0]) => storeRef.current.addNote(n), []);
+  const note = useCallback((n: Parameters<typeof storeRef.current.addNote>[0]) => storeRef.current.addNote(n), []);
 
   // ───── Состояние сети ─────
   useEffect(() => {

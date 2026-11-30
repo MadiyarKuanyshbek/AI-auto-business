@@ -2,11 +2,9 @@ import { Stack, type ErrorBoundaryProps } from "expo-router";
 import { useEffect } from "react";
 import { Pressable, Text, View } from "react-native";
 import { logEvent } from "../liveLog";
-import { useSession } from "../session";
-import { useStore } from "../storage/store";
+import { SessionProvider, useSession } from "../session";
+import { StoreProvider, useStore } from "../storage/store";
 import { StatusBar } from "expo-status-bar";
-import { SessionProvider } from "../session";
-import { StoreProvider } from "../storage/store";
 import { BackgroundProvider } from "../background";
 import { DesktopChooser } from "../ui/DesktopChooser";
 import { Dock } from "../ui/Dock";
@@ -16,9 +14,10 @@ import { colors } from "../ui/kit";
 function AdapterBusyBar() {
   const { busy } = useSession();
   if (!busy) return null;
+  // Плавающая подсказка в углу: не сдвигает содержимое и меню, не перехватывает нажатия.
   return (
-    <View style={{ backgroundColor: "#1E3A5F", paddingVertical: 6, paddingHorizontal: 10 }}>
-      <Text style={{ color: "#CFE3FF", fontSize: 12, textAlign: "center" }}>Адаптер занят: {busy}. Остальные операции с автомобилем подождут окончания.</Text>
+    <View pointerEvents="none" style={{ position: "absolute", right: 16, bottom: 12, maxWidth: 460, zIndex: 50, backgroundColor: "#1E3A5F", borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12, borderWidth: 1, borderColor: "#2F5C93" }}>
+      <Text style={{ color: "#CFE3FF", fontSize: 12 }}>Адаптер занят: {busy}. Остальные операции с автомобилем подождут окончания.</Text>
     </View>
   );
 }
@@ -47,7 +46,6 @@ export default function RootLayout() {
       <SessionProvider>
         <StatusBar style="light" />
         <SaveBanner />
-        <AdapterBusyBar />
         <DesktopChooser />
         <BackgroundProvider>
         <View style={{ flex: 1 }}>
@@ -61,6 +59,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         </Stack>
         <Dock />
+        <AdapterBusyBar />
         </View>
         </BackgroundProvider>
       </SessionProvider>

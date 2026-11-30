@@ -5,7 +5,7 @@ import { configSummary, type CarConfig } from "../core/carConfig";
 import { SHELVES, carLabel, type ShelfId, type ShelfItem } from "../core/shelves";
 import type { ScannedEcu } from "../core/scanner";
 import type { HeadUnitSnapshot } from "../storage/model";
-import { Badge, Body, Card, H1, Muted, Row } from "./kit";
+import { Badge, Card, H1, Muted, Row } from "./kit";
 
 type Props = {
   car: Car;

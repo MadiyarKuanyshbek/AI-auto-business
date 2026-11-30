@@ -13,7 +13,7 @@ const STATUS_TONE = { ready: "good", demo: "accent", mockup: "warn", guide: "mut
 export function ConnectedFirmwares() {
   const { liveScan, packages, codingPackages } = useSession();
   const car = useConnectedCar();
-  const { items, shelves } = useCarShelves(car);
+  const { shelves } = useCarShelves(car);
 
   if (!liveScan) return null;
   if (!car || !shelves) {

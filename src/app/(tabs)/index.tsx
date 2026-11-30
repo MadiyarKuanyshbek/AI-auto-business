@@ -97,10 +97,6 @@ export default function ConnectScreen() {
     }
   }
 
-  async function scan() {
-    await session.runScan();
-  }
-
   const ready = connection.status === "ready";
   // Демо и реальная работа показываются раздельно: при подключении режим выбирается по самому подключению.
   const view: "real" | "demo" = ready ? (connection.kind === "demo" ? "demo" : "real") : settings.showDemo ? viewMode : "real";
@@ -444,7 +440,7 @@ const BUS_TEXT = { can11: "CAN 11 бит", can29: "CAN 29 бит", kline: "K-Lin
 
 /** Зона «Подключённый автомобиль»: какое авто определено и через что именно подключились. */
 function VehicleZone() {
-  const { connection, liveScan, scanning, progress } = useSession();
+  const { connection, liveScan } = useSession();
   const store = useStore();
   const ready = connection.status === "ready";
 
@@ -457,15 +453,8 @@ function VehicleZone() {
       </Card>
     );
   }
-  if (!liveScan) {
-    return (
-      <Card>
-        <H2>Подключённый автомобиль</H2>
-        <Body>Определяю автомобиль…</Body>
-        <Progress fraction={progress?.fraction ?? 0.02} label={progress?.step ?? (scanning ? "Подготовка" : "Ожидание")} />
-      </Card>
-    );
-  }
+  // Пока машина определяется, ход определения уже показан в верхнем блоке «Подключение удалось».
+  if (!liveScan) return null;
 
   const info = liveScan.vinOnline;
   const ids = new Set(matchScannedCar(info?.make ?? liveScan.vinInfo?.make, info?.model, resolveModelYear(liveScan.vinInfo, info)).map((c) => c.id));

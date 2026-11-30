@@ -20,6 +20,8 @@ const WMI: Record<string, string> = {
   // Китайские производители (по таблице кодов изготовителей; код показывает завод, а не точную модель)
   LS5: "Changan", LGX: "BYD", LMG: "GAC", LVT: "Chery", LB3: "Geely", LSJ: "SAIC (MG/Roewe)", LSG: "SAIC-GM", LFP: "FAW (Hongqi/Bestune)",
   LDC: "Dongfeng (Peugeot-Citroën)", LGB: "Dongfeng Nissan", LHG: "GAC Honda", LJ1: "JAC", LZW: "SAIC-GM-Wuling", LVG: "GAC Toyota", LVH: "Dongfeng Honda", LUC: "Honda (Китай)",
+  LS4: "Changan", LMW: "GAC", LFM: "FAW Toyota", LBE: "Beijing Hyundai", LEN: "Beijing Jeep", LPA: "Changan PSA (DS)", LSY: "Brilliance (Huasong)", LVR: "Changan Mazda",
+  LYV: "Volvo (Китай)", LVY: "Volvo (Китай)", LHB: "Foton", LJN: "Zotye", LGJ: "Dongfeng (Fengshen)", LGG: "Dongfeng Liuzhou",
   XTA: "LADA (АвтоВАЗ)", XTT: "УАЗ", X7L: "Renault (Россия)", X9F: "Ford (Россия)", XW8: "Volkswagen (Россия)", Z8N: "Nissan (Россия)",
   Z94: "Hyundai (Россия)", XWE: "Kia/Hyundai (Калининград)", X4X: "BMW (Калининград)", XUF: "General Motors (Россия)",
   "9BW": "Volkswagen (Бразилия)", "93H": "Honda (Бразилия)", MA1: "Mahindra", MAT: "Tata", NM0: "Ford Otosan (Турция)", NMT: "Toyota (Турция)",
@@ -29,7 +31,7 @@ const WMI: Record<string, string> = {
 /** Один код изготовителя может объединять несколько марок каталога (Great Wall выпускает Haval, Tank и другие). */
 const CATALOG_MAKES: Record<string, string[]> = {
   LGW: ["Haval", "Tank"], LVV: ["Chery", "Exeed", "Omoda", "Jetour"], LVT: ["Chery", "Exeed", "Omoda", "Jetour"], L6T: ["Geely", "Zeekr"], LB3: ["Geely", "Zeekr"],
-  LS5: ["Changan"], LGX: ["BYD"], LC0: ["BYD"], LMG: ["GAC"], LFP: ["FAW", "Hongqi"], LFV: ["Volkswagen"], LJ1: ["JAC"], LJD: ["DongFeng", "Kia"], LDC: ["DongFeng", "Peugeot", "Citroen"], LGB: ["DongFeng", "Nissan"],
+  LS5: ["Changan"], LS4: ["Changan"], LMW: ["GAC"], LFM: ["Toyota"], LBE: ["Hyundai"], LVR: ["Mazda", "Changan"], LYV: ["Volvo"], LVY: ["Volvo"], LGJ: ["DongFeng"], LGG: ["DongFeng"], LPA: ["Peugeot", "Citroen", "DS"], LGX: ["BYD"], LC0: ["BYD"], LMG: ["GAC"], LFP: ["FAW", "Hongqi"], LFV: ["Volkswagen"], LJ1: ["JAC"], LJD: ["DongFeng", "Kia"], LDC: ["DongFeng", "Peugeot", "Citroen"], LGB: ["DongFeng", "Nissan"],
   LHG: ["Honda", "GAC"], LVG: ["Toyota", "GAC"], LVH: ["Honda", "DongFeng"], LUC: ["Honda"],
 };
 

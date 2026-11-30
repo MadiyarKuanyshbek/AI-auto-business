@@ -164,7 +164,7 @@ export function Dock() {
           <View style={{ gap: 3, borderWidth: 1, borderColor: stateColor, borderRadius: 12, padding: 10 }}>
             <Text style={{ color: stateColor, fontWeight: "800" }}>Сейчас</Text>
             <Text style={{ color: colors.text }}>{bg.activity.text}</Text>
-            <Muted>{bg.net ? `Сеть: Wi‑Fi ${bg.net.wifi ? (bg.net.ssid ? `«${bg.net.ssid}»` : "подключён") : "не подключён"}, интернет ${bg.net.internet ? "есть" : "нет"}` : "Проверяю сеть…"}</Muted>
+            <Muted>{bg.net ? `Сеть: Wi‑Fi ${bg.net.wifi ? (bg.net.ssid ? `«${bg.net.ssid}»` : "подключён") : "не подключён"}${bg.net.wired ? ", кабель подключён" : ""}, интернет ${bg.net.internet ? "есть" : "нет"}` : "Проверяю сеть…"}</Muted>
             <Muted>{bg.lastSearchAt ? `Последний поиск файлов: ${when(bg.lastSearchAt)}` : "Поиск файлов ещё не запускался"}</Muted>
             <Muted>{bg.lastBluetoothAt ? `Последний поиск Bluetooth: ${when(bg.lastBluetoothAt)}${bg.bluetoothNames.length ? `, рядом устройств: ${bg.bluetoothNames.length}` : ""}` : "Поиск Bluetooth ещё не запускался"}</Muted>
           </View>

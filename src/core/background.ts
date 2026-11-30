@@ -20,7 +20,7 @@ export type Note = {
 
 export type FoundLink = { url: string; title: string; snippet: string; kind: SearchKind; at: number; trust: string; downloaded?: boolean };
 
-export type NetStatus = { wifi: boolean; ssid?: string; internet: boolean };
+export type NetStatus = { wifi: boolean; ssid?: string; wired?: boolean; internet: boolean };
 
 export const SEARCH_KINDS: SearchKind[] = ["firmware", "russify", "apps", "headunit"];
 export const KIND_TEXT: Record<SearchKind, string> = { firmware: "прошивки", russify: "русификация", apps: "приложения", headunit: "обновление магнитолы" };
@@ -31,8 +31,9 @@ export function backgroundEligibility(i: { enabled: boolean; desktop: boolean; n
   if (!i.desktop) return { ok: false, reason: "Фоновый поиск работает в настольной программе." };
   if (!i.online) return { ok: false, reason: "Нет интернета: поиск начнётся, когда он появится." };
   if (!i.net) return { ok: false, reason: "Определяю подключение к сети…" };
-  if (!i.net.wifi) return { ok: false, reason: "Компьютер не подключён к Wi‑Fi: поиск начнётся, когда он подключится (чтобы не тратить мобильный интернет)." };
-  if (!i.net.internet) return { ok: false, reason: "Wi‑Fi есть, но интернет не отвечает: поиск начнётся, когда он появится." };
+  if (!i.net.wifi && !i.net.wired) return { ok: false, reason: "Компьютер не подключён к Wi‑Fi или сетевому кабелю: поиск начнётся, когда он подключится (чтобы не тратить мобильный интернет)." };
+  if (!i.net.internet) return { ok: false, reason: "Сеть есть, но интернет не отвечает: поиск начнётся, когда он появится." };
+  if (!i.net.wifi) return { ok: true, reason: "Сетевой кабель подключён, интернет есть." };
   return { ok: true, reason: i.net.ssid ? `Wi‑Fi «${i.net.ssid}», интернет есть.` : "Wi‑Fi подключён, интернет есть." };
 }
 
@@ -78,6 +79,10 @@ export function shouldAutoDownload(url: string, ratings: Record<string, "good" |
 const OBD_NAMES = /(obd|elm|vgate|veepeak|konnwei|vlink|v-link|carista|lelink|icar|viecar|kw9|bluedriver|torque|scantool|fixd|autel|launch|thinkdiag|foxwell)/i;
 /** Похоже ли имя Bluetooth-устройства на OBD-адаптер. */
 export const isObdAdapterName = (name: string) => OBD_NAMES.test(name);
+
+const HEAD_UNIT_NAMES = /(car[\s_-]?(multimedia|audio|kit|stereo|radio|play)|android[\s_-]?(car|auto|head)|head[\s_-]?unit|multimedia|carplay|carbit|teyes|dasaita|junsun|ownice|erisin|xtrons|witson|topway|mekede|carlinkit|zlink|uis\d{4}|auto[\s_-]?audio|bt[\s_-]?(car|audio))/i;
+/** Похоже ли имя Bluetooth-устройства на магнитолу (по названиям, которые обычно дают китайские Android-магнитолы). Это догадка по имени, не гарантия. */
+export const isHeadUnitName = (name: string) => !OBD_NAMES.test(name) && HEAD_UNIT_NAMES.test(name);
 
 export const MAX_NOTES = 100;
 export const MAX_FOUND_PER_CAR = 60;

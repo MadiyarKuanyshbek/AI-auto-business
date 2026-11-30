@@ -1,7 +1,7 @@
 import { usePathname } from "expo-router";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ALL_CARS, matchScannedCar, type Car } from "./core/cars";
-import { BLUETOOTH_EVERY_MS, NET_EVERY_MS, KIND_TEXT, backgroundEligibility, describeConnection, isObdAdapterName, newLinks, queriesForCar, shouldAutoDownload, type NetStatus } from "./core/background";
+import { BLUETOOTH_EVERY_MS, NET_EVERY_MS, KIND_TEXT, backgroundEligibility, describeConnection, isHeadUnitName, isObdAdapterName, newLinks, queriesForCar, shouldAutoDownload, type NetStatus } from "./core/background";
 import { carLabel } from "./core/shelves";
 import { buildSnapshot, mergeSnapshot, parseSnapshot, type SyncState } from "./core/sync";
 import { resolveModelYear } from "./core/vin";
@@ -261,15 +261,20 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
       }
       setBluetoothNames(r.devices.map((d) => d.name));
       let found = 0;
+      let heads = 0;
       for (const dev of r.devices) {
         if (btSeen.current.has(dev.id) && !manual) continue;
         btSeen.current.add(dev.id);
+        if (isHeadUnitName(dev.name)) {
+          heads++;
+          note({ kind: "bluetooth", title: `Рядом, возможно, магнитола «${dev.name}»`, text: "Название похоже на Android-магнитолу. Это догадка по имени: тип магнитолы укажите на странице машины («Комплектация и конфигурация»), от него зависит, как ставятся приложения.", target: "connect" });
+        }
         if (isObdAdapterName(dev.name)) {
           found++;
           note({ kind: "bluetooth", title: `Найден Bluetooth-адаптер «${dev.name}»`, text: "Похоже на OBD-адаптер. Откройте «1. Подключение» и нажмите «Найти Bluetooth», чтобы подключиться. Сам я не подключаюсь.", target: "connect" });
         }
       }
-      if (manual && found === 0) note({ kind: "info", title: "Bluetooth-адаптеров рядом нет", text: r.devices.length ? `Рядом устройств: ${r.devices.length}, но среди них нет похожих на OBD-адаптер.` : "Рядом нет Bluetooth-устройств. Включите адаптер (воткните в разъём OBD) и повторите.", target: "connect" });
+      if (manual && found === 0 && heads === 0) note({ kind: "info", title: "Bluetooth-адаптеров рядом нет", text: r.devices.length ? `Рядом устройств: ${r.devices.length}, но среди них нет похожих на OBD-адаптер.` : "Рядом нет Bluetooth-устройств. Включите адаптер (воткните в разъём OBD) и повторите.", target: "connect" });
     },
     [bridge, note],
   );

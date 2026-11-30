@@ -1295,6 +1295,20 @@ function wifiState() {
   });
 }
 
+function wiredState() {
+  try {
+    const bad = /wi-?fi|wireless|wlan|bluetooth|vmware|virtual|vethernet|loopback|vpn|tap|tun|hyper-v|wsl|docker|беспровод/i;
+    const good = /ethernet|local area|^eth\d|^en\d|подключение по локальной сети|локальной сети/i;
+    for (const [name, list] of Object.entries(os.networkInterfaces())) {
+      if (bad.test(name) || !good.test(name)) continue;
+      if ((list || []).some((a) => a.family === "IPv4" && !a.internal && !a.address.startsWith("169.254."))) return true;
+    }
+  } catch {
+    // нет данных об адаптерах
+  }
+  return false;
+}
+
 ipcMain.handle("net:status", async () => {
   if (netForTest) return netForTest;
   const wifi = await wifiState();
@@ -1307,7 +1321,7 @@ ipcMain.handle("net:status", async () => {
       internet = false;
     }
   }
-  return { ...wifi, internet };
+  return { ...wifi, wired: wiredState(), internet };
 });
 
 // ───────────── Автоопределение Bluetooth-устройств рядом (только список имён, без подключения) ─────────────

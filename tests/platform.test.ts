@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ALL_CARS } from "../src/core/cars";
 import { DEMO_PACKAGES } from "../src/core/sim/demoPackage";
-import { backgroundEligibility, isObdAdapterName, looksLikeFileUrl, newLinks, queriesForCar, shouldAutoDownload } from "../src/core/background";
+import { backgroundEligibility, isHeadUnitName, isObdAdapterName, looksLikeFileUrl, newLinks, queriesForCar, shouldAutoDownload } from "../src/core/background";
 import { STATUS_META, STATUS_ORDER, deriveStatus } from "../src/core/fileStatus";
 import { knowledgeFor, sanitizeKnowledge, seedKnowledge, type UserKnowledge } from "../src/core/knowledge";
 import { buildSnapshot, mergeSnapshot, parseSnapshot, type SyncState } from "../src/core/sync";
@@ -195,5 +195,20 @@ describe("экран магнитолы и установка", () => {
   it("интервалы фонового поиска только из допустимых", () => {
     expect(sanitizeData({ bg: { intervalMin: 60 } }).bg.intervalMin).toBe(60);
     expect(sanitizeData({ bg: { intervalMin: 7 } }).bg.intervalMin).toBe(30);
+  });
+});
+
+describe("магнитола и сеть по кабелю", () => {
+  it("узнаёт магнитолы по имени и не путает с OBD", () => {
+    expect(isHeadUnitName("CAR MULTIMEDIA")).toBe(true);
+    expect(isHeadUnitName("Teyes CC3")).toBe(true);
+    expect(isHeadUnitName("UIS7862")).toBe(true);
+    expect(isHeadUnitName("OBDII")).toBe(false);
+    expect(isHeadUnitName("Galaxy Buds")).toBe(false);
+  });
+  it("поиск разрешён и по сетевому кабелю", () => {
+    const r = backgroundEligibility({ enabled: true, desktop: true, net: { wifi: false, wired: true, internet: true }, online: true });
+    expect(r.ok).toBe(true);
+    expect(r.reason).toContain("кабель");
   });
 });

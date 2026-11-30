@@ -110,8 +110,8 @@ export type DesktopBridge = {
   };
   net: {
     scan(): Promise<{ ip: string; port: number }[]>;
-    status(): Promise<{ wifi: boolean; ssid?: string; internet: boolean }>;
-    setStatusForTest(st: { wifi: boolean; ssid?: string; internet: boolean } | null): Promise<boolean>;
+    status(): Promise<{ wifi: boolean; ssid?: string; wired?: boolean; internet: boolean }>;
+    setStatusForTest(st: { wifi: boolean; ssid?: string; wired?: boolean; internet: boolean } | null): Promise<boolean>;
   };
   sync: {
     chooseFolder(): Promise<string | null>;

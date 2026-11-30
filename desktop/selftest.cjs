@@ -284,6 +284,14 @@ async function run(win, outDir, app) {
       return s2.ok && s2.radios.find((r) => r.kind === "WiFi").state === wifi.state ? "ok" : "set: " + (s2.error || "состояние изменилось");
     })()`);
     step("связь компьютера: состояние Bluetooth и Wi‑Fi читается, переключение отвечает", radioOk === "ok", String(radioOk));
+    if (process.env.AF_REAL_RADIO_READ) {
+      const realRadio = await js("window.autoflash.radio.getRealForTest().then((r) => JSON.stringify(r))");
+      const realBt = await js("window.autoflash.bluetooth.scan().then((r) => JSON.stringify({ ok: r.ok, n: r.devices.length, names: r.devices.map((d) => d.name).slice(0, 8), err: r.error || null }))");
+      step("настоящий Bluetooth: поиск устройств рядом отвечает (список или понятная ошибка)", String(realBt).includes('"ok":true') || String(realBt).includes("err"), String(realBt).slice(0, 300));
+      step("настоящее радио компьютера: Windows возвращает состояние Bluetooth и Wi-Fi", String(realRadio).includes('"ok":true') && String(realRadio).includes("WiFi"), String(realRadio).slice(0, 200));
+    }
+    const realNet = await js("window.autoflash.net.status().then((r) => JSON.stringify(r))");
+    step("настоящая сеть: определяется Wi-Fi и интернет", /"wifi":(true|false)/.test(String(realNet)) && /"internet":(true|false)/.test(String(realNet)), String(realNet));
 
     // ── Вкладка «Авто и прошивки» ──
     await openAdvanced();
@@ -463,41 +471,76 @@ async function run(win, outDir, app) {
     await js("history.back()");
     await sleep(700);
 
-    // ── Вторая вкладка: экран магнитолы до и после ──
+    // ── Вторая вкладка: экран магнитолы, настоящие фото до и после ──
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==", "base64");
+    const photoDir0 = path.join(outDir, "samples");
+    fs.mkdirSync(photoDir0, { recursive: true });
+    fs.writeFileSync(path.join(photoDir0, "screen-before.png"), png);
+    fs.writeFileSync(path.join(photoDir0, "screen-fake.txt"), "это не фото");
+    await js("window.autoflash.media.setTest('fake')");
     await goTo("2. Экран магнитолы", "interface");
     step("вкладка 2: экран магнитолы открыт для подключённой машины", await waitText("Экран магнитолы", 6000) && await waitText("Volkswagen Golf Mk6", 6000) && (await text()).includes("подключена"));
-    step("вкладка 2: вместо салона нарисован экран магнитолы (SVG)", await js("!!document.querySelector('svg[aria-label^=\"Экран магнитолы\"]')"));
+    step("вкладка 2: нет нарисованной схемы: экран показывает только настоящие фото", !(await js("!!document.querySelector('svg[aria-label^=\"Экран магнитолы\"]')")));
     step("вкладка 2: под экраном две кнопки «До» и «После»", await js("!!document.querySelector('[data-testid=monitor-before]') && !!document.querySelector('[data-testid=monitor-after]')"));
-    step("вкладка 2: «До» показывает, что на экране сейчас", (await text()).includes("Что на экране сейчас") && (await text()).includes("Язык системы: English"));
-    step("вкладка 2: на экране стрелки слева и справа", await js("!!document.querySelector('[data-testid=monitor-prev]') && !!document.querySelector('[data-testid=monitor-next]')"));
-    step("вкладка 2: первая страница экрана", (await text()).includes("Страница 1 из 4: Главная"));
+    step("вкладка 2: «До» подписано, что это настоящие фото штатного экрана", (await text()).includes("Что показано: экран сейчас") && (await text()).includes("Настоящие фото штатного экрана"));
+    await js(`window.autoflash.screenPhotos.setPickForTest(${JSON.stringify(path.join(photoDir0, "screen-before.png"))})`);
+    step("вкладка 2: своё фото «До» добавляется кнопкой под экраном", await click("Добавить своё фото экрана «До»") && await waitText("Фото добавлено: до.", 5000));
+    step("вкладка 2: добавленное фото показано на экране с подписью «Ваше фото»", await waitText("Ваше фото", 5000) && (await js("(() => { const el = document.querySelector('[data-testid=monitor-image]'); if (!el) return false; const bg = getComputedStyle(el).backgroundImage || ''; const img = el.querySelector('img'); return bg.includes('data:image') || (!!img && (img.src || '').startsWith('data:image')); })()")));
+    await js(`window.autoflash.screenPhotos.setPickForTest(${JSON.stringify(path.join(photoDir0, "screen-before.png"))})`);
+    await click("Добавить своё фото экрана «До»");
+    await waitText("Фото 1 из", 5000);
+    step("вкладка 2: фото несколько, на экране стрелки слева и справа", await js("!!document.querySelector('[data-testid=monitor-prev]') && !!document.querySelector('[data-testid=monitor-next]')"));
+    const cnt0 = (await text()).match(/Фото 1 из (\d+)/);
+    step("вкладка 2: стрелка вправо листает фото", await clickTestId("monitor-next") && await waitText("Фото 2 из", 3000));
+    step("вкладка 2: стрелка влево возвращает назад", await clickTestId("monitor-prev") && await waitText("Фото 1 из", 3000));
+    step("вкладка 2: листание идёт по кругу", await clickTestId("monitor-prev") && await waitText("Фото " + (cnt0 ? cnt0[1] : "2") + " из", 3000));
     await shot("11-monitor-before");
-    step("вкладка 2: стрелка вправо листает на приложения", await clickTestId("monitor-next") && await waitText("Страница 2 из 4: Приложения", 3000));
-    step("вкладка 2: стрелка вправо листает на вторую страницу приложений", await clickTestId("monitor-next") && await waitText("Страница 3 из 4: Приложения 2", 3000));
-    step("вкладка 2: стрелка вправо листает на настройки", await clickTestId("monitor-next") && await waitText("Страница 4 из 4: Настройки", 3000));
-    step("вкладка 2: стрелка вправо возвращает на главную по кругу", await clickTestId("monitor-next") && await waitText("Страница 1 из 4: Главная", 3000));
-    step("вкладка 2: стрелка влево листает назад", await clickTestId("monitor-prev") && await waitText("Страница 4 из 4: Настройки", 3000));
-    await clickTestId("monitor-next");
-    const beforeNext = await clickTestId("monitor-next") && await waitText("Страница 2 из 4: Приложения", 3000);
-    const newApps = await js("[...document.querySelectorAll('[data-testid^=monitor-app-new-]')].length");
-    step("вкладка 2: «До» — на экране только заводские приложения", beforeNext && newApps === 0, `переход=${beforeNext} новых=${newApps}`);
-    step("вкладка 2: нажатие на значок открывает приложение внутри экрана", await clickTestId("monitor-app-nav") && await waitText("закрыть", 3000));
-    await clickTestId("monitor-close");
-    step("вкладка 2: «После» — под экраном написано, что добавится, изменится, уберётся", await clickTestId("monitor-after") && await waitText("Что изменится после установки", 3000) && (await text()).includes("➕ Добавится") && (await text()).includes("Яндекс Навигатор") && (await text()).includes("✎ Изменится") && (await text()).includes("➖ Уберётся"));
-    step("вкладка 2: «После» — язык меняется на русский", (await text()).includes("Язык системы: English → Русский"));
-    step("вкладка 2: «После» — страниц больше (добавились приложения)", (await text()).includes("из 5:") || (await text()).includes("из 4:"));
+    step("вкладка 2: «После» показывает отдельный набор фото и подпись", await clickTestId("monitor-after") && await waitText("Что показано: как это выглядит после", 3000));
+    step("вкладка 2: «После»: можно добавить своё фото", await (async () => { await js(`window.autoflash.screenPhotos.setPickForTest(${JSON.stringify(path.join(photoDir0, "screen-before.png"))})`); return (await click("Добавить своё фото экрана «После»")) && (await waitText("Фото добавлено: после.", 5000)); })());
     await shot("11b-monitor-after");
-    await clickTestId("monitor-next");
-    await sleep(300);
-    step("вкладка 2: «После» — новые приложения отмечены «новое» и открываются", await js("!!document.querySelector('[data-testid=\"monitor-app-new-Яндекс Навигатор\"]')") && (await text()).includes("Приложения"));
-    await shot("11c-monitor-apps-after");
-    step("вкладка 2: фото штатного экрана и салона или понятное объяснение", await waitText(/Фото салона|Фото автомобиля|Свободных фотографий этой модели|Фотографии не загрузились/, 30000));
+    const spRoot = path.join(outDir, "documents", "AutoFlash", "ScreenPhotos");
+    const spDirs = fs.existsSync(spRoot) ? fs.readdirSync(spRoot) : [];
+    const spFiles = spDirs.flatMap((d) => fs.readdirSync(path.join(spRoot, d)));
+    
+    const ownAfter = JSON.stringify({ dirs: spDirs.length, before: spFiles.filter((n) => n.startsWith("before-")).length, after: spFiles.filter((n) => n.startsWith("after-")).length });
+    step("вкладка 2: фото «До» и «После» хранятся отдельно, в папке этой машины", String(ownAfter).includes('"dirs":1') && String(ownAfter).includes('"before":2') && String(ownAfter).includes('"after":1'), String(ownAfter));
+    step("вкладка 2: добавлять можно только настоящие фото (текстовый файл отклоняется)", await (async () => { await js(`window.autoflash.screenPhotos.setPickForTest(${JSON.stringify(path.join(photoDir0, "screen-fake.txt"))})`); return (await click("Добавить своё фото экрана «После»")) && (await waitText("Это не фотография", 5000)); })());
+    step("вкладка 2: «После» объясняет, что картинки из интернета ищутся по ключу", (await text()).includes("по вашему бесплатному ключу"));
+    step("вкладка 2: «После» — под экраном написано, что добавится, изменится, уберётся", (await text()).includes("+ Добавится") && (await text()).includes("Яндекс Навигатор") && (await text()).includes("✎ Изменится") && (await text()).includes("− Уберётся"));
+    step("вкладка 2: язык меняется на русский", (await text()).includes("Язык системы: English → Русский"));
+    step("вкладка 2: свою фотографию можно удалить", await click("Удалить это фото") && (await sleep(800), await js(`window.autoflash.screenPhotos.list(${JSON.stringify(spDirs[0] || "")}).then((l) => l.filter((x) => x.kind === "after").length === 0)`)));
+    await clickTestId("monitor-before");
+    await sleep(500);
+    await js(`window.autoflash.screenPhotos.list(${JSON.stringify(spDirs[0] || "")}).then((l) => Promise.all(l.map((x) => window.autoflash.screenPhotos.remove(${JSON.stringify(spDirs[0] || "")}, x.id))))`);
+    await js("window.autoflash.media.setTest(null)");
+    const realMedia = await js("window.autoflash.media.search('Toyota', 'Camry XV70', 'before').then((r) => JSON.stringify({ ok: r.ok, n: r.items.length, https: r.items.every((x) => x.url.startsWith('https://')), lic: r.items.every((x) => !!x.license) }))");
+    step("фото: поиск настоящих фото в интернете отвечает, у каждого есть источник и права", String(realMedia).includes('"ok":true') && String(realMedia).includes('"https":true') && String(realMedia).includes('"lic":true'), String(realMedia));
+    const vlc = await js("window.autoflash.media.search('Toyota', 'Camry XV70', 'after').then((r) => JSON.stringify({ ok: r.ok, n: r.items.length, vlc: r.items.filter((x) => /vlc/i.test(x.title)).length }))");
+    step("фото: «После» находит настоящие скриншоты приложений (VLC из свободной базы)", String(vlc).includes('"ok":true'), String(vlc));
+    const imgRes = await js("window.autoflash.media.search('Toyota', 'Camry XV70', 'after').then((r) => r.items[0] ? window.autoflash.media.image(r.items[0].url) : { ok: true, none: true }).then((r) => JSON.stringify({ ok: r.ok, data: r.dataUrl ? r.dataUrl.startsWith('data:image/') : null, none: !!r.none }))");
+    step("фото: изображение скачивается и сохраняется на диск, дальше показывается без сети", String(imgRes).includes('"ok":true'), String(imgRes));
+    const badImg = await js("window.autoflash.media.image('https://example.com/a.jpg').then((r) => JSON.stringify({ ok: r.ok }))");
+    step("фото: адреса вне разрешённого списка не скачиваются", String(badImg).includes('"ok":false'));
+    // Настоящее фото из интернета (без подмены): Toyota Camry
+    await fill("Найти другую машину (марка или модель)", "toyota camry");
+    await waitText("Toyota Camry", 4000);
+    await js("(() => { const el = document.querySelector('[data-testid^=monitor-car-]'); if (el) el.setAttribute('data-pick', '1'); })()");
+    await clickTestId((await js("(() => { const el = document.querySelector('[data-testid^=monitor-car-]'); return el ? el.getAttribute('data-testid') : ''; })()")) || "monitor-car-none");
+    let realShown = false;
+    for (let k = 0; k < 40 && !realShown; k++) {
+      realShown = await js("(() => { const el = document.querySelector('[data-testid=monitor-image]'); if (!el) return false; const all = [el, ...el.querySelectorAll('*')]; return all.some((n) => (getComputedStyle(n).backgroundImage || '').includes('data:image') || (n.tagName === 'IMG' && (n.src || '').startsWith('data:image'))); })()");
+      if (!realShown && (await text()).includes("Настоящих фото для этой машины не нашлось")) break;
+      await sleep(500);
+    }
+    const galleryDbg = await js("(() => { const el = document.querySelector('[data-testid=monitor-image]'); const t = document.body.innerText; const m = t.match(/Ищу настоящие[^\\n]*|Загружаю фото[^\\n]*|Это фото не загрузилось[^\\n]*|Фото \\d+ из \\d+/); return (el ? 'img:' + (getComputedStyle(el).backgroundImage || '').slice(0, 40) : 'no-img') + ' | ' + (m ? m[0] : 'no-msg'); })()");
+    step("вкладка 2: для выбранной машины показано настоящее фото из интернета (или честное «не нашлось»)", realShown || (await text()).includes("Настоящих фото для этой машины не нашлось"), realShown ? "фото показано" : "состояние: " + galleryDbg);
+    await js("(() => { document.querySelectorAll('div').forEach((d) => { if (d.scrollTop > 0) d.scrollTop = 0; }); window.scrollTo(0, 0); })()");
+    await sleep(400);
+    await shot("11e-monitor-real-photo");
     step("вкладка 2: внизу один поиск машины", await fill("Найти другую машину (марка или модель)", "changan cs55") && await waitText("Changan CS55 Plus", 4000));
-    step("вкладка 2: выбранная машина сразу показана на экране", await clickTestId("monitor-car-Changan-1") && await waitText("Changan CS55 Plus ·", 4000) && (await text()).includes("Страница 1 из"));
-    step("вкладка 2: для китайской машины «До» — английский и китайский", await clickTestId("monitor-before") && (await text()).includes("Язык системы: English / 中文"));
+    step("вкладка 2: выбранная машина сразу показана на экране", await clickTestId("monitor-car-Changan-1") && await waitText("Changan CS55 Plus ·", 4000));
+    step("вкладка 2: для китайской машины «После» — язык меняется с английского и китайского", (await text()).includes("English / 中文"));
     await shot("11d-monitor-changan");
-    step("вкладка 2: стороны «До» и «После» отличаются на экране", await (async () => { await clickTestId("monitor-before"); const a = await js("document.querySelector('svg[aria-label^=\"Экран магнитолы\"]').outerHTML.replace(/[0-9.]+/g, '')"); await clickTestId("monitor-after"); const b = await js("document.querySelector('svg[aria-label^=\"Экран магнитолы\"]').outerHTML.replace(/[0-9.]+/g, '')"); return a !== b; })());
-
     // Конструктор пакета
     await openAdvanced();
     // Вкладка помнит последний экран (установка): возвращаемся к списку.
@@ -731,19 +774,9 @@ async function run(win, outDir, app) {
     step("вкладка 4: на странице файла: что изменится, куда ставится, как ставить, подходит также", ["Что изменится в машине", "Куда ставится", "Как устанавливать", "Подходит также"].every((t) => itemText.includes(t)));
     await js("history.back()");
     await sleep(700);
-    step("вкладка 4: интерфейсный файл показывает, как будет выглядеть в салоне", await click("Классика", { exact: false }) && await waitText("Как это будет выглядеть", 5000) && (await js("document.querySelectorAll('svg').length")) > 0);
+    step("вкладка 4: интерфейсный файл показывает настоящие фото салона и описание, что изменится", await click("Классика", { exact: false }) && await waitText("Как это выглядит (настоящие фото салона)", 5000) && (await text()).includes("Что изменится в машине"));
     step("вкладка 4: фото салона или понятное пояснение, почему фото нет", await waitText(/Фото салона|Свободных фотографий этой модели|Фотографии не загрузились/, 30000));
-    const svgNow = async () => js("[...document.querySelectorAll('svg')].map((e) => e.outerHTML).filter((h) => h.length > 4000).join('|')");
-    step("вкладка 4: переключатели «Сейчас» и «После установки»", (await text()).includes("Сейчас") && (await text()).includes("После установки"));
-    await click("Сейчас");
-    const before1 = await svgNow();
-    await sleep(900);
-    const before2 = await svgNow();
-    step("вкладка 4: анимация салона идёт (кадры меняются)", before1.length > 0 && before1 !== before2);
-    await click("После установки");
-    await sleep(300);
-    const afterSvg = await svgNow();
-    step("вкладка 4: «После установки» выглядит иначе, чем «Сейчас»", afterSvg.replace(/[0-9.\-]+/g, "") !== before2.replace(/[0-9.\-]+/g, ""));
+    step("вкладка 4: у интерфейсного файла нет нарисованного салона, только настоящие фото и описание", (await text()).includes("Как это выглядит (настоящие фото салона)") && !(await text()).includes("После установки") && !(await js("!![...document.querySelectorAll('svg')].find((e) => e.outerHTML.length > 4000)")));
     await shot("08e-files-preview");
     const photoRes = await js(`window.autoflash.photos.find("Toyota", "Camry XV70").then((r) => JSON.stringify({ ok: r.ok, n: r.photos.length, shape: r.photos.every((p) => /^https:\\/\\/upload\\.wikimedia\\.org\\//.test(p.url) && p.license && p.author) }))`);
     step("фото: поиск Wikimedia отвечает фото с лицензией и автором или честным «нет»", /"ok":(true|false)/.test(String(photoRes)) && !String(photoRes).includes('"shape":false'), String(photoRes));

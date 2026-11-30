@@ -1,7 +1,7 @@
 import { usePathname } from "expo-router";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ALL_CARS, matchScannedCar, type Car } from "./core/cars";
-import { BLUETOOTH_EVERY_MS, NET_EVERY_MS, KIND_TEXT, backgroundEligibility, connectionKindText, isObdAdapterName, newLinks, queriesForCar, shouldAutoDownload, type NetStatus } from "./core/background";
+import { BLUETOOTH_EVERY_MS, NET_EVERY_MS, KIND_TEXT, backgroundEligibility, describeConnection, isObdAdapterName, newLinks, queriesForCar, shouldAutoDownload, type NetStatus } from "./core/background";
 import { carLabel } from "./core/shelves";
 import { buildSnapshot, mergeSnapshot, parseSnapshot, type SyncState } from "./core/sync";
 import { resolveModelYear } from "./core/vin";
@@ -96,9 +96,16 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
     const poll = () => void bridge.net.status().then((s) => alive && setNet(s)).catch(() => alive && setNet({ wifi: false, internet: false }));
     poll();
     const id = setInterval(poll, NET_EVERY_MS);
+    // Сеть появилась или пропала, или вы вернулись в приложение: состояние обновляется сразу.
+    window.addEventListener("online", poll);
+    window.addEventListener("offline", poll);
+    window.addEventListener("focus", poll);
     return () => {
       alive = false;
       clearInterval(id);
+      window.removeEventListener("online", poll);
+      window.removeEventListener("offline", poll);
+      window.removeEventListener("focus", poll);
     };
   }, [bridge]);
 
@@ -223,7 +230,7 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
     const key = `${connection.label}`;
     if (lastReady.current === key) return;
     lastReady.current = key;
-    note({ kind: "connect", title: "Подключено к автомобилю", text: `Через ${connectionKindText(connection.kind)}: ${connection.label}. Определяю машину и блоки.` });
+    note({ kind: "connect", title: "Подключено к автомобилю", text: `${describeConnection(connection.kind, connection.label)}. Определяю машину и блоки.` });
   }, [connection, note]);
   const lastCarSearch = useRef("");
   useEffect(() => {
@@ -231,7 +238,7 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
     const key = `${connectedCar.id}|${liveScan?.vin ?? ""}`;
     if (lastCarSearch.current === key) return;
     lastCarSearch.current = key;
-    note({ kind: "connect", title: `Машина определена: ${carLabel(connectedCar)}`, text: `Подключение: ${connectionKindText(connection.kind)}, ${connection.label}. ${eligibleRef.current.ok ? "Ищу файлы для неё." : "Поиск файлов начнётся, когда будет Wi‑Fi с интернетом."}`, carId: connectedCar.id });
+    note({ kind: "connect", title: `Машина определена: ${carLabel(connectedCar)}`, text: `Подключение: ${describeConnection(connection.kind, connection.label)}. ${eligibleRef.current.ok ? "Ищу файлы для неё." : "Поиск файлов начнётся, когда будет Wi‑Fi с интернетом."}`, carId: connectedCar.id });
     if (eligibleRef.current.ok) void runCycle("Машина подключена", connectedCar);
     else if (!waitingNoted.current) waitingNoted.current = true;
   }, [connectedCar, connection, liveScan, note, runCycle]);

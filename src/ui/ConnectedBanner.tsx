@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import { useMemo } from "react";
 import { Text, View } from "react-native";
 import { matchScannedCar } from "../core/cars";
-import { connectionKindText } from "../core/background";
+import { describeConnection } from "../core/background";
 import { classifyUrl } from "../core/finder";
 import { SHELVES, buildShelves, carLabel } from "../core/shelves";
 import { resolveModelYear } from "../core/vin";
@@ -34,7 +34,7 @@ export function ConnectedBanner() {
     return (
       <Card>
         <Body style={{ fontWeight: "800" }}>Машина не подключена</Body>
-        <Muted>Подключитесь на вкладке «1. Подключение» (Bluetooth, Wi‑Fi, USB или OBD): тогда файлы для этой машины начнут искаться сами, а результат появится здесь.</Muted>
+        <Muted>Подключитесь на вкладке «1. Подключение и прошивки» (Bluetooth, Wi‑Fi, USB или OBD): тогда файлы для этой машины начнут искаться сами, а результат появится здесь.</Muted>
         {connection.status === "error" ? <Badge tone="bad" text={connection.message} /> : null}
         <Muted>{`Фон: ${bg.activity.text}`}</Muted>
       </Card>
@@ -49,10 +49,7 @@ export function ConnectedBanner() {
     );
   }
 
-  const kindText = connectionKindText(connection.kind);
-  const norm = (t: string) => t.toLowerCase().replace(/[‐-―-]/g, "");
-  const way = norm(connection.label).includes(norm(kindText)) ? connection.label : `${kindText} · ${connection.label}`;
-  const via = `${way}${liveScan?.adapter.chip ? ` · адаптер ${liveScan.adapter.chip}` : ""}`;
+  const via = `${describeConnection(connection.kind, connection.label)}${liveScan?.adapter.chip ? ` · адаптер ${liveScan.adapter.chip}` : ""}`;
   const searching = bg.activity.state === "searching";
   return (
     <Card tone="good">

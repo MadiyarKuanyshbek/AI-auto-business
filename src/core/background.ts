@@ -90,3 +90,10 @@ export const NET_EVERY_MS = 45 * 1000;
 export function connectionKindText(kind: string): string {
   return { ble: "Bluetooth", webbluetooth: "Bluetooth", wifi: "Wi‑Fi", serial: "USB / COM-порт", demo: "Демо (виртуальный автомобиль)" }[kind] ?? kind;
 }
+
+/** Как подключено, без повторов: если в названии уже есть способ, берём его как есть. */
+export function describeConnection(kind: string, label: string): string {
+  const norm = (t: string) => t.toLowerCase().replace(/[\u2010-\u2015-]/g, "");
+  const k = connectionKindText(kind);
+  return norm(label).includes(norm(k)) ? label : `${k}: ${label}`;
+}

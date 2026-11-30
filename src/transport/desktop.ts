@@ -1,4 +1,5 @@
 // Мост настольного приложения (desktop/preload.cjs). В браузере и на телефоне его нет.
+export type MediaItem = { url: string; title: string; source: string; license: string; author: string; page: string; via: "commons" | "brave" };
 export type ChooserKind = "bluetooth" | "serial";
 export type ChooserDevice = { id: string; name: string };
 export type FirmwareBackupMeta = { id: string; vin: string; ecuName: string; txId: string; software: string; pkgId: string; pkgVersion: string; at: number; size: number; sha256: string; file: string };
@@ -70,6 +71,18 @@ export type DesktopBridge = {
     setSearchForTest(mode: "fail-primary" | "fake-api" | null): Promise<boolean>;
     addFromDisk(): Promise<{ ok: boolean; item?: QuarantineItem; error?: string }>;
     addLocalForTest(file: string): Promise<{ ok: boolean; item?: QuarantineItem; error?: string }>;
+  };
+  media: {
+    search(make: string, model: string, kind: "before" | "after", apiKey?: string): Promise<{ ok: boolean; items: MediaItem[]; braveError?: string | null; error?: string }>;
+    image(url: string): Promise<{ ok: boolean; dataUrl?: string; cached?: boolean; error?: string }>;
+    setTest(mode: "fake" | null): Promise<boolean>;
+  };
+  screenPhotos: {
+    add(carId: string, kind: "before" | "after"): Promise<{ ok: boolean; id?: string; error?: string }>;
+    list(carId: string): Promise<{ id: string; kind: "before" | "after"; at: number; name: string }[]>;
+    read(carId: string, id: string): Promise<{ ok: boolean; dataUrl?: string }>;
+    remove(carId: string, id: string): Promise<boolean>;
+    setPickForTest(file: string): Promise<boolean>;
   };
   photos: { find(make: string, model: string, topic?: "screen" | "interior"): Promise<{ ok: boolean; photos: { url: string; title: string; author: string; license: string; kind?: "interior" | "exterior"; page: string }[]; error?: string }> };
   fwbackup: {

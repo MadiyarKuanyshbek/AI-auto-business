@@ -39,6 +39,7 @@ contextBridge.exposeInMainWorld("autoflash", {
   },
   radio: {
     get: () => ipcRenderer.invoke("radio:get"),
+    getRealForTest: () => ipcRenderer.invoke("radio:get-real-for-test"),
     set: (kind, on) => ipcRenderer.invoke("radio:set", { kind, on }),
   },
   apps: {
@@ -60,6 +61,18 @@ contextBridge.exposeInMainWorld("autoflash", {
     setSearchForTest: (mode) => ipcRenderer.invoke("web:set-search-for-test", mode),
     addFromDisk: () => ipcRenderer.invoke("quarantine:add-from-disk"),
     addLocalForTest: (file) => ipcRenderer.invoke("quarantine:add-local-for-test", { file }),
+  },
+  media: {
+    search: (make, model, kind, apiKey) => ipcRenderer.invoke("media:search", { make, model, kind, apiKey }),
+    image: (url) => ipcRenderer.invoke("media:image", { url }),
+    setTest: (mode) => ipcRenderer.invoke("media:set-test", mode),
+  },
+  screenPhotos: {
+    add: (carId, kind) => ipcRenderer.invoke("screenphoto:add", { carId, kind }),
+    list: (carId) => ipcRenderer.invoke("screenphoto:list", { carId }),
+    read: (carId, id) => ipcRenderer.invoke("screenphoto:read", { carId, id }),
+    remove: (carId, id) => ipcRenderer.invoke("screenphoto:remove", { carId, id }),
+    setPickForTest: (file) => ipcRenderer.invoke("screenphoto:set-pick-for-test", file),
   },
   photos: { find: (make, model, topic) => ipcRenderer.invoke("photos:find", { make, model, topic }) },
   fwbackup: {

@@ -34,8 +34,8 @@ export default function TabsLayout() {
         tabBarStyle: wide
           ? { backgroundColor: colors.card, borderRightColor: colors.border, borderRightWidth: 1, width: 320, minWidth: 320, maxWidth: 320 }
           : { backgroundColor: colors.card, borderTopColor: colors.border },
-        tabBarItemStyle: wide ? { justifyContent: "flex-start", paddingHorizontal: 12, height: 46 } : undefined,
-        tabBarLabelStyle: wide ? { fontSize: 15, fontWeight: "600", marginLeft: 6 } : undefined,
+        tabBarItemStyle: wide ? { justifyContent: "flex-start", paddingHorizontal: 8, height: 46 } : undefined,
+        tabBarLabelStyle: wide ? { fontSize: 14, fontWeight: "600", marginLeft: 4 } : undefined,
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.muted,
         tabBarActiveBackgroundColor: wide ? colors.cardAlt : undefined,

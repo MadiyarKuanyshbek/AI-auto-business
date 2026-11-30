@@ -226,6 +226,7 @@ const fakeRadios = [
   { kind: "Bluetooth", state: "On" },
   { kind: "WiFi", state: "On" },
 ];
+ipcMain.handle("radio:get-real-for-test", () => (SELFTEST ? runRadio("") : { ok: false, radios: [] }));
 ipcMain.handle("radio:get", () => (SELFTEST ? { ok: true, radios: fakeRadios.map((r) => ({ ...r })) } : runRadio("")));
 ipcMain.handle("radio:set", (_e, { kind, on }) => {
   if (!["Bluetooth", "WiFi"].includes(kind) || typeof on !== "boolean") return { ok: false, radios: [], error: "Некорректный запрос" };
@@ -924,6 +925,217 @@ ipcMain.handle("photos:find", async (_e, { make, model, topic }) => {
     return none;
   } catch {
     return { ok: false, photos: [], error: "Нет интернета или Wikimedia Commons недоступен" };
+  }
+});
+
+// ───────────── Настоящие изображения для вкладки «Экран магнитолы» ─────────────
+// Три источника: ваши собственные фото экрана (до и после), свободные изображения Wikimedia Commons и картинки из интернета
+// через официальный поиск Brave по вашему ключу. Скачанное кэшируется на диск и потом показывается без сети.
+const mediaCache = new Map();
+const IMG_HOSTS = ["upload.wikimedia.org", "imgs.search.brave.com"];
+const MEDIA_MAX = 6 * 1024 * 1024;
+
+function cleanName(t) {
+  return String(t || "").replace(/[^\p{L}\p{N} .\-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+}
+
+async function commonsImages(queries, { words, pattern, limit }) {
+  const out = [];
+  const seen = new Set();
+  const strip = (t) => String(t || "").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").trim().slice(0, 120);
+  // Все запросы идут одновременно: ждём не дольше самого медленного (6 секунд), а не сумму всех.
+  const answers = await Promise.all(
+    queries.map(async (q) => {
+      try {
+        const api = "https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=15&gsrsearch=" + encodeURIComponent(q + " filetype:bitmap") + "&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=900";
+        const r = await net.fetch(api, { headers: { "User-Agent": "AutoFlash/0.3 (desktop car workshop tool)" }, signal: AbortSignal.timeout(6000) });
+        if (!r.ok) return [];
+        const j = await r.json();
+        return Object.values((j.query && j.query.pages) || {}).sort((x, y) => (x.index || 0) - (y.index || 0));
+      } catch {
+        return [];
+      }
+    }),
+  );
+  for (const pages of answers) {
+    for (const p of pages) {
+      if (out.length >= limit) return out;
+      const info = p.imageinfo && p.imageinfo[0];
+      if (!info || !info.thumburl || !IMG_HOSTS.some((h) => info.thumburl.startsWith("https://" + h + "/"))) continue;
+      const title = String(p.title || "").toLowerCase();
+      if (pattern && !pattern.test(title)) continue;
+      if (words && words.length && !words.some((w) => title.includes(w))) continue;
+      const meta = info.extmetadata || {};
+      const license = strip(meta.LicenseShortName && meta.LicenseShortName.value);
+      if (!license || seen.has(info.thumburl)) continue;
+      seen.add(info.thumburl);
+      out.push({ url: info.thumburl, title: String(p.title).replace(/^File:/, "").slice(0, 100), source: "Wikimedia Commons", license, author: strip(meta.Artist && meta.Artist.value) || "автор не указан", page: info.descriptionurl && /^https:\/\/commons\.wikimedia\.org\//.test(info.descriptionurl) ? info.descriptionurl : "", via: "commons" });
+    }
+  }
+  return out;
+}
+
+async function braveImages(queries, key, limit) {
+  const out = [];
+  const seen = new Set();
+  if (typeof key !== "string" || key.trim().length < 10) return { items: out, error: "no-key" };
+  let error = null;
+  for (const q of queries) {
+    if (out.length >= limit) break;
+    try {
+      const r = await net.fetch("https://api.search.brave.com/res/v1/images/search?count=10&safesearch=strict&q=" + encodeURIComponent(q), { headers: { Accept: "application/json", "X-Subscription-Token": key.trim(), "User-Agent": "AutoFlash/0.3 (desktop car workshop tool)" }, signal: AbortSignal.timeout(10000) });
+      if (!r.ok) {
+        error = r.status === 401 || r.status === 403 ? "Ключ поиска не принят" : r.status === 429 ? "Лимит запросов поиска исчерпан" : "Поиск картинок ответил ошибкой " + r.status;
+        break;
+      }
+      const j = await r.json();
+      for (const x of j.results || []) {
+        const src = x.thumbnail && x.thumbnail.src;
+        if (typeof src !== "string" || !IMG_HOSTS.some((h) => src.startsWith("https://" + h + "/")) || seen.has(src)) continue;
+        seen.add(src);
+        let host = "";
+        try {
+          host = new URL(x.url).hostname;
+        } catch {
+          host = String(x.source || "");
+        }
+        out.push({ url: src, title: String(x.title || "").replace(/<[^>]+>/g, "").slice(0, 120), source: host || "сайт", license: "права у владельца сайта", author: "", page: /^https:\/\//.test(String(x.url || "")) ? x.url : "", via: "brave" });
+        if (out.length >= limit) break;
+      }
+    } catch {
+      error = "Нет интернета или поиск недоступен";
+      break;
+    }
+  }
+  return { items: out, error };
+}
+
+let mediaForTest = null;
+ipcMain.handle("media:set-test", (_e, mode) => {
+  if (!SELFTEST) return false;
+  mediaForTest = mode === "fake" ? "fake" : null;
+  return true;
+});
+
+ipcMain.handle("media:search", async (_e, { make, model, kind, apiKey }) => {
+  const mk = cleanName(make);
+  const md = cleanName(model);
+  if (!mk || (kind !== "before" && kind !== "after")) return { ok: false, items: [], error: "Не указана марка" };
+  if (mediaForTest === "fake") return { ok: true, items: [{ url: "https://upload.wikimedia.org/test-1.jpg", title: "Тестовое фото 1", source: "Wikimedia Commons", license: "CC0", author: "тест", page: "", via: "commons" }, { url: "https://upload.wikimedia.org/test-2.jpg", title: "Тестовое фото 2", source: "Wikimedia Commons", license: "CC0", author: "тест", page: "", via: "commons" }], braveError: null };
+  const key = `${mk}|${md}|${kind}|${apiKey ? "k" : "n"}`;
+  if (mediaCache.has(key)) return mediaCache.get(key);
+  const base = md.replace(/\b(Mk|Gen)\s?\d+\b/gi, "").replace(/\s+/g, " ").trim();
+  const words = base.toLowerCase().split(" ").filter((w) => w.length > 1);
+  let items = [];
+  let braveError = null;
+  if (kind === "before") {
+    items = await commonsImages([`${mk} ${md} infotainment`, `${mk} ${base} infotainment screen`, `${mk} ${base} center console`, `${mk} ${md} interior`, `${mk} ${base} dashboard`], { words, pattern: /infotainment|screen|display|console|interior|dashboard|cockpit|cabin|head ?unit|multimedia|navigation/, limit: 6 });
+    const b = await braveImages([`${mk} ${md} магнитола экран главное меню`, `${mk} ${base} infotainment screen`], apiKey, 6);
+    items = items.concat(b.items);
+    braveError = b.error;
+  } else {
+    items = await commonsImages(["Screenshot VLC for Android", "VLC for Android screenshot"], { words: null, pattern: /vlc/, limit: 4 });
+    const b = await braveImages(["Яндекс Навигатор на экране автомобиля магнитола", "2ГИС на магнитоле Android автомобиль", "Яндекс Музыка на экране магнитолы", `${mk} ${base} русский язык магнитола экран`], apiKey, 8);
+    items = items.concat(b.items);
+    braveError = b.error;
+  }
+  const result = { ok: true, items, braveError };
+  if (items.length) mediaCache.set(key, result);
+  return result;
+});
+
+function mediaCacheFile(url) {
+  const h = crypto.createHash("sha1").update(url).digest("hex");
+  return path.join(userDocsDir("MediaCache"), h);
+}
+
+ipcMain.handle("media:image", async (_e, { url }) => {
+  try {
+    const u = new URL(String(url));
+    if (u.protocol !== "https:" || !IMG_HOSTS.includes(u.hostname)) return { ok: false, error: "Адрес изображения не разрешён" };
+    const file = mediaCacheFile(u.toString());
+    if (fs.existsSync(file) && fs.existsSync(file + ".type")) return { ok: true, dataUrl: `data:${fs.readFileSync(file + ".type", "utf8")};base64,${fs.readFileSync(file).toString("base64")}`, cached: true };
+    if (mediaForTest === "fake") return { ok: false, error: "Тест: без сети" };
+    const res = await net.fetch(u.toString(), { signal: AbortSignal.timeout(12000) });
+    if (!res.ok) return { ok: false, error: "Сервер ответил " + res.status };
+    const type = String(res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    if (!/^image\/(jpeg|png|webp|gif)$/.test(type)) return { ok: false, error: "Это не изображение" };
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length > MEDIA_MAX || buf.length < 200) return { ok: false, error: "Размер изображения не подходит" };
+    fs.writeFileSync(file, buf);
+    fs.writeFileSync(file + ".type", type);
+    return { ok: true, dataUrl: `data:${type};base64,${buf.toString("base64")}`, cached: false };
+  } catch {
+    return { ok: false, error: "Не удалось скачать изображение" };
+  }
+});
+
+// Ваши собственные фото экрана (до и после): снимите экран клиента, и они покажутся на вкладке «Экран магнитолы».
+let screenPhotoForTest = null;
+ipcMain.handle("screenphoto:set-pick-for-test", (_e, file) => {
+  if (!SELFTEST) return false;
+  screenPhotoForTest = String(file);
+  return true;
+});
+const photoDir = (carId) => userDocsDir(path.join("ScreenPhotos", String(carId).replace(/[^\w\-]+/g, "_").slice(0, 60)));
+const IMG_MAGIC = (b) => (b[0] === 0xff && b[1] === 0xd8) || (b[0] === 0x89 && b[1] === 0x50) || (b.slice(0, 4).toString() === "RIFF" && b.slice(8, 12).toString() === "WEBP");
+
+ipcMain.handle("screenphoto:add", async (_e, { carId, kind }) => {
+  if ((kind !== "before" && kind !== "after") || typeof carId !== "string" || !carId) return { ok: false, error: "Некорректный запрос" };
+  let file = null;
+  if (SELFTEST && screenPhotoForTest) {
+    file = screenPhotoForTest;
+    screenPhotoForTest = null;
+  } else {
+    const r = await dialog.showOpenDialog(win, { title: kind === "before" ? "Фото экрана ДО" : "Фото экрана ПОСЛЕ", properties: ["openFile", "multiSelections"], filters: [{ name: "Фото", extensions: ["jpg", "jpeg", "png", "webp"] }] });
+    if (r.canceled || !r.filePaths[0]) return { ok: false, error: "Файл не выбран" };
+    file = r.filePaths[0];
+  }
+  try {
+    const st = fs.statSync(file);
+    if (st.size > 12 * 1024 * 1024) return { ok: false, error: "Фото больше 12 МБ" };
+    const head = fs.readFileSync(file).subarray(0, 12);
+    if (!IMG_MAGIC(head)) return { ok: false, error: "Это не фотография (jpg, png или webp)" };
+    const name = `${kind}-${Date.now()}-${path.basename(file).replace(/[^\w.\-]+/g, "_").slice(0, 60)}`;
+    fs.copyFileSync(file, path.join(photoDir(carId), name));
+    return { ok: true, id: name };
+  } catch {
+    return { ok: false, error: "Не удалось добавить фото" };
+  }
+});
+
+ipcMain.handle("screenphoto:list", (_e, { carId }) => {
+  try {
+    const dir = photoDir(carId);
+    return fs
+      .readdirSync(dir)
+      .filter((n) => /^(before|after)-\d+-/.test(n))
+      .map((n) => ({ id: n, kind: n.startsWith("before") ? "before" : "after", at: Number(n.split("-")[1]), name: n.replace(/^(before|after)-\d+-/, "") }))
+      .sort((a, b) => a.at - b.at);
+  } catch {
+    return [];
+  }
+});
+
+ipcMain.handle("screenphoto:read", (_e, { carId, id }) => {
+  try {
+    if (typeof id !== "string" || !/^(before|after)-\d+-[\w.\-]+$/.test(id)) return { ok: false };
+    const file = path.join(photoDir(carId), id);
+    const buf = fs.readFileSync(file);
+    const type = buf[0] === 0xff ? "image/jpeg" : buf[0] === 0x89 ? "image/png" : "image/webp";
+    return { ok: true, dataUrl: `data:${type};base64,${buf.toString("base64")}` };
+  } catch {
+    return { ok: false };
+  }
+});
+
+ipcMain.handle("screenphoto:remove", (_e, { carId, id }) => {
+  try {
+    if (typeof id !== "string" || !/^(before|after)-\d+-[\w.\-]+$/.test(id)) return false;
+    fs.rmSync(path.join(photoDir(carId), id), { force: true });
+    return true;
+  } catch {
+    return false;
   }
 });
 

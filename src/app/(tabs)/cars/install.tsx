@@ -50,7 +50,7 @@ export default function InstallScreen() {
   if (!loaded || !ecu || !elm || !liveScan || connection.status !== "ready") {
     return (
       <Screen>
-        <Empty title="Нет подключения к автомобилю" hint="Подключитесь к адаптеру на вкладке «Подключение» и откройте установку заново." />
+        <Empty title="Нет подключения к автомобилю" hint="Подключитесь к адаптеру на вкладке «Подключение и прошивки» и откройте установку заново." />
       </Screen>
     );
   }

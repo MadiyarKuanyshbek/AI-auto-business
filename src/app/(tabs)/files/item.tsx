@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import { ALL_CARS } from "../../../core/cars";
-import { THEMES, profileFor } from "../../../core/interfaces";
+import { THEMES } from "../../../core/interfaces";
 import { SHELVES, buildShelves, carLabel, connectedEcusFor, type AppLibraryEntry, type ShelfItem } from "../../../core/shelves";
 import { classifyUrl } from "../../../core/finder";
 import { MANUAL_STATUSES, STATUS_META, deriveStatus, type FileStatus } from "../../../core/fileStatus";
@@ -10,7 +10,6 @@ import { StatusBadge, StatusLegend } from "../../../ui/StatusBadge";
 import { useSession } from "../../../session";
 import { useStore } from "../../../storage/store";
 import { desktopBridge, type QuarantineItem } from "../../../transport/desktop";
-import { CabinPreview } from "../../../ui/CabinPreview";
 import { CarPhotos } from "../../../ui/CarPhotos";
 import { loadAppLibrary } from "../../../ui/appLibrary";
 import { acceptQuarantine, rejectQuarantine } from "../../../ui/reviewActions";
@@ -65,7 +64,6 @@ export default function ItemPage() {
     );
   }
 
-  const label = carLabel(car);
   const ecusHere = connectedEcusFor(car, liveScan);
   const connectedHere = !!ecusHere;
   const action = installActionFor(item, packages, codingPackages, ecusHere);
@@ -108,10 +106,9 @@ export default function ItemPage() {
 
       {theme ? (
         <Card>
-          <H2>Как это будет выглядеть</H2>
+          <H2>Как это выглядит (настоящие фото салона)</H2>
           <CarPhotos make={car.make} model={car.model} />
-          <CabinPreview compare profile={profileFor(car, config?.trim ?? "top")} theme={theme} title={`${label}: ${theme.name}`} />
-          <Muted>{item.status === "mockup" ? "Анимация показывает, как изменится вид. Настоящего файла для этой модели пока нет: это показ, а не готовый файл." : "Анимация показывает, как изменится вид после установки."}</Muted>
+          <Muted>{item.status === "mockup" ? "Это фото серийного салона этой модели. Настоящего файла для этой модели пока нет, поэтому как будет выглядеть после установки, показать нельзя: опишите результат своими фото на вкладке «Экран магнитолы» или после работы на машине." : "Это фото серийного салона этой модели. Что изменит файл, написано выше в разделе «Что изменится в машине»."}</Muted>
         </Card>
       ) : null}
 
@@ -216,7 +213,6 @@ function QuarantinePage({ carId, qid }: { carId: string; qid: string }) {
   const status = deriveStatus({ damaged: q.damaged, blocked: q.blocked, defender: q.defender, type: q.type, fitLevel: fit?.fit.level, trust: q.sourceUrl === "local" ? "local" : classifyUrl(q.sourceUrl).trust, rating: q.sourceUrl === "local" ? undefined : store.data.sourceRatings[classifyUrl(q.sourceUrl).host], manual: store.data.fileMarks[q.sha256], name: q.name, hasWarnings: q.warnings.length > 0 });
   const shelfNote = fit ? SHELVES.find((s) => s.id === (fit.shelf === "apps" ? "apps" : fit.shelf === "other" ? "firmware" : fit.shelf))?.title : undefined;
   const domain = classifyUrl(q.sourceUrl).host;
-  const entry = { name: q.name, source: q.sourceUrl, sha256: q.sha256, size: q.size, car: { title: label, vin: "" }, carId: car.id };
 
   async function accept() {
     const r = await acceptQuarantine(bridge!, store, q, car);

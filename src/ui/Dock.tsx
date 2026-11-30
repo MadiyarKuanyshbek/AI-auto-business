@@ -37,10 +37,14 @@ function RadioPills() {
   useEffect(() => {
     if (!bridge) return;
     const first = setTimeout(() => void refresh(), 500);
-    const id = setInterval(() => void refresh(), 15000);
+    const id = setInterval(() => void refresh(), 8000);
+    // Включили или выключили Bluetooth в Windows и вернулись в приложение: состояние обновляется сразу.
+    const onFocus = () => void refresh();
+    window.addEventListener("focus", onFocus);
     return () => {
       clearTimeout(first);
       clearInterval(id);
+      window.removeEventListener("focus", onFocus);
     };
   }, [bridge, refresh]);
 
@@ -109,8 +113,10 @@ export function Dock() {
   const store = useStore();
   const bg = useBackground();
   const review = useReview();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const wide = width >= 820;
+  // Панели не должны закрывать меню слева сверху: высота ограничена свободным местом.
+  const panelMax = Math.max(240, height - (wide ? 330 : 260));
   const [panel, setPanel] = useState<Panel>(null);
   const { notes, bg: bgSettings } = store.data;
   const unread = notes.filter((n) => !n.read).length;
@@ -139,8 +145,8 @@ export function Dock() {
   const bottom = wide ? 12 : 72;
   const panelBottom = bottom + 104;
 
-  const pill = (id: string, label: string, active: boolean, onPress: () => void, extra?: React.ReactNode) => (
-    <Pressable testID={id} accessibilityLabel={label} onPress={onPress} style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5, backgroundColor: colors.card, borderWidth: 1, borderColor: active ? colors.accent : colors.border, borderRadius: 999, paddingVertical: 10, paddingHorizontal: 8, minWidth: 0 }}>
+  const pill = (id: string, label: string, active: boolean, onPress: () => void, extra?: React.ReactNode, grow = 1) => (
+    <Pressable testID={id} accessibilityLabel={label} onPress={onPress} style={{ flex: grow, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5, backgroundColor: colors.card, borderWidth: 1, borderColor: active ? colors.accent : colors.border, borderRadius: 999, paddingVertical: 10, paddingHorizontal: 8, minWidth: 0 }}>
       {extra}
     </Pressable>
   );
@@ -148,7 +154,7 @@ export function Dock() {
   return (
     <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, zIndex: 1000 }}>
       {panel === "notes" ? (
-        <View testID="notes-panel" style={{ position: "absolute", left: 12, bottom: panelBottom, width: panelWidth, maxHeight: "74%", backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 14, gap: 10 }}>
+        <View testID="notes-panel" style={{ position: "absolute", left: 12, bottom: panelBottom, width: panelWidth, maxHeight: panelMax, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 14, gap: 10 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Text style={{ color: colors.text, fontWeight: "900", fontSize: 17, flex: 1 }}>Уведомления</Text>
             <Pressable onPress={() => setPanel(null)} accessibilityLabel="Закрыть">
@@ -189,7 +195,7 @@ export function Dock() {
       ) : null}
 
       {panel === "functions" ? (
-        <View testID="functions-panel" style={{ position: "absolute", left: 12, bottom: panelBottom, width: panelWidth, maxHeight: "74%", backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 14, gap: 10 }}>
+        <View testID="functions-panel" style={{ position: "absolute", left: 12, bottom: panelBottom, width: panelWidth, maxHeight: panelMax, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 14, gap: 10 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Text style={{ color: colors.text, fontWeight: "900", fontSize: 17, flex: 1 }}>Функции</Text>
             <Pressable onPress={() => setPanel(null)} accessibilityLabel="Закрыть">
@@ -255,7 +261,7 @@ export function Dock() {
               ) : null}
               <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: stateColor }} />
             </>
-          ))}
+          ), 1.6)}
           {pill("functions-button", "Функции", panel === "functions", () => setPanel((p) => (p === "functions" ? null : "functions")), (
             <>
               <Text style={{ fontSize: 15 }}>⚙️</Text>

@@ -998,5 +998,75 @@
   "url": "https://changan-auto.kz/userdata/manuals/cs55plus_kaz.pdf",
   "page": "https://changan-auto.kz/",
   "size": 14258069
+ },
+ {
+  "make": "Changan",
+  "model": "CS75 Plus",
+  "label": "CS75 Plus 2021: инструкция по обновлению системы (incall, автомат)",
+  "kind": "guide",
+  "title": "Changan CS75 Plus 2021: инструкция по обновлению системы (incall, автомат) (на китайском)",
+  "url": "https://www.changan.com.cn/download/datas/large_file/file/CS75PLUS%202021%E6%AC%BE%E8%BD%A6%E6%9C%BA%E7%B3%BB%E7%BB%9F%E5%8D%87%E7%BA%A7%E4%BD%9C%E4%B8%9A%E6%8C%87%E5%AF%BC%E4%B9%A6-1.5R-CA-T0207-202009051024.pdf",
+  "page": "https://www.changan.com.cn/download",
+  "size": 536502
+ },
+ {
+  "make": "Changan",
+  "model": "CS75 Plus",
+  "label": "CS75 Plus Wutong: инструкция по обновлению incall (2020)",
+  "kind": "guide",
+  "title": "Changan CS75 Plus Wutong: инструкция по обновлению incall (2020) (на китайском)",
+  "url": "https://www.changan.com.cn/download/datas/large_file/file/%E9%95%BF%E5%AE%89CS75%20PLUS%E6%A2%A7%E6%A1%90%E8%BD%A6%E6%9C%BA%20incall%E5%8D%87%E7%BA%A7%E6%93%8D%E4%BD%9C%E8%AF%B4%E6%98%8E-200117.pdf",
+  "page": "https://www.changan.com.cn/download",
+  "size": 411585
+ },
+ {
+  "make": "Changan",
+  "model": "CS95",
+  "label": "CS95: инструкция по обновлению inCall",
+  "kind": "guide",
+  "title": "Changan CS95: инструкция по обновлению inCall (на китайском)",
+  "url": "https://www.changan.com.cn/download/datas/large_file/file/CS95%20inCall%E7%B3%BB%E7%BB%9F%E5%8D%87%E7%BA%A7%E8%AF%B4%E6%98%8E_087141.pdf",
+  "page": "https://www.changan.com.cn/download",
+  "size": 491491
+ },
+ {
+  "make": "Changan",
+  "model": "CS75",
+  "label": "CS75 (2018): инструкция по обновлению inCall",
+  "kind": "guide",
+  "title": "Changan CS75 (2018): инструкция по обновлению inCall (на китайском)",
+  "url": "https://www.changan.com.cn/download/datas/large_file/file/CS75-18%E6%AC%BEinCall%E7%B3%BB%E7%BB%9F%E5%8D%87%E7%BA%A7%E8%AF%B4%E6%98%8E-200110.pdf",
+  "page": "https://www.changan.com.cn/download",
+  "size": 559215
+ },
+ {
+  "make": "Changan",
+  "model": "Eado Plus",
+  "label": "Eado Plus: инструкция по обновлению inCall (2020)",
+  "kind": "guide",
+  "title": "Changan Eado Plus: инструкция по обновлению inCall (2020) (на китайском)",
+  "url": "https://www.changan.com.cn/download/datas/large_file/file/%E9%80%B8%E5%8A%A8%20PLUS%20inCall%E7%B3%BB%E7%BB%9F%E5%8D%87%E7%BA%A7%E8%AF%B4%E6%98%8E-eado-plus-20200527.pdf",
+  "page": "https://www.changan.com.cn/download",
+  "size": 416921
+ },
+ {
+  "make": "Changan",
+  "model": "Eado / XT",
+  "label": "Eado 2-го поколения и XT: инструкция по обновлению inCall",
+  "kind": "guide",
+  "title": "Changan Eado 2-го поколения и XT: инструкция по обновлению inCall (на китайском)",
+  "url": "https://www.changan.com.cn/download/datas/large_file/file/%E4%BA%8C%E4%BB%A3%E9%80%B8%E5%8A%A8%20inCall%E7%B3%BB%E7%BB%9F%E5%8D%87%E7%BA%A7%E8%AF%B4%E6%98%8E-191216.pdf",
+  "page": "https://www.changan.com.cn/download",
+  "size": 720251
+ },
+ {
+  "make": "Changan",
+  "model": "Yuexiang V7",
+  "label": "Yuexiang V7 (2016): инструкция по обновлению inCall с U-диска",
+  "kind": "guide",
+  "title": "Changan Yuexiang V7 (2016): инструкция по обновлению inCall с U-диска (на китайском)",
+  "url": "https://www.changan.com.cn/download/datas/large_file/file/%E6%82%A6%E7%BF%94V7%202016%E6%AC%BE%20in%20Call%E7%B3%BB%E7%BB%9F%E5%8D%87%E7%BA%A7%E8%AF%B4%E6%98%8E%E4%B9%A6.pdf",
+  "page": "https://www.changan.com.cn/download",
+  "size": 416461
  }
 ]

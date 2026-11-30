@@ -8,6 +8,7 @@ import { carLabel } from "../../../core/shelves";
 import { useStore } from "../../../storage/store";
 import { ConnectedBanner } from "../../../ui/ConnectedBanner";
 import { LibraryCard } from "../../../ui/LibraryCard";
+import { UpdateSourcesCard } from "../../../ui/UpdateSourcesCard";
 import { OfflineNote, useOnline } from "../../../ui/useOnline";
 import { useReview } from "../../../ui/useReview";
 import { Badge, Body, Button, Card, Field, Muted, Screen, colors } from "../../../ui/kit";
@@ -135,6 +136,7 @@ export default function FilesSearch() {
         </>
       ) : null}
       {!query.trim() ? <LibraryCard /> : null}
+      {!query.trim() ? <UpdateSourcesCard /> : null}
       <View />
     </Screen>
   );

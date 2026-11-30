@@ -36,3 +36,15 @@ describe("Ford и BYD", () => {
     expect(installMethodFor("BYD").sources?.some((s) => s.url.includes("byd-wiki") && s.title.includes("не проверена"))).toBe(true);
   });
 });
+
+describe("источники обновлений", () => {
+  it("у каждого источника есть https-ссылка и честный статус, файлы сообщества не выдаются за официальные", async () => {
+    const { UPDATE_SOURCES } = await import("../src/core/updateSources");
+    expect(UPDATE_SOURCES.length).toBeGreaterThan(10);
+    for (const s of UPDATE_SOURCES) {
+      expect(s.url.startsWith("https://")).toBe(true);
+      expect(["file", "portal", "doc", "community"]).toContain(s.status);
+    }
+    expect(UPDATE_SOURCES.filter((s) => s.status === "file").every((s) => s.size)).toBe(true);
+  });
+});

@@ -85,7 +85,10 @@ const CHANGAN_GROUP: InstallMethod = {
   steps: ["Changan присылает обновления в машину сама, на экране нужно подтвердить установку. В приложении MyChangan есть пункт планирования OTA.", ...OTA_COMMON.slice(1)],
   limits: ["Подробных инструкций для вашей модели в открытых источниках не нашлось: смотрите руководство и страницу поддержки Changan."],
   confidence: "community",
-  sources: [{ title: "Changan: программное обеспечение и обновления", url: "https://www.changaneurope.com/uk/owners/software-and-updates" }],
+  sources: [
+    { title: "Changan: программное обеспечение и обновления", url: "https://www.changaneurope.com/uk/owners/software-and-updates" },
+    { title: "Changan (Китай): инструкция по обновлению системы машины с U-диска (PDF на китайском)", url: "https://www.changan.com.cn/download/datas/large_file/file/%E8%BD%A6%E6%9C%BA%E7%B3%BB%E7%BB%9FU%E7%9B%98%E5%8D%87%E7%BA%A7%E6%93%8D%E4%BD%9C%E6%8C%87%E5%8D%97__001075_2020_OS.pdf" },
+  ],
 };
 
 const GAC_GROUP: InstallMethod = {
@@ -106,7 +109,50 @@ const GAC_GROUP: InstallMethod = {
   ],
 };
 
+const HYUNDAI_KIA: InstallMethod = {
+  headline: "Hyundai / Kia / Genesis: официальный файл обновления мультимедиа по VIN",
+  steps: [
+    "Откройте официальный сайт обновлений своей марки (ссылка ниже), введите VIN или выберите модель: сайт покажет последнюю версию ПО мультимедиа и навигации.",
+    "Файл скачивается на компьютер и записывается на USB-флешку или SD-карту (инструкция «How to update Infotainment System» есть на самом сайте).",
+    "Флешка вставляется в машину, обновление запускается из меню мультимедиа. Машина на стоянке, батарея заряжена.",
+  ],
+  limits: [
+    "Это единственный случай, когда производитель сам выкладывает файл обновления мультимедиа. Сайт европейский: для других рынков файл может не подойти.",
+    "Сайт ограничивает число запросов в день (по VIN примерно 30). Файл подходит только к той версии мультимедиа, которую назовёт сайт.",
+  ],
+  confidence: "official",
+  sources: [
+    { title: "Hyundai: обновление мультимедиа (Европа)", url: "https://update.hyundai.com/EU/EN/home" },
+    { title: "Kia: обновление мультимедиа (Европа)", url: "https://update.kia.com/EU/EN/home" },
+  ],
+};
+
+const TOYOTA_LEXUS: InstallMethod = {
+  headline: "Toyota / Lexus: обновление Audio Multimedia с флешки (портал США)",
+  steps: [
+    "На официальном портале введите данные машины: для поддерживаемых машин будет предложен файл обновления Audio Multimedia.",
+    "Нужна совместимая USB-флешка: на неё записывается файл, затем обновление запускается в машине.",
+  ],
+  limits: ["Портал рассчитан на машины рынка США. Для российских и европейских машин файла там нет: смотрите у официального дилера."],
+  confidence: "official",
+  sources: [{ title: "Toyota: Software Updates (США)", url: "https://www.toyota.com/firmware-updates" }],
+};
+
+const MAZDA: InstallMethod = {
+  headline: "Mazda: обновление базы Gracenote с флешки (не вся прошивка)",
+  steps: ["На официальной странице выберите свой регион (Европа и Россия в Region 1), скачайте файл .mcg на корень USB-флешки и запустите «Настройки → Системные настройки → Gracenote» в машине."],
+  limits: ["Это база данных обложек и названий композиций, а не прошивка мультимедиа. Обновление ПО самой системы делает дилер."],
+  confidence: "official",
+  sources: [{ title: "Mazda Connect: обновление Gracenote", url: "https://connect.mazda.com/en/support/gracenote_update/" }],
+};
+
 const BY_MAKE: Record<string, InstallMethod> = {
+  Hyundai: HYUNDAI_KIA,
+  Kia: HYUNDAI_KIA,
+  Genesis: HYUNDAI_KIA,
+  Toyota: TOYOTA_LEXUS,
+  Lexus: TOYOTA_LEXUS,
+  Mazda: MAZDA,
   BYD,
   Chery: CHERY_GROUP,
   Exeed: CHERY_GROUP,

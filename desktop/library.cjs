@@ -23,6 +23,7 @@ const FOLDERS = {
 const OLD_NAMES = { Apps: "apps", Quarantine: "quarantine", FirmwareBackups: "fwBackups", Backups: "backups", ScreenPhotos: "photos", Reports: "reports", Logs: "logs" };
 
 const KINDS = {
+  guide: { folder: "Инструкции по обновлению", purpose: "Официальная инструкция производителя, как обновить систему машины (например, с флешки). Сам файл обновления в инструкции не лежит: его выдаёт производитель или дилер." },
   manual: { folder: "Руководства по эксплуатации", purpose: "Официальная инструкция владельца: органы управления, обслуживание, работа магнитолы. Для прошивки блока не нужна, но по ней видно, какая система стоит в машине." },
   multimedia: { folder: "Мультимедиа и магнитола", purpose: "Официальное описание мультимедиа: меню, язык, подключение телефона, обновление системы. Читайте перед русификацией или установкой приложений." },
   voice: { folder: "Голосовое управление", purpose: "Официальный список голосовых команд машины." },
@@ -33,7 +34,7 @@ const KINDS = {
   other: { folder: "Прочее", purpose: "Файл, назначение которого пока не определено." },
 };
 
-const OFFICIAL_HOSTS = ["cdn.perxis.ru", "1.cdn.perxis.ru", "files.jaecoo.ru", "files.omoda.ru"];
+const OFFICIAL_HOSTS = ["www.changan.com.cn", "cdn.perxis.ru", "1.cdn.perxis.ru", "files.jaecoo.ru", "files.omoda.ru"];
 
 const safeName = (s, max = 80) => String(s || "").replace(/[<>:"/\\|?*\x00-\x1f]+/g, " ").replace(/\s+/g, " ").replace(/[. ]+$/, "").trim().slice(0, max) || "без названия";
 

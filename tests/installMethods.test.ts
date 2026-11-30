@@ -16,3 +16,16 @@ describe("GAC", () => {
     expect(installMethodFor("GAC").headline).toContain("GAC");
   });
 });
+
+describe("официальные порталы обновления мультимедиа", () => {
+  it("у Hyundai, Kia и Toyota есть официальные ссылки на обновления", () => {
+    for (const make of ["Hyundai", "Kia", "Genesis", "Toyota", "Lexus", "Mazda"]) {
+      const m = installMethodFor(make);
+      expect(m.confidence).toBe("official");
+      expect(m.sources?.[0]?.url.startsWith("https://")).toBe(true);
+    }
+  });
+  it("у Changan есть инструкция производителя по обновлению с U-диска", () => {
+    expect(installMethodFor("Changan").sources?.some((s) => s.url.includes("changan.com.cn"))).toBe(true);
+  });
+});

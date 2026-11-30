@@ -62,7 +62,7 @@ export type DesktopBridge = {
   finder: {
     search(query: string, apiKey?: string): Promise<{ ok: boolean; results: { title: string; url: string; snippet: string }[]; error?: string }>;
     openUrl(url: string): Promise<boolean>;
-    download(url: string): Promise<{ ok: true; item: QuarantineItem } | { ok: false; error: string }>;
+    download(url: string, car?: { make: string; model: string; kind?: "firmware" | "coding" | "russify" | "apps" | "other"; title?: string }): Promise<{ ok: true; item: QuarantineItem } | { ok: false; error: string }>;
     list(): Promise<QuarantineItem[]>;
     remove(id: string): Promise<boolean>;
     readText(id: string): Promise<string | null>;
@@ -83,6 +83,13 @@ export type DesktopBridge = {
     read(carId: string, id: string): Promise<{ ok: boolean; dataUrl?: string }>;
     remove(carId: string, id: string): Promise<boolean>;
     setPickForTest(file: string): Promise<boolean>;
+  };
+  library: {
+    catalog(make?: string): Promise<{ total: number; have: number; bytes: number; makes: string[] }>;
+    fetchOfficial(make?: string, maxMb?: number): Promise<{ ok: boolean; error?: string; total: number; downloaded: number; skipped: number; failed: string[]; bytes: number }>;
+    list(): Promise<{ make: string; models: { model: string; files: number; bytes: number }[] }[]>;
+    open(make?: string, model?: string): Promise<boolean>;
+    onProgress(cb: (p: { done: number; total: number; text: string }) => void): () => void;
   };
   photos: { find(make: string, model: string, topic?: "screen" | "interior"): Promise<{ ok: boolean; photos: { url: string; title: string; author: string; license: string; kind?: "interior" | "exterior"; page: string }[]; error?: string }> };
   fwbackup: {

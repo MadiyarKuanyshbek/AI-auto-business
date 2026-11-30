@@ -128,7 +128,7 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
           if (budget.downloads > 0 && shouldAutoDownload(link.url, dataRef.current.sourceRatings)) {
             budget.downloads--;
             setActivity({ state: "searching", text: `Скачиваю на проверку: ${link.title.slice(0, 50)}` });
-            const d = await bridge.finder.download(link.url).catch(() => null);
+            const d = await bridge.finder.download(link.url, { make: car.make, model: car.model, kind: ({ firmware: "firmware", russify: "russify", apps: "apps", headunit: "firmware" } as const)[kind] }).catch(() => null);
             if (d && d.ok) {
               link.downloaded = true;
               st.addFileLog({ kind: LOG_KIND_OF[kind], action: "downloaded", name: d.item.name, source: d.item.sourceUrl, sha256: d.item.sha256, size: d.item.size, car: { title: label, vin: "" }, carId: car.id, shelf: SHELF_OF[kind], note: d.item.blocked ? `Заблокирован проверкой: ${d.item.warnings[0] ?? ""}` : "Скачано автоматически (официальный или надёжный источник)" });

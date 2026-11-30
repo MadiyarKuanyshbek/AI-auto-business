@@ -47,16 +47,19 @@ export function Button({
   kind = "primary",
   disabled,
   loading,
+  testID,
 }: {
   title: string;
   onPress: () => void;
   kind?: "primary" | "ghost" | "danger";
   disabled?: boolean;
   loading?: boolean;
+  testID?: string;
 }) {
   const bg = kind === "primary" ? colors.accent : kind === "danger" ? colors.bad : "transparent";
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       onPress={onPress}
       disabled={disabled || loading}

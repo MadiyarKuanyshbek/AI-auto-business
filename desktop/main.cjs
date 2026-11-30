@@ -9,6 +9,7 @@ const { pathToFileURL } = require("node:url");
 const netSocket = require("node:net");
 const os = require("node:os");
 const crypto = require("node:crypto");
+const libraryModule = require("./library.cjs");
 const { Readable } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 
@@ -111,12 +112,11 @@ ipcMain.handle("tcp:write", (_e, { id, text }) =>
 ipcMain.on("tcp:close", (_e, { id }) => sockets.get(id)?.destroy());
 
 // ───────────── Резервные копии ─────────────
+// Папки в «Документы\AutoFlash» (по порядку 1–6) задаёт library.cjs; при самопроверке всё пишется во временную папку.
+const lib = libraryModule.create({ ipcMain, app, net, shell, SELFTEST, analyzeFile: (...a) => analyzeFile(...a), getWin: () => win });
+
 function backupDir() {
-  // При самопроверке копии пишем во временную папку, а не в реальные «Документы».
-  const base = SELFTEST ? path.join(SELFTEST, "documents") : app.getPath("documents");
-  const dir = path.join(base, "AutoFlash", "Backups");
-  fs.mkdirSync(dir, { recursive: true });
-  return dir;
+  return lib.dirFor("backups");
 }
 
 // Настройки приложения хранятся рядом с данными (папка пользователя).
@@ -292,10 +292,7 @@ const APP_CATALOG = [
 ];
 
 function appsDir() {
-  const base = SELFTEST ? path.join(SELFTEST, "documents") : app.getPath("documents");
-  const dir = path.join(base, "AutoFlash", "Apps");
-  fs.mkdirSync(dir, { recursive: true });
-  return dir;
+  return lib.dirFor("apps");
 }
 
 /** Ищет файл в папке приложений и во вложенных папках (раньше файлы лежали по папкам версий). */
@@ -571,8 +568,7 @@ app.on("quit", () => {
 // Каждая копия получает своё уникальное имя: следующая прошивка не затирает прежнюю, вернуть можно любую из них.
 function fwBackupDir(vin) {
   const safeVin = String(vin || "no-vin").replace(/[^\w\-]+/g, "_").slice(0, 40) || "no-vin";
-  const base = SELFTEST ? path.join(SELFTEST, "documents") : app.getPath("documents");
-  const dir = path.join(base, "AutoFlash", "FirmwareBackups", safeVin);
+  const dir = path.join(lib.dirFor("fwBackups"), safeVin);
   fs.mkdirSync(dir, { recursive: true });
   return dir;
 }
@@ -633,7 +629,7 @@ const BLOCKED_EXT = ["exe", "msi", "bat", "cmd", "ps1", "vbs", "js", "jse", "scr
 const MAX_DOWNLOAD = 600 * 1024 * 1024;
 
 function quarantineDir() {
-  return userDocsDir("Quarantine");
+  return lib.dirFor("quarantine");
 }
 
 function sniffType(file) {
@@ -1046,7 +1042,9 @@ ipcMain.handle("media:search", async (_e, { make, model, kind, apiKey }) => {
 
 function mediaCacheFile(url) {
   const h = crypto.createHash("sha1").update(url).digest("hex");
-  return path.join(userDocsDir("MediaCache"), h);
+  const dir = path.join(app.getPath("userData"), "MediaCache");
+  fs.mkdirSync(dir, { recursive: true });
+  return path.join(dir, h);
 }
 
 ipcMain.handle("media:image", async (_e, { url }) => {
@@ -1077,7 +1075,11 @@ ipcMain.handle("screenphoto:set-pick-for-test", (_e, file) => {
   screenPhotoForTest = String(file);
   return true;
 });
-const photoDir = (carId) => userDocsDir(path.join("ScreenPhotos", String(carId).replace(/[^\w\-]+/g, "_").slice(0, 60)));
+const photoDir = (carId) => {
+  const dir = path.join(lib.dirFor("photos"), String(carId).replace(/[^\w\-]+/g, "_").slice(0, 60));
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+};
 const IMG_MAGIC = (b) => (b[0] === 0xff && b[1] === 0xd8) || (b[0] === 0x89 && b[1] === 0x50) || (b.slice(0, 4).toString() === "RIFF" && b.slice(8, 12).toString() === "WEBP");
 
 ipcMain.handle("screenphoto:add", async (_e, { carId, kind }) => {
@@ -1145,7 +1147,7 @@ ipcMain.handle("web:open", (_e, { url }) => {
   return true;
 });
 
-ipcMain.handle("quarantine:download", async (_e, { url }) => {
+ipcMain.handle("quarantine:download", async (_e, { url, car }) => {
   let u;
   try {
     u = new URL(String(url));
@@ -1177,6 +1179,15 @@ ipcMain.handle("quarantine:download", async (_e, { url }) => {
     });
     await pipeline(src, fs.createWriteStream(tmp));
     const meta = await saveQuarantined(tmp, name, finalUrl);
+    // Файл сразу попадает и в папку машины («1 Файлы по машинам») с описанием; в карантине остаётся для проверки.
+    if (car && typeof car.make === "string" && typeof car.model === "string" && fs.existsSync(meta.stored)) {
+      try {
+        const kind = ["firmware", "coding", "russify", "apps", "other"].includes(car.kind) ? car.kind : "other";
+        lib.addToLibrary({ make: car.make, model: car.model, kind, title: typeof car.title === "string" && car.title ? car.title : name, url: finalUrl, page: finalUrl, srcFile: meta.stored, name, sha256: meta.sha256, size: meta.size, check: "скачано из интернета, ещё не проверено вами: решение в «Центре проверки»", move: false });
+      } catch {
+        // раскладка по папкам не должна ломать скачивание
+      }
+    }
     return { ok: true, item: meta };
   } catch (err) {
     fs.rmSync(tmp, { force: true });
@@ -1586,7 +1597,7 @@ ipcMain.handle("pdf:save", async (_e, { html, name }) => {
     await pdfWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
     const data = await pdfWin.webContents.printToPDF({ pageSize: "A4", printBackground: true });
     const day = new Date().toISOString().slice(0, 10);
-    const file = path.join(userDocsDir("Reports"), safeFileName(`${name || "report"}-${day}-${Date.now().toString(36)}`, "pdf"));
+    const file = path.join(lib.dirFor("reports"), safeFileName(`${name || "report"}-${day}-${Date.now().toString(36)}`, "pdf"));
     fs.writeFileSync(file, data);
     return file;
   } finally {
@@ -1606,7 +1617,7 @@ ipcMain.handle("file:save-text", (_e, { text, name, ext }) => {
   if (typeof text !== "string" || text.length > 20 * 1024 * 1024) throw new Error("Некорректные данные");
   if (!["csv", "txt", "json"].includes(ext)) throw new Error("Некорректный тип файла");
   const day = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-  const file = path.join(userDocsDir("Reports"), safeFileName(`${name || "data"}-${day}`, ext));
+  const file = path.join(lib.dirFor("reports"), safeFileName(`${name || "data"}-${day}`, ext));
   fs.writeFileSync(file, ext === "csv" ? `\uFEFF${text}` : text, "utf8"); // BOM: Excel правильно читает русские буквы
   return file;
 });
@@ -1614,7 +1625,7 @@ ipcMain.handle("file:save-text", (_e, { text, name, ext }) => {
 ipcMain.handle("log:export", (_e, { text }) => {
   if (typeof text !== "string" || text.length > 20 * 1024 * 1024) throw new Error("Некорректный журнал");
   const day = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-  const file = path.join(userDocsDir("Logs"), `support-${day}.txt`);
+  const file = path.join(lib.dirFor("logs"), `support-${day}.txt`);
   const header = `AutoFlash ${app.getVersion()} · Electron ${process.versions.electron} · ${process.platform} ${os.release()}\n\n`;
   fs.writeFileSync(file, header + text, "utf8");
   return file;
@@ -1693,6 +1704,11 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  try {
+    lib.migrate();
+  } catch {
+    // не удалось переименовать старые папки: приложение работает с новыми
+  }
   registerAppProtocol();
 
   // Разрешаем только то, что нужно приложению: Bluetooth и последовательные порты.

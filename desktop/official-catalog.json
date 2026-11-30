@@ -1,0 +1,982 @@
+[
+ {
+  "make": "Haval",
+  "model": "M6",
+  "label": "M6",
+  "kind": "manual",
+  "title": "M6: Рук-во по эксплуатации",
+  "url": "https://cdn.perxis.ru/originals/dc2kot7vbdlg00bpbj9g/original",
+  "page": "https://haval.ru/owners/instructions/",
+  "size": 9426010
+ },
+ {
+  "make": "Haval",
+  "model": "JOLION",
+  "label": "JOLION",
+  "kind": "manual",
+  "title": "JOLION: Рук-во по эксплуатации",
+  "url": "https://cdn.perxis.ru/originals/dc1vnnnvbdlg00bpbaqg/original",
+  "page": "https://haval.ru/owners/instructions/",
+  "size": 54927756
+ },
+ {
+  "make": "Haval",
+  "model": "JOLION",
+  "label": "JOLION",
+  "kind": "voice",
+  "title": "JOLION: Голосовое управление (команды)",
+  "url": "https://cdn.perxis.ru/originals/d87b828beucc73ceomc0/original",
+  "page": "https://haval.ru/owners/instructions/",
+  "size": 5694635
+ },
+ {
+  "make": "Haval",
+  "model": "DARGO",
+  "label": "DARGO",
+  "kind": "manual",
+  "title": "DARGO: Рук-во по эксплуатации",
+  "url": "https://cdn.perxis.ru/originals/daqda68beucc7399i7o0/original",
+  "page": "https://haval.ru/owners/instructions/",
+  "size": 50702828
+ },
+ {
+  "make": "Haval",
+  "model": "F7",
+  "label": "F7",
+  "kind": "manual",
+  "title": "F7: Рук-во по эксплуатации",
+  "url": "https://cdn.perxis.ru/originals/dbk8c4nvbdlg00bp6fvg/original",
+  "page": "https://haval.ru/owners/instructions/",
+  "size": 5512492
+ },
+ {
+  "make": "Haval",
+  "model": "F7",
+  "label": "F7",
+  "kind": "voice",
+  "title": "F7: Голосовое управление (команды)",
+  "url": "https://cdn.perxis.ru/originals/cv4a100beucc739ai7s0/original",
+  "page": "https://haval.ru/owners/instructions/",
+  "size": 378464
+ },
+ {
+  "make": "Haval",
+  "model": "F7x",
+  "label": "F7x",
+  "kind": "manual",
+  "title": "F7x: Рук-во по эксплуатации",
+  "url": "https://cdn.perxis.ru/originals/dc22jknvbdlg00bpbdfg/original",
+  "page": "https://haval.ru/owners/instructions/",
+  "size": 38606016
+ },
+ {
+  "make": "Haval",
+  "model": "F7x",
+  "label": "F7x",
+  "kind": "voice",
+  "title": "F7x: Голосовое управление (команды)",
+  "url": "https://cdn.perxis.ru/originals/d72h4m8beucc73ceemv0/original",
+  "page": "https://haval.ru/owners/instructions/",
+  "size": 378464
+ },
+ {
+  "make": "Haval",
+  "model": "POER",
+  "label": "POER",
+  "kind": "manual",
+  "title": "POER: Рук-во по эксплуатации",
+  "url": "https://cdn.perxis.ru/originals/dc4jrvnvbdlg00bpcceg/original",
+  "page": "https://haval.ru/owners/instructions/",
+  "size": 46511716
+ },
+ {
+  "make": "Haval",
+  "model": "DARGO X",
+  "label": "DARGO X",
+  "kind": "manual",
+  "title": "DARGO X: Рук-во по эксплуатации",
+  "url": "https://cdn.perxis.ru/originals/daqdh68beucc7399i7tg/original",
+  "page": "https://haval.ru/owners/instructions/",
+  "size": 50702828
+ },
+ {
+  "make": "Haval",
+  "model": "Poer",
+  "label": "Poer (2019-2025)",
+  "kind": "manual",
+  "title": "Poer (2019-2025): Рук-во по эксплуатации",
+  "url": "https://cdn.perxis.ru/originals/d6aoii0beucc73ce8eag/original",
+  "page": "https://haval.ru/owners/instructions/",
+  "size": 7219756
+ },
+ {
+  "make": "Haval",
+  "model": "H3",
+  "label": "H3",
+  "kind": "manual",
+  "title": "H3: Рук-во по эксплуатации",
+  "url": "https://cdn.perxis.ru/originals/dbk8bkvvbdlg00bp6fu0/original",
+  "page": "https://haval.ru/owners/instructions/",
+  "size": 5550306
+ },
+ {
+  "make": "Haval",
+  "model": "H3",
+  "label": "H3",
+  "kind": "voice",
+  "title": "H3: Голосовое управление (команды)",
+  "url": "https://cdn.perxis.ru/originals/d72h530beucc73ceemvg/original",
+  "page": "https://haval.ru/owners/instructions/",
+  "size": 378464
+ },
+ {
+  "make": "Haval",
+  "model": "H5",
+  "label": "H5",
+  "kind": "manual",
+  "title": "H5: Рук-во по эксплуатации",
+  "url": "https://cdn.perxis.ru/originals/dbk8bp7vbdlg00bp6fug/original",
+  "page": "https://haval.ru/owners/instructions/",
+  "size": 8787318
+ },
+ {
+  "make": "Haval",
+  "model": "H7",
+  "label": "H7",
+  "kind": "manual",
+  "title": "H7: Рук-во по эксплуатации",
+  "url": "https://cdn.perxis.ru/originals/dbka0qnvbdlg00bp6hd0/original",
+  "page": "https://haval.ru/owners/instructions/",
+  "size": 7023731
+ },
+ {
+  "make": "Haval",
+  "model": "H7",
+  "label": "H7",
+  "kind": "voice",
+  "title": "H7: Голосовое управление (команды)",
+  "url": "https://cdn.perxis.ru/originals/d72h5h0beucc73ceen00/original",
+  "page": "https://haval.ru/owners/instructions/",
+  "size": 378464
+ },
+ {
+  "make": "Haval",
+  "model": "H9",
+  "label": "H9",
+  "kind": "manual",
+  "title": "H9: Рук-во по эксплуатации",
+  "url": "https://cdn.perxis.ru/originals/dc4js4vvbdlg00bpccf0/original",
+  "page": "https://haval.ru/owners/instructions/",
+  "size": 54137830
+ },
+ {
+  "make": "Haval",
+  "model": "H9",
+  "label": "H9",
+  "kind": "voice",
+  "title": "H9: Голосовое управление (команды)",
+  "url": "https://cdn.perxis.ru/originals/d72h5nobeucc73ceen0g/original",
+  "page": "https://haval.ru/owners/instructions/",
+  "size": 378464
+ },
+ {
+  "make": "Geely",
+  "model": "EX5",
+  "label": "Руководство по эксплуатации EX5 Гибрид 26-10-2026",
+  "kind": "manual",
+  "title": "Geely EX5: Руководство по эксплуатации (26-10-2026)",
+  "url": "https://cdn.perxis.ru/originals/dbhgrqvvbdlg00bp5m1g/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 38113903
+ },
+ {
+  "make": "Geely",
+  "model": "EX5",
+  "label": "usermanual-model-1-ex5-expl",
+  "kind": "manual",
+  "title": "Geely EX5: Руководство по эксплуатации",
+  "url": "https://cdn.perxis.ru/originals/d1eh3sgbeucc73er1avg/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 6257897
+ },
+ {
+  "make": "Geely",
+  "model": "EX5",
+  "label": "usermanual-model-1-ex5-expl-multi-2",
+  "kind": "multimedia",
+  "title": "Geely EX5: Мультимедийная система",
+  "url": "https://cdn.perxis.ru/originals/d1vjifgbeucc73es36kg/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 6042582
+ },
+ {
+  "make": "Geely",
+  "model": "Emgrand",
+  "label": "usermanual-model-2-emgrand-expl",
+  "kind": "manual",
+  "title": "Geely Emgrand: Руководство по эксплуатации",
+  "url": "https://cdn.perxis.ru/originals/d1ehh6obeucc73er1bbg/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 49051808
+ },
+ {
+  "make": "Geely",
+  "model": "Emgrand",
+  "label": "usermanual-model-2-emgrand-expl-multi",
+  "kind": "multimedia",
+  "title": "Geely Emgrand: Мультимедийная система",
+  "url": "https://cdn.perxis.ru/originals/d1ehhpgbeucc73er1bc0/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 9109968
+ },
+ {
+  "make": "Geely",
+  "model": "Emgrand 7",
+  "label": "usermanual-model-3-emgrand7-expl",
+  "kind": "manual",
+  "title": "Geely Emgrand 7: Руководство по эксплуатации",
+  "url": "https://cdn.perxis.ru/originals/d1eiv8gbeucc73er1c6g/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 55179955
+ },
+ {
+  "make": "Geely",
+  "model": "Emgrand 7",
+  "label": "usermanual-model-3-emgrand7-expl-multi",
+  "kind": "multimedia",
+  "title": "Geely Emgrand 7: Мультимедийная система",
+  "url": "https://cdn.perxis.ru/originals/d1eivpobeucc73er1c70/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 10772793
+ },
+ {
+  "make": "Geely",
+  "model": "Emgrand GT",
+  "label": "usermanual-model-4-emgrand_gt-expl",
+  "kind": "manual",
+  "title": "Geely Emgrand GT: Руководство по эксплуатации",
+  "url": "https://cdn.perxis.ru/originals/d1el3r0beucc73er1fug/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 91245735
+ },
+ {
+  "make": "Geely",
+  "model": "Emgrand X7",
+  "label": "usermanual-model-5-emgrand_x7-expl",
+  "kind": "manual",
+  "title": "Geely Emgrand X7: Руководство по эксплуатации",
+  "url": "https://cdn.perxis.ru/originals/d1el558beucc73er1g1g/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 78575485
+ },
+ {
+  "make": "Geely",
+  "model": "Emgrand X7",
+  "label": "usermanual-model-5-emgrand_x7-expl-multi",
+  "kind": "multimedia",
+  "title": "Geely Emgrand X7: Мультимедийная система",
+  "url": "https://cdn.perxis.ru/originals/d1el788beucc73er1g80/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 8413492
+ },
+ {
+  "make": "Geely",
+  "model": "Emgrand X7",
+  "label": "usermanual-model-5-emgrand_x7-expl-short",
+  "kind": "manual",
+  "title": "Geely Emgrand X7: Краткое руководство",
+  "url": "https://cdn.perxis.ru/originals/d1el7f0beucc73er1g8g/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 8672619
+ },
+ {
+  "make": "Geely",
+  "model": "Emgrand GS",
+  "label": "usermanual-model-6-emgrand_gs-expl",
+  "kind": "manual",
+  "title": "Geely Emgrand GS: Руководство по эксплуатации",
+  "url": "https://cdn.perxis.ru/originals/d1el8o8beucc73er1gc0/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 92431073
+ },
+ {
+  "make": "Geely",
+  "model": "Emgrand GS",
+  "label": "usermanual-model-6-emgrand_gs-expl-multi",
+  "kind": "multimedia",
+  "title": "Geely Emgrand GS: Мультимедийная система",
+  "url": "https://cdn.perxis.ru/originals/d1el9v8beucc73er1geg/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 9892367
+ },
+ {
+  "make": "Geely",
+  "model": "Emgrand GS",
+  "label": "usermanual-model-6-emgrand_gs-expl-short",
+  "kind": "manual",
+  "title": "Geely Emgrand GS: Краткое руководство",
+  "url": "https://cdn.perxis.ru/originals/d1ela6obeucc73er1gfg/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 10936725
+ },
+ {
+  "make": "Geely",
+  "model": "Preface",
+  "label": "Руководство по эксплуатации Preface",
+  "kind": "manual",
+  "title": "Geely Preface: Руководство по эксплуатации (Preface)",
+  "url": "https://cdn.perxis.ru/originals/d6onu8obeucc73cebnsg/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 4193304
+ },
+ {
+  "make": "Geely",
+  "model": "Preface",
+  "label": "usermanual-model-7-preface-expl-multi",
+  "kind": "multimedia",
+  "title": "Geely Preface: Мультимедийная система (preface)",
+  "url": "https://cdn.perxis.ru/originals/d1eimf8beucc73er1c40/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 1760482
+ },
+ {
+  "make": "Geely",
+  "model": "X50",
+  "label": "usermanual-model-8-x50-expl",
+  "kind": "manual",
+  "title": "Geely X50: Руководство по эксплуатации",
+  "url": "https://cdn.perxis.ru/originals/d1elgfobeucc73er1gtg/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 68778408
+ },
+ {
+  "make": "Geely",
+  "model": "X50",
+  "label": "usermanual-model-8-x50-expl-multi",
+  "kind": "multimedia",
+  "title": "Geely X50: Мультимедийная система",
+  "url": "https://cdn.perxis.ru/originals/d1elh1obeucc73er1gvg/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 8984786
+ },
+ {
+  "make": "Geely",
+  "model": "X50",
+  "label": "usermanual-model-8-x50-expl-short",
+  "kind": "manual",
+  "title": "Geely X50: Краткое руководство",
+  "url": "https://cdn.perxis.ru/originals/d1elh80beucc73er1h0g/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 6910716
+ },
+ {
+  "make": "Geely",
+  "model": "Coolray",
+  "label": "usermanual-model-9-coolray-expl",
+  "kind": "manual",
+  "title": "Geely Coolray: Руководство по эксплуатации",
+  "url": "https://cdn.perxis.ru/originals/d1elmp8beucc73er1hd0/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 20560205
+ },
+ {
+  "make": "Geely",
+  "model": "Coolray",
+  "label": "usermanual-model-9-coolray-expl-multi",
+  "kind": "multimedia",
+  "title": "Geely Coolray: Мультимедийная система",
+  "url": "https://cdn.perxis.ru/originals/d1eln6obeucc73er1he0/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 1386433
+ },
+ {
+  "make": "Geely",
+  "model": "Coolray",
+  "label": "usermanual-model-9-coolray-expl-info",
+  "kind": "manual",
+  "title": "Geely Coolray: Информация для владельца",
+  "url": "https://cdn.perxis.ru/originals/d1elndobeucc73er1hf0/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 2877621
+ },
+ {
+  "make": "Geely",
+  "model": "Coolray",
+  "label": "usermanual-model-10-coolray_sx11-expl2",
+  "kind": "manual",
+  "title": "Geely Coolray: Руководство по эксплуатации №2",
+  "url": "https://cdn.perxis.ru/originals/d76g280beucc73cefjag/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 161393959
+ },
+ {
+  "make": "Geely",
+  "model": "Coolray",
+  "label": "usermanual-model-10-coolray_sx11-expl-multi",
+  "kind": "multimedia",
+  "title": "Geely Coolray: Мультимедийная система №2",
+  "url": "https://cdn.perxis.ru/originals/d1elr0gbeucc73er1hng/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 18662278
+ },
+ {
+  "make": "Geely",
+  "model": "Coolray",
+  "label": "usermanual-model-10-coolray_sx11-expl-short",
+  "kind": "manual",
+  "title": "Geely Coolray: Краткое руководство",
+  "url": "https://cdn.perxis.ru/originals/d1elr7gbeucc73er1hog/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 7134880
+ },
+ {
+  "make": "Geely",
+  "model": "Coolray",
+  "label": "Руководство по эксплуатации Coolray (SX11-A5)",
+  "kind": "manual",
+  "title": "Geely Coolray: Руководство по эксплуатации (A5)",
+  "url": "https://cdn.perxis.ru/originals/d8fd7tobeucc73ceqlf0/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 37106187
+ },
+ {
+  "make": "Geely",
+  "model": "Cityray",
+  "label": "usermanual-model-11-cityray-expl",
+  "kind": "manual",
+  "title": "Geely Cityray: Руководство по эксплуатации",
+  "url": "https://cdn.perxis.ru/originals/d1elv2gbeucc73er1hvg/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 36184874
+ },
+ {
+  "make": "Geely",
+  "model": "Cityray",
+  "label": "usermanual-model-11-cityray-expl-multi",
+  "kind": "multimedia",
+  "title": "Geely Cityray: Мультимедийная система",
+  "url": "https://cdn.perxis.ru/originals/d1elvf0beucc73er1i10/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 756993
+ },
+ {
+  "make": "Geely",
+  "model": "Atlas",
+  "label": "usermanual-model-14-atlas-expl-012026",
+  "kind": "manual",
+  "title": "Geely Atlas: Руководство по эксплуатации (012026)",
+  "url": "https://cdn.perxis.ru/originals/d5ubpt0beucc73e03gog/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 3832558
+ },
+ {
+  "make": "Geely",
+  "model": "Atlas",
+  "label": "usermanual-model-14-atlas-expl-multi",
+  "kind": "multimedia",
+  "title": "Geely Atlas: Мультимедийная система",
+  "url": "https://cdn.perxis.ru/originals/d1eme3gbeucc73er1iv0/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 986366
+ },
+ {
+  "make": "Geely",
+  "model": "Atlas Pro",
+  "label": "Руководство по эксплуатации Atlas Pro",
+  "kind": "manual",
+  "title": "Geely Atlas Pro: Руководство по эксплуатации",
+  "url": "https://cdn.perxis.ru/originals/d9qni5obeucc73ea72q0/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 95037220
+ },
+ {
+  "make": "Geely",
+  "model": "Atlas Pro",
+  "label": "usermanual-model-13-atlas_pro-expl-multi",
+  "kind": "multimedia",
+  "title": "Geely Atlas Pro: Мультимедийная система",
+  "url": "https://cdn.perxis.ru/originals/d1embngbeucc73er1ip0/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 5165558
+ },
+ {
+  "make": "Geely",
+  "model": "Atlas Pro",
+  "label": "usermanual-model-13-atlas_pro-expl-short",
+  "kind": "manual",
+  "title": "Geely Atlas Pro: Краткое руководство",
+  "url": "https://cdn.perxis.ru/originals/d1embt8beucc73er1ipg/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 89897699
+ },
+ {
+  "make": "Geely",
+  "model": "Atlas",
+  "label": "usermanual-model-12-atlas-expl-191125-2",
+  "kind": "manual",
+  "title": "Geely Atlas: Руководство по эксплуатации (191125)",
+  "url": "https://cdn.perxis.ru/originals/d76g6d0beucc73cefjjg/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 327498156
+ },
+ {
+  "make": "Geely",
+  "model": "Atlas",
+  "label": "usermanual-model-12-atlas-expl-multi",
+  "kind": "multimedia",
+  "title": "Geely Atlas: Мультимедийная система №2",
+  "url": "https://cdn.perxis.ru/originals/d1em5lobeucc73er1id0/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 15313456
+ },
+ {
+  "make": "Geely",
+  "model": "Atlas",
+  "label": "usermanual-model-12-atlas-expl-short_4602764399017624874",
+  "kind": "manual",
+  "title": "Geely Atlas: Краткое руководство (46027643)",
+  "url": "https://cdn.perxis.ru/originals/d25o930beucc73esflc0/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 9893575
+ },
+ {
+  "make": "Geely",
+  "model": "Okavango",
+  "label": "usermanual-model-15-okavango-expl",
+  "kind": "manual",
+  "title": "Geely Okavango: Руководство по эксплуатации",
+  "url": "https://cdn.perxis.ru/originals/d1emfv0beucc73er1j30/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 22910001
+ },
+ {
+  "make": "Geely",
+  "model": "Okavango",
+  "label": "usermanual-model-15-okavango-expl-multi",
+  "kind": "multimedia",
+  "title": "Geely Okavango: Мультимедийная система",
+  "url": "https://cdn.perxis.ru/originals/d1emge0beucc73er1j50/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 8326035
+ },
+ {
+  "make": "Geely",
+  "model": "Okavango",
+  "label": "usermanual-model-16-okavango-expl",
+  "kind": "manual",
+  "title": "Geely Okavango: Руководство по эксплуатации №2",
+  "url": "https://cdn.perxis.ru/originals/d1emip8beucc73er1jb0/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 10245122
+ },
+ {
+  "make": "Geely",
+  "model": "Tugella",
+  "label": "usermanual-model-17-tugella-expl-2022my",
+  "kind": "manual",
+  "title": "Geely Tugella: Руководство по эксплуатации (2022my)",
+  "url": "https://cdn.perxis.ru/originals/d3b7liobeucc73fdkv70/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 51122163
+ },
+ {
+  "make": "Geely",
+  "model": "Tugella",
+  "label": "usermanual-model-17-tugella-expl-multi",
+  "kind": "multimedia",
+  "title": "Geely Tugella: Мультимедийная система",
+  "url": "https://cdn.perxis.ru/originals/d1emml0beucc73er1jig/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 257118
+ },
+ {
+  "make": "Geely",
+  "model": "Monjaro",
+  "label": "usermanual-model-Monjaro-KX11",
+  "kind": "manual",
+  "title": "Geely Monjaro: Руководство по эксплуатации (KX11)",
+  "url": "https://cdn.perxis.ru/originals/d7ca8aobeucc73cegmgg/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 10011353
+ },
+ {
+  "make": "Geely",
+  "model": "Monjaro",
+  "label": "usermanual-model-18-monjaro-expl-multi",
+  "kind": "multimedia",
+  "title": "Geely Monjaro: Мультимедийная система",
+  "url": "https://cdn.perxis.ru/originals/d77ma2obeucc73cefsv0/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 3157515
+ },
+ {
+  "make": "Geely",
+  "model": "Monjaro",
+  "label": "Руководство по эсплуатации Monjaro (KX11-A3)",
+  "kind": "manual",
+  "title": "Geely Monjaro: Руководство по эксплуатации (KX11) №2",
+  "url": "https://cdn.perxis.ru/originals/d77m1v8beucc73cefsqg/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 16807857
+ },
+ {
+  "make": "Geely",
+  "model": "Monjaro",
+  "label": "Руководство по эксплуатации. Мультимедийная система Monjaro (KX11-A3)",
+  "kind": "manual",
+  "title": "Geely Monjaro: Руководство по эксплуатации (KX11) №3",
+  "url": "https://cdn.perxis.ru/originals/d77m0n8beucc73cefsq0/original",
+  "page": "https://www.geely-motors.com/for-owners/technical-center/usermanual/",
+  "size": 1265968
+ },
+ {
+  "make": "Jaecoo",
+  "model": "J6",
+  "label": "JAECOO J6",
+  "kind": "manual",
+  "title": "JAECOO J6: Руководство по эксплуатации",
+  "url": "https://files.jaecoo.ru/Manuals_J6.pdf",
+  "page": "https://jaecoo.ru/owners/support/manuals/",
+  "size": 264639841
+ },
+ {
+  "make": "Jaecoo",
+  "model": "J7",
+  "label": "JAECOO J7",
+  "kind": "manual",
+  "title": "JAECOO J7: Руководство по эксплуатации",
+  "url": "https://files.jaecoo.ru/Manuals_J7LE.pdf",
+  "page": "https://jaecoo.ru/owners/support/manuals/",
+  "size": 64758868
+ },
+ {
+  "make": "Jaecoo",
+  "model": "J8",
+  "label": "JAECOO J8",
+  "kind": "manual",
+  "title": "JAECOO J8: Руководство по эксплуатации",
+  "url": "https://files.jaecoo.ru/Manuals_J8.pdf",
+  "page": "https://jaecoo.ru/owners/support/manuals/",
+  "size": 69149479
+ },
+ {
+  "make": "Chery",
+  "model": "TIGGO 9",
+  "label": "TIGGO 9",
+  "kind": "manual",
+  "title": "TIGGO 9: Руководство по эксплуатации",
+  "url": "https://1.cdn.perxis.ru/originals/cth99pato5r5uhvcp5dg/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 391025714
+ },
+ {
+  "make": "Chery",
+  "model": "TIGGO 8 ПРО МАКС",
+  "label": "Новый TIGGO 8 ПРО МАКС",
+  "kind": "manual",
+  "title": "Новый TIGGO 8 ПРО МАКС: Руководство по эксплуатации",
+  "url": "https://1.cdn.perxis.ru/originals/d6slujqto5r7ch3upa5g/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 427090332
+ },
+ {
+  "make": "Chery",
+  "model": "Tiggo 8 PRO Plug-in-Hybrid",
+  "label": "Tiggo 8 PRO Plug-in-Hybrid",
+  "kind": "manual",
+  "title": "Tiggo 8 PRO Plug-in-Hybrid: Руководство по эксплуатации",
+  "url": "https://1.cdn.perxis.ru/originals/clu49maeibkv5v0oeh4g/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 284933522
+ },
+ {
+  "make": "Chery",
+  "model": "Tiggo 7L",
+  "label": "Tiggo 7L",
+  "kind": "manual",
+  "title": "Tiggo 7L: Руководство по эксплуатации",
+  "url": "https://1.cdn.perxis.ru/originals/d0qtl1ito5r46kvtf4a0/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 423273327
+ },
+ {
+  "make": "Chery",
+  "model": "Tiggo 7 PRO MAX",
+  "label": "Tiggo 7 PRO MAX (рестайлинг 2024)",
+  "kind": "manual",
+  "title": "Tiggo 7 PRO MAX (рестайлинг 2024): Руководство по эксплуатации",
+  "url": "https://1.cdn.perxis.ru/originals/crfa1fqto5r6o3lgm5cg/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 380553035
+ },
+ {
+  "make": "Chery",
+  "model": "Tiggo 7 PRO Plug-in-Hybrid",
+  "label": "Tiggo 7 PRO Plug-in-Hybrid",
+  "kind": "manual",
+  "title": "Tiggo 7 PRO Plug-in-Hybrid: Руководство по эксплуатации",
+  "url": "https://1.cdn.perxis.ru/originals/clu48sieibkv5v0oeh2g/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 270888794
+ },
+ {
+  "make": "Chery",
+  "model": "Tiggo 4",
+  "label": "Tiggo 4 (новый 2024г.)",
+  "kind": "manual",
+  "title": "Tiggo 4 (новый 2024г.): Руководство по эксплуатации",
+  "url": "https://1.cdn.perxis.ru/originals/csiuiqqto5r5uhvc9smg/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 238570621
+ },
+ {
+  "make": "Chery",
+  "model": "Tiggo 4 PRO",
+  "label": "Tiggo 4 PRO",
+  "kind": "manual",
+  "title": "Tiggo 4 PRO: Руководство по эксплуатации",
+  "url": "https://1.cdn.perxis.ru/originals/cp7hbl2to5rf56sq3u1g/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 288053595
+ },
+ {
+  "make": "Chery",
+  "model": "ARRIZO 8",
+  "label": "ARRIZO 8",
+  "kind": "manual",
+  "title": "ARRIZO 8: Руководство по эксплуатации",
+  "url": "https://1.cdn.perxis.ru/originals/cp7gtaqto5rf56sq3tqg/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 27457030
+ },
+ {
+  "make": "Chery",
+  "model": "Все модели",
+  "label": "Вызов экстренной оперативной службы (ГЛОНАСС)",
+  "kind": "multimedia",
+  "title": "Вызов экстренной оперативной службы (ГЛОНАСС)",
+  "url": "https://1.cdn.perxis.ru/originals/caka0maeibkpivcnavf0/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 600040
+ },
+ {
+  "make": "Chery",
+  "model": "Все модели",
+  "label": "Автомобильная аудиосистема",
+  "kind": "multimedia",
+  "title": "Автомобильная аудиосистема",
+  "url": "https://1.cdn.perxis.ru/originals/caka1lieibkpivcnavg0/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 1350792
+ },
+ {
+  "make": "Chery",
+  "model": "Все модели",
+  "label": "Автомобильная аудиосистема №2",
+  "kind": "multimedia",
+  "title": "Автомобильная аудиосистема №2",
+  "url": "https://1.cdn.perxis.ru/originals/caka2aaeibkpivcnavh0/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 2325329
+ },
+ {
+  "make": "Chery",
+  "model": "Все модели",
+  "label": "Автомобильная аудиосистема №3",
+  "kind": "multimedia",
+  "title": "Автомобильная аудиосистема №3",
+  "url": "https://1.cdn.perxis.ru/originals/caka2uieibkpivcnavi0/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 2253581
+ },
+ {
+  "make": "Chery",
+  "model": "Все модели",
+  "label": "Система Cloudrive",
+  "kind": "multimedia",
+  "title": "Система Cloudrive",
+  "url": "https://1.cdn.perxis.ru/originals/caka3nieibkpivcnavj0/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 856365
+ },
+ {
+  "make": "Chery",
+  "model": "Tiggo 8 PRO MAX",
+  "label": "Tiggo 8 PRO MAX",
+  "kind": "manual",
+  "title": "Tiggo 8 PRO MAX: Руководство по эксплуатации",
+  "url": "https://1.cdn.perxis.ru/originals/cak97maeibkpivcnav60/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 137466166
+ },
+ {
+  "make": "Chery",
+  "model": "TIGGO 8 PRO e+",
+  "label": "TIGGO 8 PRO e+",
+  "kind": "manual",
+  "title": "TIGGO 8 PRO e+: Руководство по эксплуатации",
+  "url": "https://1.cdn.perxis.ru/originals/cp7gu9qto5rf56sq3trg/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 301933139
+ },
+ {
+  "make": "Chery",
+  "model": "Tiggo 8 PRO",
+  "label": "Tiggo 8 PRO",
+  "kind": "manual",
+  "title": "Tiggo 8 PRO: Руководство по эксплуатации",
+  "url": "https://1.cdn.perxis.ru/originals/cp7h29ito5rf56sq3tsg/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 128602684
+ },
+ {
+  "make": "Chery",
+  "model": "Tiggo 8 PRO ADAS",
+  "label": "Tiggo 8 PRO ADAS",
+  "kind": "manual",
+  "title": "Tiggo 8 PRO ADAS: Руководство по эксплуатации",
+  "url": "https://1.cdn.perxis.ru/originals/cak9abieibkpivcnav70/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 146526190
+ },
+ {
+  "make": "Chery",
+  "model": "Tiggo 8",
+  "label": "Tiggo 8",
+  "kind": "manual",
+  "title": "Tiggo 8: Руководство по эксплуатации",
+  "url": "https://1.cdn.perxis.ru/originals/cak9gkaeibkpivcnava0/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 142710618
+ },
+ {
+  "make": "Chery",
+  "model": "Tiggo 8 1.5T 2021",
+  "label": "Tiggo 8 1.5T 2021",
+  "kind": "manual",
+  "title": "Tiggo 8 1.5T 2021: Руководство по эксплуатации",
+  "url": "https://1.cdn.perxis.ru/originals/cak9f9aeibkpivcnav90/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 165149502
+ },
+ {
+  "make": "Chery",
+  "model": "Tiggo 7 PRO MAX",
+  "label": "Tiggo 7 PRO MAX",
+  "kind": "manual",
+  "title": "Tiggo 7 PRO MAX: Руководство по эксплуатации",
+  "url": "https://1.cdn.perxis.ru/originals/crdfivqto5r6o3lgi6q0/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 185011773
+ },
+ {
+  "make": "Chery",
+  "model": "Tiggo 7 PRO",
+  "label": "Tiggo 7 PRO",
+  "kind": "manual",
+  "title": "Tiggo 7 PRO: Руководство по эксплуатации",
+  "url": "https://1.cdn.perxis.ru/originals/cak9heieibkpivcnavb0/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 153066349
+ },
+ {
+  "make": "Chery",
+  "model": "Tiggo 7",
+  "label": "Tiggo 7",
+  "kind": "manual",
+  "title": "Tiggo 7: Руководство по эксплуатации",
+  "url": "https://1.cdn.perxis.ru/originals/ci9tnc2eibkj1g9mfikg/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 43474928
+ },
+ {
+  "make": "Chery",
+  "model": "Tiggo 5 New",
+  "label": "Tiggo 5 New",
+  "kind": "manual",
+  "title": "Tiggo 5 New: Руководство по эксплуатации",
+  "url": "https://1.cdn.perxis.ru/originals/caka6laeibkpivcnavm0/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 93304250
+ },
+ {
+  "make": "Chery",
+  "model": "Tiggo 5",
+  "label": "Tiggo 5",
+  "kind": "manual",
+  "title": "Tiggo 5: Руководство по эксплуатации",
+  "url": "https://1.cdn.perxis.ru/originals/caka76qeibkpivcnavn0/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 72439899
+ },
+ {
+  "make": "Chery",
+  "model": "Tiggo 4 New",
+  "label": "Tiggo 4 New",
+  "kind": "manual",
+  "title": "Tiggo 4 New: Руководство по эксплуатации",
+  "url": "https://1.cdn.perxis.ru/originals/cak9jaaeibkpivcnavd0/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 115833008
+ },
+ {
+  "make": "Chery",
+  "model": "Tiggo 4 2021",
+  "label": "Tiggo 4 2021",
+  "kind": "manual",
+  "title": "Tiggo 4 2021: Руководство по эксплуатации",
+  "url": "https://1.cdn.perxis.ru/originals/cak9k4ieibkpivcnave0/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 173773216
+ },
+ {
+  "make": "Chery",
+  "model": "Tiggo 3",
+  "label": "Tiggo 3",
+  "kind": "manual",
+  "title": "Tiggo 3: Руководство по эксплуатации",
+  "url": "https://1.cdn.perxis.ru/originals/caka83aeibkpivcnavo0/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 62829205
+ },
+ {
+  "make": "Chery",
+  "model": "Tiggo 2",
+  "label": "Tiggo 2",
+  "kind": "manual",
+  "title": "Tiggo 2: Руководство по эксплуатации",
+  "url": "https://1.cdn.perxis.ru/originals/caka8nieibkpivcnavp0/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 83123217
+ },
+ {
+  "make": "Chery",
+  "model": "Tiggo FL",
+  "label": "Tiggo FL",
+  "kind": "manual",
+  "title": "Tiggo FL: Руководство по эксплуатации",
+  "url": "https://1.cdn.perxis.ru/originals/caka5rieibkpivcnavl0/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 37145567
+ },
+ {
+  "make": "Chery",
+  "model": "Tiggo",
+  "label": "Tiggo",
+  "kind": "manual",
+  "title": "Tiggo: Руководство по эксплуатации",
+  "url": "https://1.cdn.perxis.ru/originals/caka95ieibkpivcnavq0/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 2565763
+ },
+ {
+  "make": "Chery",
+  "model": "Arrizo 7",
+  "label": "Arrizo 7",
+  "kind": "manual",
+  "title": "Arrizo 7: Руководство по эксплуатации",
+  "url": "https://1.cdn.perxis.ru/originals/cakaacaeibkpivcnavr0/original",
+  "page": "https://www.chery.ru/owners/support/manuals/",
+  "size": 67565421
+ }
+]

@@ -52,7 +52,7 @@ contextBridge.exposeInMainWorld("autoflash", {
   finder: {
     search: (query, apiKey) => ipcRenderer.invoke("web:search", { query, apiKey }),
     openUrl: (url) => ipcRenderer.invoke("web:open", { url }),
-    download: (url) => ipcRenderer.invoke("quarantine:download", { url }),
+    download: (url, car) => ipcRenderer.invoke("quarantine:download", { url, car }),
     list: () => ipcRenderer.invoke("quarantine:list"),
     remove: (id) => ipcRenderer.invoke("quarantine:delete", { id }),
     readText: (id) => ipcRenderer.invoke("quarantine:read-text", { id }),
@@ -61,6 +61,17 @@ contextBridge.exposeInMainWorld("autoflash", {
     setSearchForTest: (mode) => ipcRenderer.invoke("web:set-search-for-test", mode),
     addFromDisk: () => ipcRenderer.invoke("quarantine:add-from-disk"),
     addLocalForTest: (file) => ipcRenderer.invoke("quarantine:add-local-for-test", { file }),
+  },
+  library: {
+    catalog: (make) => ipcRenderer.invoke("library:catalog", { make }),
+    fetchOfficial: (make, maxMb) => ipcRenderer.invoke("library:fetch-official", { make, maxMb }),
+    list: () => ipcRenderer.invoke("library:list"),
+    open: (make, model) => ipcRenderer.invoke("library:open", { make, model }),
+    onProgress: (cb) => {
+      const h = (_e, p) => cb(p);
+      ipcRenderer.on("library:progress", h);
+      return () => ipcRenderer.removeListener("library:progress", h);
+    },
   },
   media: {
     search: (make, model, kind, apiKey) => ipcRenderer.invoke("media:search", { make, model, kind, apiKey }),

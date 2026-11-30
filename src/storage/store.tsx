@@ -109,7 +109,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }, 400);
   }, [data, loaded]);
 
-  // Раз в день в настольном приложении пишем копию в «Документы\AutoFlash\Backups».
+  // Раз в день в настольном приложении пишем копию в «Документы\AutoFlash\5 Копии данных приложения».
   useEffect(() => {
     if (!loaded) return;
     const bridge = desktopBridge();

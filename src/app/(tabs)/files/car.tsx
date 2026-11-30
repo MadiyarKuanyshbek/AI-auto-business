@@ -152,7 +152,7 @@ export default function CarFiles() {
     setBusyUrl(url);
     setMessage(null);
     logEvent(`Карантин: скачиваю ${url}`);
-    const r = await bridge.finder.download(url);
+    const r = await bridge.finder.download(url, car ? { make: car.make, model: car.model, kind: "other" } : undefined);
     setBusyUrl(null);
     if (!r.ok) return setMessage({ ok: false, text: r.error });
     noteDownloaded(r.item);

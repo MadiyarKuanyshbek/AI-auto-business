@@ -498,7 +498,7 @@ async function run(win, outDir, app) {
     step("вкладка 2: «После» показывает отдельный набор фото и подпись", await clickTestId("monitor-after") && await waitText("Что показано: как это выглядит после", 3000));
     step("вкладка 2: «После»: можно добавить своё фото", await (async () => { await js(`window.autoflash.screenPhotos.setPickForTest(${JSON.stringify(path.join(photoDir0, "screen-before.png"))})`); return (await click("Добавить своё фото экрана «После»")) && (await waitText("Фото добавлено: после.", 5000)); })());
     await shot("11b-monitor-after");
-    const spRoot = path.join(outDir, "documents", "AutoFlash", "ScreenPhotos");
+    const spRoot = path.join(outDir, "documents", "AutoFlash", "6 Мои фото экрана");
     const spDirs = fs.existsSync(spRoot) ? fs.readdirSync(spRoot) : [];
     const spFiles = spDirs.flatMap((d) => fs.readdirSync(path.join(spRoot, d)));
     
@@ -537,6 +537,19 @@ async function run(win, outDir, app) {
     await js("(() => { document.querySelectorAll('div').forEach((d) => { if (d.scrollTop > 0) d.scrollTop = 0; }); window.scrollTo(0, 0); })()");
     await sleep(400);
     await shot("11e-monitor-real-photo");
+    // Библиотека файлов по машинам: официальные файлы раскладываются по папкам с описанием (берём только самые маленькие, до 1 МБ)
+    const libCat = await js("window.autoflash.library.catalog()");
+    step("библиотека: каталог официальных файлов не пустой (Haval, Geely, Chery, Jaecoo)", libCat.total >= 90 && libCat.makes.length >= 4, `файлов в каталоге: ${libCat.total}`);
+    const libRes = await js("window.autoflash.library.fetchOfficial('Haval', 1)");
+    step("библиотека: официальные файлы скачаны с сайта производителя", libRes.ok && libRes.downloaded + libRes.skipped >= 3 && libRes.failed.length === 0, `скачано ${libRes.downloaded}, ошибок ${libRes.failed.length}${libRes.failed[0] ? ": " + libRes.failed[0] : ""}`);
+    const libDir = path.join(outDir, "documents", "AutoFlash");
+    const f7 = path.join(libDir, "1 Файлы по машинам", "Haval", "F7");
+    const f7Readme = path.join(f7, "О ЧЁМ ЭТИ ФАЙЛЫ.txt");
+    step("библиотека: у машины своя папка и описание «О ЧЁМ ЭТИ ФАЙЛЫ.txt» простыми словами", fs.existsSync(f7Readme) && fs.readFileSync(f7Readme, "utf8").includes("Голосовое управление") && fs.existsSync(path.join(libDir, "Что где лежит.txt")));
+    step("библиотека: в корне только пронумерованные папки по порядку (без мусора)", (() => {
+      const names = fs.readdirSync(libDir).filter((n) => fs.statSync(path.join(libDir, n)).isDirectory());
+      return names.length > 0 && names.every((n) => /^[1-8] /.test(n));
+    })(), fs.readdirSync(libDir).join(" | "));
     step("вкладка 2: внизу один поиск машины", await fill("Найти другую машину (марка или модель)", "changan cs55") && await waitText("Changan CS55 Plus", 4000));
     step("вкладка 2: выбранная машина сразу показана на экране", await clickTestId("monitor-car-Changan-1") && await waitText("Changan CS55 Plus ·", 4000));
     step("вкладка 2: для китайской машины «После» — язык меняется с английского и китайского", (await text()).includes("English / 中文"));
@@ -1044,7 +1057,7 @@ async function run(win, outDir, app) {
     step("подсказка «Какой адаптер взять» скрыта", !finalText.includes("Какой адаптер взять"));
 
     // ── Данные и резервная копия ──
-    const backupDir = path.join(outDir, "documents", "AutoFlash", "Backups");
+    const backupDir = path.join(outDir, "documents", "AutoFlash", "5 Копии данных приложения");
     await sleep(1500);
     const backups = fs.existsSync(backupDir) ? fs.readdirSync(backupDir) : [];
     step("ежедневная резервная копия записана автоматически", backups.length > 0, backups.join(","));

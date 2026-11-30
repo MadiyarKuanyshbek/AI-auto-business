@@ -18,7 +18,7 @@ console.log("1/3 Сборка интерфейса…");
 execSync(`npx expo export --platform web --output-dir "${path.join(stage, "web")}"`, { cwd: root, stdio: "inherit" });
 
 console.log("2/3 Подготовка приложения…");
-for (const f of ["main.cjs", "preload.cjs", "selftest.cjs", "icon.ico"]) {
+for (const f of ["main.cjs", "preload.cjs", "selftest.cjs", "library.cjs", "official-catalog.json", "icon.ico"]) {
   fs.copyFileSync(path.join(root, "desktop", f), path.join(stage, f));
 }
 fs.writeFileSync(

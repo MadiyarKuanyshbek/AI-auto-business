@@ -34,7 +34,7 @@ const KINDS = {
   other: { folder: "Прочее", purpose: "Файл, назначение которого пока не определено." },
 };
 
-const OFFICIAL_HOSTS = ["www.changan.com.cn", "cdn.perxis.ru", "1.cdn.perxis.ru", "files.jaecoo.ru", "files.omoda.ru"];
+const OFFICIAL_HOSTS = ["changan-auto.kz", "www.changan.com.cn", "cdn.perxis.ru", "1.cdn.perxis.ru", "files.jaecoo.ru", "files.omoda.ru"];
 
 const safeName = (s, max = 80) => String(s || "").replace(/[<>:"/\\|?*\x00-\x1f]+/g, " ").replace(/\s+/g, " ").replace(/[. ]+$/, "").trim().slice(0, max) || "без названия";
 

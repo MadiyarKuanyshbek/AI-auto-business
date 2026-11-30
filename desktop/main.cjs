@@ -1703,7 +1703,22 @@ function createWindow() {
   return win;
 }
 
+// Один экземпляр программы: два окна с одними данными портят друг другу сохранения. Повторный запуск показывает уже открытое окно.
+const gotLock = SELFTEST ? true : app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (win) {
+      if (win.isMinimized()) win.restore();
+      win.show();
+      win.focus();
+    }
+  });
+}
+
 app.whenReady().then(() => {
+  if (!gotLock) return;
   try {
     lib.migrate();
   } catch {

@@ -44,6 +44,7 @@ const BYD: InstallMethod = {
   sources: [
     { title: "BYD: руководство по меню разработчика", url: "https://github.com/wheregoes/byd-dolphin-hacking" },
     { title: "BYD: ADB и региональная разблокировка", url: "https://sesamedisk.com/community-modding-byd-android-head-unit/" },
+    { title: "BYD Wiki (сообщество): прошивка головного устройства, версии, восстановление. Файлы неофициальные, подлинность не проверена", url: "https://byd-wiki.github.io/docs/head-unit/firmware/" },
   ],
 };
 
@@ -124,6 +125,7 @@ const HYUNDAI_KIA: InstallMethod = {
   sources: [
     { title: "Hyundai: обновление мультимедиа (Европа)", url: "https://update.hyundai.com/EU/EN/home" },
     { title: "Kia: обновление мультимедиа (Европа)", url: "https://update.kia.com/EU/EN/home" },
+    { title: "Kia: то же на русском языке", url: "https://update.kia.com/EU/RU/home" },
   ],
 };
 
@@ -136,6 +138,14 @@ const TOYOTA_LEXUS: InstallMethod = {
   limits: ["Портал рассчитан на машины рынка США. Для российских и европейских машин файла там нет: смотрите у официального дилера."],
   confidence: "official",
   sources: [{ title: "Toyota: Software Updates (США)", url: "https://www.toyota.com/firmware-updates" }],
+};
+
+const FORD: InstallMethod = {
+  headline: "Ford: обновления SYNC по VIN на официальной странице",
+  steps: ["На официальной странице Ford введите VIN: сайт покажет доступные обновления SYNC и инструкцию. Для части машин обновление идёт по воздуху."],
+  limits: ["Страница рассчитана на рынок США. Автоматически я её открыть не смог (сайт отказал в доступе), проверьте в браузере."],
+  confidence: "official",
+  sources: [{ title: "Ford: Software Updates (США)", url: "https://www.ford.com/technology/software-updates/" }],
 };
 
 const MAZDA: InstallMethod = {
@@ -153,6 +163,7 @@ const BY_MAKE: Record<string, InstallMethod> = {
   Toyota: TOYOTA_LEXUS,
   Lexus: TOYOTA_LEXUS,
   Mazda: MAZDA,
+  Ford: FORD,
   BYD,
   Chery: CHERY_GROUP,
   Exeed: CHERY_GROUP,

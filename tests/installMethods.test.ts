@@ -29,3 +29,10 @@ describe("официальные порталы обновления мульт�
     expect(installMethodFor("Changan").sources?.some((s) => s.url.includes("changan.com.cn"))).toBe(true);
   });
 });
+
+describe("Ford и BYD", () => {
+  it("у Ford есть официальная страница, у BYD есть справочник сообщества с пометкой о неподтверждённых файлах", () => {
+    expect(installMethodFor("Ford").sources?.[0]?.url).toContain("ford.com");
+    expect(installMethodFor("BYD").sources?.some((s) => s.url.includes("byd-wiki") && s.title.includes("не проверена"))).toBe(true);
+  });
+});

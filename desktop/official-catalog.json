@@ -988,5 +988,15 @@
   "url": "https://www.changan.com.cn/download/datas/large_file/file/%E8%BD%A6%E6%9C%BA%E7%B3%BB%E7%BB%9FU%E7%9B%98%E5%8D%87%E7%BA%A7%E6%93%8D%E4%BD%9C%E6%8C%87%E5%8D%97__001075_2020_OS.pdf",
   "page": "https://www.changan.com.cn/",
   "size": 520589
+ },
+ {
+  "make": "Changan",
+  "model": "CS55 Plus",
+  "label": "Руководство CS55 Plus (Казахстан)",
+  "kind": "manual",
+  "title": "Changan CS55 Plus: руководство по эксплуатации (официальный сайт Changan Казахстан, подтверждает обновление по USB и WLAN)",
+  "url": "https://changan-auto.kz/userdata/manuals/cs55plus_kaz.pdf",
+  "page": "https://changan-auto.kz/",
+  "size": 14258069
  }
 ]

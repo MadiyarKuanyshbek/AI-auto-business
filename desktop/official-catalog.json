@@ -1068,5 +1068,75 @@
   "url": "https://www.changan.com.cn/download/datas/large_file/file/%E6%82%A6%E7%BF%94V7%202016%E6%AC%BE%20in%20Call%E7%B3%BB%E7%BB%9F%E5%8D%87%E7%BA%A7%E8%AF%B4%E6%98%8E%E4%B9%A6.pdf",
   "page": "https://www.changan.com.cn/download",
   "size": 416461
+ },
+ {
+  "make": "GAC",
+  "model": "Empow",
+  "label": "Empow: руководство по эксплуатации (GAC Саудовская Аравия, английский)",
+  "kind": "manual",
+  "title": "Empow: руководство по эксплуатации (GAC Саудовская Аравия, английский)",
+  "url": "https://en.gacmotorsaudi.com/pdfs/empow-manual-english.pdf",
+  "page": "https://en.gacmotorsaudi.com/owners/",
+  "size": 11853895
+ },
+ {
+  "make": "GAC",
+  "model": "GS3",
+  "label": "GS3 Emzoom: руководство по эксплуатации (2023, английский)",
+  "kind": "manual",
+  "title": "GS3 Emzoom: руководство по эксплуатации (2023, английский)",
+  "url": "https://en.gacmotorsaudi.com/pdfs/emzoom-owner%27s-manual-EN.pdf",
+  "page": "https://en.gacmotorsaudi.com/owners/",
+  "size": 4800480
+ },
+ {
+  "make": "GAC",
+  "model": "GS3",
+  "label": "GS3 Emzoom: гарантийная книжка (английский)",
+  "kind": "warranty",
+  "title": "GS3 Emzoom: гарантийная книжка (английский)",
+  "url": "https://en.gacmotorsaudi.com/pdfs/emzoom-owner%27s-warranty-EN.pdf",
+  "page": "https://en.gacmotorsaudi.com/owners/",
+  "size": 352732
+ },
+ {
+  "make": "GAC",
+  "model": "GS8 II",
+  "label": "GS8 II (GS8-Y) 2025: руководство по эксплуатации (английский)",
+  "kind": "manual",
+  "title": "GS8 II (GS8-Y) 2025: руководство по эксплуатации (английский)",
+  "url": "https://en.gacmotorsaudi.com/pdfs/gs8_2026_user_eng_manual.pdf",
+  "page": "https://en.gacmotorsaudi.com/owners/",
+  "size": 3070033
+ },
+ {
+  "make": "GAC",
+  "model": "M8",
+  "label": "M8 нового поколения: руководство по эксплуатации (английский)",
+  "kind": "manual",
+  "title": "M8 нового поколения: руководство по эксплуатации (английский)",
+  "url": "https://en.gacmotorsaudi.com/pdfs/m8-manualenglish.pdf",
+  "page": "https://en.gacmotorsaudi.com/owners/",
+  "size": 5807768
+ },
+ {
+  "make": "GAC",
+  "model": "Emkoo",
+  "label": "Emkoo: руководство по эксплуатации (английский)",
+  "kind": "manual",
+  "title": "Emkoo: руководство по эксплуатации (английский)",
+  "url": "https://en.gacmotorsaudi.com/pdfs/emkoo-owner%27s-manual-EN.pdf",
+  "page": "https://en.gacmotorsaudi.com/owners/",
+  "size": 5419109
+ },
+ {
+  "make": "GAC",
+  "model": "Emkoo",
+  "label": "Emkoo: гарантийная книжка (английский)",
+  "kind": "warranty",
+  "title": "Emkoo: гарантийная книжка (английский)",
+  "url": "https://en.gacmotorsaudi.com/pdfs/emkoo-owner%27s-warranty-EN.pdf",
+  "page": "https://en.gacmotorsaudi.com/owners/",
+  "size": 351845
  }
 ]

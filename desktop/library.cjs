@@ -23,6 +23,7 @@ const FOLDERS = {
 const OLD_NAMES = { Apps: "apps", Quarantine: "quarantine", FirmwareBackups: "fwBackups", Backups: "backups", ScreenPhotos: "photos", Reports: "reports", Logs: "logs" };
 
 const KINDS = {
+  warranty: { folder: "Гарантийные книжки", purpose: "Официальная гарантийная книжка производителя: условия гарантии и обслуживания." },
   guide: { folder: "Инструкции по обновлению", purpose: "Официальная инструкция производителя, как обновить систему машины (например, с флешки). Сам файл обновления в инструкции не лежит: его выдаёт производитель или дилер." },
   manual: { folder: "Руководства по эксплуатации", purpose: "Официальная инструкция владельца: органы управления, обслуживание, работа магнитолы. Для прошивки блока не нужна, но по ней видно, какая система стоит в машине." },
   multimedia: { folder: "Мультимедиа и магнитола", purpose: "Официальное описание мультимедиа: меню, язык, подключение телефона, обновление системы. Читайте перед русификацией или установкой приложений." },
@@ -34,7 +35,7 @@ const KINDS = {
   other: { folder: "Прочее", purpose: "Файл, назначение которого пока не определено." },
 };
 
-const OFFICIAL_HOSTS = ["changan-auto.kz", "www.changan.com.cn", "cdn.perxis.ru", "1.cdn.perxis.ru", "files.jaecoo.ru", "files.omoda.ru"];
+const OFFICIAL_HOSTS = ["en.gacmotorsaudi.com", "changan-auto.kz", "www.changan.com.cn", "cdn.perxis.ru", "1.cdn.perxis.ru", "files.jaecoo.ru", "files.omoda.ru"];
 
 /** Имя для файла и папки: без запрещённых символов; слишком длинное обрезается по границе слова с многоточием (а не на полуслове). */
 function safeName(s, max = 80) {

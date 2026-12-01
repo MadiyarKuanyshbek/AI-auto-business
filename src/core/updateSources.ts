@@ -452,6 +452,17 @@ export const UPDATE_SOURCES: UpdateSource[] = [
     note: "Сторонний справочник по семействам китайских магнитол. Версии и совместимость нужно сверять по системной информации вашей магнитолы.",
     checked: "01.12.2026",
   },
+  {
+    status: "doc",
+    make: "GAC",
+    models: "Empow, GS3 (Emzoom), GS8 II, M8, Emkoo",
+    what: "Руководства по эксплуатации (английский)",
+    region: "Саудовская Аравия",
+    title: "GAC: руководства на официальном сайте GAC Саудовская Аравия",
+    url: "https://en.gacmotorsaudi.com/owners/",
+    note: "Пять руководств и две гарантийные книжки скачаны в библиотеку. Описывают приборную панель и экран AV, но не процедуру обновления. Рынок не российский: комплектации могут отличаться.",
+    checked: "01.12.2026",
+  },
 ];
 
 export function groupSources(list: UpdateSource[] = UPDATE_SOURCES): { status: SourceStatus; items: UpdateSource[] }[] {

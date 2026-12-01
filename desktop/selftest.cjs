@@ -548,6 +548,7 @@ async function run(win, outDir, app) {
     step("библиотека: у машины своя папка и описание «О ЧЁМ ЭТИ ФАЙЛЫ.txt» простыми словами", fs.existsSync(f7Readme) && fs.readFileSync(f7Readme, "utf8").includes("Голосовое управление") && fs.existsSync(path.join(libDir, "Что где лежит.txt")));
     await goTo("3. Поиск файлов", "files");
     step("вкладка 3: раздел «Что найдено по обновлениям ПО» с честными статусами", await waitText("Что найдено по обновлениям ПО", 4000) && await clickTestId("update-sources-toggle") && await waitText("Только инструкция", 3000) && (await text()).includes("Найден файл") && (await text()).includes("От сообщества"));
+    step("вкладка 3: марки по странам, сначала китайские, у каждой марки виден статус поиска обновлений", (await text()).includes("Марки по странам") && (await text()).includes("Changan (") && (await text()).includes("Не найдено") && (await clickTestId("origin-Корея")) && (await waitText("Hyundai (", 3000)) && (await text()).includes("Найден портал"));
     await goTo("2. Экран магнитолы", "interface");
     step("библиотека: в корне только пронумерованные папки по порядку (без мусора)", (() => {
       const names = fs.readdirSync(libDir).filter((n) => fs.statSync(path.join(libDir, n)).isDirectory());

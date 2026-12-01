@@ -50,3 +50,21 @@ describe("каталог машин для вкладки поиска файл�
     expect(looksLikeVin("Toyota Corolla E170")).toBe(false);
   });
 });
+
+import { ALL_CARS as CARS_FOR_ORIGIN } from "../src/core/cars";
+import { ORIGIN_OF, groupByOrigin, makeFirmwareStatus } from "../src/core/origin";
+
+describe("страны марок", () => {
+  it("у каждой марки каталога есть страна, китайские идут первыми", () => {
+    const makes = [...new Set(CARS_FOR_ORIGIN.map((c) => c.make))];
+    expect(makes.filter((m) => !ORIGIN_OF[m])).toEqual([]);
+    const groups = groupByOrigin();
+    expect(groups[0].origin).toBe("Китай");
+    expect(groups.reduce((a, g) => a + g.cars, 0)).toBe(CARS_FOR_ORIGIN.length);
+  });
+  it("статус обновлений по марке честный: у Hyundai найден портал, у Lifan пока ничего", () => {
+    expect(makeFirmwareStatus("Hyundai").status).toBe("portal");
+    expect(makeFirmwareStatus("Lifan").status).toBe("none");
+    expect(makeFirmwareStatus("Haval").status).not.toBe("none");
+  });
+});

@@ -158,12 +158,26 @@ function normalizeUrl(url) {
 }
 
 /** Относится ли результат поиска к машине: упоминание марки или модели. */
+const AMBIGUOUS_MAKES = new Set(["geometry", "smart", "lotus", "ora", "wey", "tank", "li", "mg", "jac", "hycan", "neta", "livan", "polestar"]);
+const escRe = (s) => s.replace(/[.*+?^${}()|[]\]/g, "\$&");
+const wordIn = (text, w) => !!w && new RegExp("(^|[^a-z0-9а-я])" + escRe(w) + "($|[^a-z0-9а-я])").test(text);
+
+/**
+ * Относится ли результат поиска к этой машине. Короткие названия ищутся только целым словом
+ * (иначе «Li» находится в любом тексте), для двусмысленных марок нужна ещё и модель.
+ */
 function isRelevant(hit, info, car) {
-  const text = `${hit.title || ""} ${hit.url || ""} ${hit.snippet || ""}`.toLowerCase();
+  const text = `${hit.title || ""} ${hit.url || ""} ${hit.snippet || ""}`.toLowerCase().replace(/[%_]/g, " ");
   const make = car.make.toLowerCase();
-  const model = car.model.toLowerCase().replace(/\s+/g, "");
-  const flat = text.replace(/\s+/g, "");
-  return text.includes(make) || (info.zh && text.includes(info.zh)) || flat.includes(model) || (car.aliases || []).some((a) => a && flat.includes(a.toLowerCase().replace(/\s+/g, "")));
+  const modelRaw = car.model.toLowerCase();
+  const modelFlat = modelRaw.replace(/s+/g, "");
+  const flat = text.replace(/s+/g, "");
+  const strong = modelFlat.length >= 7 || (modelFlat.length >= 4 && /[a-z]/.test(modelFlat) && /[0-9]/.test(modelFlat));
+  const makeHit = wordIn(text, make) || (!!info.zh && text.includes(info.zh));
+  const aliasHit = (car.aliases || []).some((a) => a && a.length >= 4 && flat.includes(a.toLowerCase().replace(/s+/g, "")));
+  const modelHit = wordIn(text, modelRaw) || (strong && flat.includes(modelFlat)) || aliasHit;
+  if (AMBIGUOUS_MAKES.has(make) && !(info.zh && text.includes(info.zh))) return makeHit && modelHit;
+  return makeHit || (modelHit && (strong || aliasHit));
 }
 
 /** Догадка о виде файла по названию (подсказка, не доказательство). */
@@ -208,6 +222,25 @@ function extraFlags(rec) {
   return [...out];
 }
 
+/**
+ * Строгие метки проверки (формулировки задания «Real Chinese firmware collection»).
+ * Никогда не содержат слова VERIFIED: «проверено» значит только перечисленное ниже.
+ */
+function strictLabels(rec) {
+  if (rec.kind === "page") return ["SOURCE_ONLY"];
+  if (rec.kind === "doc") return ["DOCUMENTATION_ONLY"];
+  const out = [];
+  if (!rec.downloaded) out.push("FILE_LINK_FOUND");
+  else {
+    out.push("BINARY_DOWNLOADED");
+    if (rec.hashMatched) out.push("HASH_MATCHED");
+    if (rec.archiveValidation === "valid") out.push("ARCHIVE_VALID");
+    if ((rec.flags || []).includes("METADATA_VERIFIED") || rec.metadataExtracted) out.push("METADATA_EXTRACTED");
+  }
+  out.push(rec.compatibilityStatus === "INCOMPATIBLE" || rec.incompatible ? "INCOMPATIBLE" : "UNKNOWN_COMPATIBILITY");
+  return out;
+}
+
 /** Состояние модели: исчерпаны ли стратегии и найдены ли файлы. */
 function modelState(plan, strategyIds, results) {
   const doneCount = strategyIds.filter((id) => plan.done[id]).length;
@@ -237,4 +270,4 @@ function robotsDisallows(text, pathname) {
   return false;
 }
 
-module.exports = { FILE_EXT, DOC_EXT, BLOCKED_EXT, STATUS, STATUS_RU, STAGE_ORDER, extOf, kindOfUrl, trustOf, strategiesFor, backoffMs, recheckDelayMs, normalizeUrl, isRelevant, firmwareTypeGuess, deriveStatus, extraFlags, modelState, robotsDisallows };
+module.exports = { FILE_EXT, DOC_EXT, BLOCKED_EXT, STATUS, STATUS_RU, STAGE_ORDER, extOf, kindOfUrl, trustOf, strategiesFor, backoffMs, recheckDelayMs, normalizeUrl, isRelevant, firmwareTypeGuess, deriveStatus, extraFlags, strictLabels, modelState, robotsDisallows };

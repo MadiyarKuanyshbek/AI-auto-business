@@ -8,6 +8,7 @@ const { Readable } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 const core = require("./discovery-core.cjs");
 const exporter = require("./discovery-export.cjs");
+const collectionsModule = require("./collections.cjs");
 
 const { STATUS } = core;
 const MAX_PARALLEL = 2;
@@ -565,6 +566,7 @@ function create(deps) {
   async function downloadResult(key, opts = {}) {
     const rec = state.results[key];
     if (!rec || rec.kind !== "file" || !rec.directUrl) return { ok: false, error: "Запись не является файлом" };
+    if (rec.package) return collections.download(rec, opts);
     if (rec.downloaded) return { ok: false, error: "Файл уже скачан" };
     let u;
     try {
@@ -673,6 +675,25 @@ function create(deps) {
     save();
   }
   seedKnown();
+  const collections = collectionsModule.create({ state: new Proxy({}, { get: (_, k) => state[k], set: (_, k, v) => ((state[k] = v), true) }), save, log, core, analyzeDeep, quarantineDir });
+  collections.seed();
+  // Однократная очистка: записи, найденные до ужесточения фильтра релевантности (посторонние сайты и приложения)
+  if ((state.relevanceVersion || 0) < 2) {
+    let dropped = 0;
+    for (const [k, r] of Object.entries(state.results)) {
+      if (!r.carId || r.known || r.package) continue;
+      const hit = findCar(r.carId);
+      if (!hit) continue;
+      const probe = { title: r.firmwareName, url: `${r.sourceUrl} ${r.directUrl || ""}`, snippet: r.description };
+      if (!core.isRelevant(probe, hit.info, hit.car)) {
+        delete state.results[k];
+        dropped++;
+      }
+    }
+    state.relevanceVersion = 2;
+    if (dropped) log("info", `Очистка каталога: убрано записей, не относящихся к машинам: ${dropped}`);
+    save();
+  }
 
   // ───────────── интерфейс для окна ─────────────
   const results = () => Object.values(state.results);
@@ -733,7 +754,7 @@ function create(deps) {
     };
   }
 
-  const view = (r) => ({ key: r.key, carId: r.carId, brand: r.brand, model: r.model, year: r.year, firmwareType: r.firmwareType, firmwareName: r.firmwareName, fileName: r.fileName, fileFormat: r.fileFormat, fileSize: r.fileSize, directUrl: r.directUrl, sourceUrl: r.sourceUrl, sourceDomain: r.sourceDomain, trust: r.trust, softwareVersion: r.softwareVersion, status: r.status, flags: core.extraFlags(r), kind: r.kind, downloaded: r.downloaded, available: !!r.probe?.available, discoveredAt: r.discoveredAt, region: r.region });
+  const view = (r) => ({ key: r.key, carId: r.carId, brand: r.brand, model: r.model, year: r.year, firmwareType: r.firmwareType, firmwareName: r.firmwareName, fileName: r.fileName, fileFormat: r.fileFormat, fileSize: r.fileSize, directUrl: r.directUrl, sourceUrl: r.sourceUrl, sourceDomain: r.sourceDomain, trust: r.trust, softwareVersion: r.softwareVersion, status: r.status, flags: core.extraFlags(r), kind: r.kind, downloaded: r.downloaded, available: !!r.probe?.available, discoveredAt: r.discoveredAt, region: r.region, labels: core.strictLabels(r), publishedSha256: r.publishedSha256 || [], sha256: r.sha256 || null, hashMatched: !!r.hashMatched, progress: collections.progressOf(r.key), policy: r.downloadPolicy || null, lastError: r.lastDownloadError || null });
 
   function list(filters = {}) {
     let rs = results();
@@ -864,7 +885,7 @@ function create(deps) {
   H("list", (f) => ({ ok: true, ...list(f) }));
   H("detail", ({ key }) => {
     const r = state.results[key];
-    return r ? { ok: true, record: { ...r, flags: core.extraFlags(r), statusText: core.STATUS_RU[r.status] } } : { ok: false, error: "Запись не найдена" };
+    return r ? { ok: true, record: { ...r, flags: core.extraFlags(r), labels: core.strictLabels(r), progress: collections.progressOf(r.key), statusText: core.STATUS_RU[r.status] } } : { ok: false, error: "Запись не найдена" };
   });
   H("download", async ({ key }) => downloadResult(key));
   H("sources", () => ({ ok: true, items: Object.values(state.sources).sort((a, b) => b.fileHits - a.fileHits || b.hits - a.hits) }));

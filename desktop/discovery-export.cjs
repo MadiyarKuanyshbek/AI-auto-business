@@ -1,5 +1,6 @@
 // Экспорт каталога прошивок: CSV, JSON, XLSX (собирается без внешних библиотек) и отчёты проверки.
 const { makeZip } = require("./zipwriter.cjs");
+const { strictLabels } = require("./discovery-core.cjs");
 
 /** Колонки каталога по ТЗ. */
 const COLUMNS = [
@@ -7,7 +8,7 @@ const COLUMNS = [
   ["platform", "Vehicle Platform"], ["infotainmentManufacturer", "Infotainment Manufacturer"], ["headUnitModel", "Head Unit Model"], ["chipset", "Chipset"],
   ["hardwareVersion", "Hardware Version"], ["softwareVersion", "Software Version"], ["firmwareType", "Firmware Type"], ["firmwareName", "Firmware Name"],
   ["fileName", "File Name"], ["fileFormat", "File Format"], ["fileSize", "File Size"], ["directUrl", "Direct Download URL"], ["sourceUrl", "Original Source URL"],
-  ["sourceDomain", "Source Domain"], ["publicationDate", "Publication Date"], ["discoveryDate", "Discovery Date"], ["downloadDate", "Download Date"], ["sha256", "SHA-256"],
+  ["sourceDomain", "Source Domain"], ["publicationDate", "Publication Date"], ["discoveryDate", "Discovery Date"], ["downloadDate", "Download Date"], ["sha256", "SHA-256"], ["publishedSha256", "Published SHA-256"], ["hashSource", "Published SHA-256 Source"],
   ["signatureStatus", "Digital Signature Status"], ["archiveValidation", "Archive Validation"], ["compatibilityStatus", "Compatibility Status"], ["verificationStatus", "Verification Status"],
   ["description", "Description"], ["languages", "Supported Languages"], ["releaseNotes", "Release Notes"], ["searchHistory", "Search History"], ["verificationReport", "Verification Report"],
 ];
@@ -22,9 +23,9 @@ function flatten(r) {
     platform: r.platform ?? "", infotainmentManufacturer: r.infotainmentManufacturer ?? "", headUnitModel: r.headUnitModel ?? "", chipset: r.chipset ?? "",
     hardwareVersion: r.hardwareVersion ?? "", softwareVersion: r.softwareVersion ?? "", firmwareType: r.firmwareType ?? "", firmwareName: r.firmwareName ?? "",
     fileName: r.fileName ?? "", fileFormat: r.fileFormat ?? "", fileSize: r.fileSize ?? "", directUrl: r.directUrl ?? "", sourceUrl: r.sourceUrl ?? "",
-    sourceDomain: r.sourceDomain ?? "", publicationDate: r.publicationDate ?? "", discoveryDate: iso(r.discoveredAt), downloadDate: iso(r.downloadedAt), sha256: r.sha256 ?? "",
-    signatureStatus: r.signatureStatus ?? "", archiveValidation: r.archiveValidation ?? "", compatibilityStatus: r.compatibilityStatus ?? "COMPATIBILITY_UNKNOWN",
-    verificationStatus: [r.status, ...(r.flags || [])].filter(Boolean).join("; "), description: r.description ?? "", languages: r.languages ?? "", releaseNotes: r.releaseNotes ?? "",
+    sourceDomain: r.sourceDomain ?? "", publicationDate: r.publicationDate ?? "", discoveryDate: iso(r.discoveredAt), downloadDate: iso(r.downloadedAt), sha256: r.sha256 ?? "", publishedSha256: (r.publishedSha256 || []).join(";"), hashSource: r.hashSource ?? "",
+    signatureStatus: r.signatureStatus ?? "", archiveValidation: r.archiveValidation ?? "", compatibilityStatus: strictLabels(r).includes("INCOMPATIBLE") ? "INCOMPATIBLE" : "UNKNOWN_COMPATIBILITY",
+    verificationStatus: strictLabels(r).filter((x) => x !== "UNKNOWN_COMPATIBILITY" && x !== "INCOMPATIBLE").join("; "), description: r.description ?? "", languages: r.languages ?? "", releaseNotes: r.releaseNotes ?? "",
     searchHistory: (r.searchHistory || []).map((h) => `${iso(h.at)} ${h.provider} ${h.strategy}: ${h.query}`).join(" | "),
     verificationReport: rep ? `format=${rep.format}; entries=${rep.archive?.entries ?? 0}; problems=${(rep.archive?.problems || []).join(",")}; warnings=${(rep.warnings || []).join(",")}` : "",
   };

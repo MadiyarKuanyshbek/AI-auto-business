@@ -15,7 +15,8 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 const when = (t: number) => (t ? new Date(t).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
-const size = (n: number | null) => (n ? (n >= 1e6 ? `${(n / 1e6).toFixed(1)} МБ` : `${Math.max(1, Math.round(n / 1e3))} КБ`) : "размер неизвестен");
+const LABEL_TONE: Record<string, "good" | "warn" | "bad" | "muted"> = { BINARY_DOWNLOADED: "good", HASH_MATCHED: "good", ARCHIVE_VALID: "good", METADATA_EXTRACTED: "good", FILE_LINK_FOUND: "warn", SOURCE_ONLY: "muted", DOCUMENTATION_ONLY: "muted", INCOMPATIBLE: "bad", UNKNOWN_COMPATIBILITY: "warn" };
+const size = (n: number | null) => (n ? (n >= 1e9 ? `${(n / 1e9).toFixed(2)} ГБ` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} МБ` : `${Math.max(1, Math.round(n / 1e3))} КБ`) : "размер неизвестен");
 
 function Stat({ label, value, tone }: { label: string; value: number | string; tone?: string }) {
   return (
@@ -31,6 +32,7 @@ export function DiscoveryPanel() {
   const bridge = desktopBridge();
   const store = useStore();
   const [tab, setTab] = useState<Tab>("dash");
+  const [moreFilters, setMoreFilters] = useState(false);
   const [st, setSt] = useState<DiscoveryStatus | null>(null);
   const [queue, setQueue] = useState<DiscoveryQueue | null>(null);
   const [items, setItems] = useState<{ total: number; items: DiscoveryItem[] } | null>(null);
@@ -263,12 +265,17 @@ export function DiscoveryPanel() {
               </View>
               <Field label="Марка" value={filters.make ?? ""} onChangeText={(v) => setF({ make: v })} autoCapitalize="none" testID="disc-f-make" />
               <Field label="Модель" value={filters.model ?? ""} onChangeText={(v) => setF({ model: v })} autoCapitalize="none" />
+              <Button testID="disc-more-filters" title={moreFilters ? "Скрыть остальные фильтры" : "Ещё фильтры: год, регион, тип, версия, формат, статус"} kind="ghost" onPress={() => setMoreFilters((v) => !v)} />
+              {moreFilters ? (
+                <>
               <Field label="Год" value={filters.year ?? ""} onChangeText={(v) => setF({ year: v })} />
               <Field label="Регион" value={filters.region ?? ""} onChangeText={(v) => setF({ region: v })} autoCapitalize="none" />
               <Field label="Тип (например Head Unit / IVI OS, Maps)" value={filters.type ?? ""} onChangeText={(v) => setF({ type: v })} autoCapitalize="none" />
               <Field label="Версия" value={filters.version ?? ""} onChangeText={(v) => setF({ version: v })} autoCapitalize="none" />
               <Field label="Формат (zip, apk, bin…)" value={filters.format ?? ""} onChangeText={(v) => setF({ format: v })} autoCapitalize="none" />
               <Field label="Статус (например DOWNLOAD_AVAILABLE, METADATA_VERIFIED)" value={filters.status ?? ""} onChangeText={(v) => setF({ status: v })} autoCapitalize="none" />
+                </>
+              ) : null}
               <Button title={filters.available ? "Показаны только доступные для загрузки" : "Только доступные для загрузки"} kind="ghost" onPress={() => setF({ available: !filters.available })} />
               <Muted>{`Найдено записей: ${items?.total ?? 0}. Инструкции и страницы не попадают в каталог файлов.`}</Muted>
             </Card>
@@ -280,6 +287,12 @@ export function DiscoveryPanel() {
                   <Badge tone={STATUS_TONE[r.status] ?? "muted"} text={STATUS_RU[r.status] ?? r.status} />
                   {r.flags.filter((f) => f !== r.status).map((f) => <Badge key={f} tone={STATUS_TONE[f] ?? "muted"} text={STATUS_RU[f] ?? f} />)}
                 </View>
+                <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+                  {(r.labels ?? []).map((l) => <Badge key={l} tone={LABEL_TONE[l] ?? "muted"} text={l} />)}
+                </View>
+                {r.progress ? <Muted>{`Загрузка: ${r.progress.stage === "analyze" ? "анализ" : r.progress.stage === "extract" ? "сборка томов" : "скачивание"} ${r.progress.total ? Math.round((r.progress.done / r.progress.total) * 100) : 0}%`}</Muted> : null}
+                {r.policy === "paid" ? <Muted>Платная сторонняя прошивка: только ссылка, программа её не скачивает.</Muted> : null}
+                {r.lastError ? <Muted>{`Последняя ошибка: ${r.lastError}`}</Muted> : null}
                 <Muted>{`Источник: ${r.sourceDomain}`}</Muted>
               </Pressable>
             ))}
@@ -291,7 +304,9 @@ export function DiscoveryPanel() {
                 <Muted>{`Страница источника: ${open.sourceUrl}`}</Muted>
                 <Muted>{`Прямая ссылка: ${open.directUrl ?? "нет"}`}</Muted>
                 <Muted>{`Размер: ${size(open.fileSize)} · формат: ${open.fileFormat ?? "—"} · версия: ${open.softwareVersion ?? "не определена"}`}</Muted>
-                <Muted>{`SHA-256: ${(open.sha256 as string | null) ?? "файл не скачан"}`}</Muted>
+                <Muted>{`SHA-256 (вычислен программой): ${(open.sha256 as string | null) ?? "файл не скачан"}`}</Muted>
+                <Muted>{`SHA-256 (опубликован независимо): ${((open.publishedSha256 as string[] | undefined) ?? []).join(", ") || "нет"}${open.hashMatched ? " · СОВПАЛ" : ((open.publishedSha256 as string[] | undefined) ?? []).length && open.downloaded ? " · НЕ СОВПАЛ" : ""}`}</Muted>
+                <Muted>{`Метки: ${(open.labels ?? []).join(", ")}`}</Muted>
                 <Muted>{`Платформа: ${(open.platform as string | null) ?? "не указана"} · чипсет: ${(open.chipset as string | null) ?? "не определён"} · модель магнитолы: ${(open.headUnitModel as string | null) ?? "не определена"}`}</Muted>
                 <Muted>{`Подпись: ${(open.signatureStatus as string | null) ?? "не проверялась"} · архив: ${(open.archiveValidation as string | null) ?? "не проверялся"}`}</Muted>
                 <Muted>{`Совместимость: ${open.flags.includes("COMPATIBILITY_CONFIRMED") ? "подтверждена документально" : "неизвестна (открывшийся архив не значит, что файл подходит машине)"}`}</Muted>
@@ -299,7 +314,7 @@ export function DiscoveryPanel() {
                 <Body style={{ fontWeight: "700" }}>История проверок</Body>
                 {open.searchHistory.slice(-6).map((h, i) => <Muted key={i}>{`${when(h.at)} · ${h.provider} · ${h.strategy}: ${h.query}`}</Muted>)}
                 <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-                  {open.directUrl && !open.downloaded && (open.probe as { available?: boolean } | null)?.available ? (
+                  {open.directUrl && !open.downloaded && open.policy !== "paid" && (open.probe as { available?: boolean } | null)?.available ? (
                     <View style={{ flexGrow: 1 }}>
                       <Button testID="disc-download" title="Скачать и проверить" loading={busy === "dl"} onPress={() => void act("dl", async () => {
                         const r = await bridge.discovery.download(open.key);

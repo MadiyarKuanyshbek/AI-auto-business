@@ -84,3 +84,20 @@ describe("анализатор файлов", () => {
     expect(z.entries.map((e: { name: string }) => e.name)).toEqual(["a.txt", "dir/b.txt"]);
   });
 });
+
+describe("пакеты BYD DiLink (метаданные A/B OTA в корне архива)", () => {
+  it("версия, внутренний номер сборки, кодовое имя платформы и дата берутся из файла metadata", async () => {
+    const zip = makeZip([
+      { name: "config", data: "qc+mcu\n" },
+      { name: "metadata", data: "ota-type=AB\npost-build=qti/trinket/trinket:10/QKQ1.200816.002/77:user/release-keys\npost-inswver=Di3.0_USER_SIGN_S7161_202211200152_Q2700\npost-outswver=13.1.7.2211200.1\npost-security-patch-level=2020-08-05\npost-timestamp=1668891443\npre-device=trinket\n", deflate: true },
+      { name: "update.zip", data: Buffer.alloc(4096, 1) },
+    ]);
+    const f = put("Di3.0_13.1.7.2211200.1_0.zip", zip);
+    const r = await analyzeDeep(f, "Di3.0_13.1.7.2211200.1_0.zip");
+    expect(r.metadata.softwareVersion).toBe("13.1.7.2211200.1");
+    expect(r.metadata.internalBuild).toBe("Di3.0_USER_SIGN_S7161_202211200152_Q2700");
+    expect(r.metadata.chipset).toBe("trinket");
+    expect(r.metadata.buildDate).toBe("2022-11-19");
+    expect(r.flags).toContain("METADATA_VERIFIED");
+  });
+});

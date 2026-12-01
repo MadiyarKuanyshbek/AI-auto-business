@@ -208,9 +208,14 @@ function parseTexts(texts) {
       if (!m) continue;
       const key = KEYS[m[1]];
       if (key && !meta[key]) meta[key] = m[2].trim().slice(0, 120);
-      if (/^(post-build|pre-device|ota-type|post-timestamp|post-sdk-level|pre-build)$/.test(m[1]) && !meta[`ota_${m[1]}`]) meta[`ota_${m[1]}`] = m[2].trim().slice(0, 160);
+      if (/^(post-build|pre-device|ota-type|post-timestamp|post-sdk-level|pre-build|post-inswver|post-outswver|post-security-patch-level|post-build-incremental)$/.test(m[1]) && !meta[`ota_${m[1]}`]) meta[`ota_${m[1]}`] = m[2].trim().slice(0, 160);
     }
   }
+  // Итоговые поля из метаданных A/B OTA (внутренний номер сборки производителя важнее версии из имени файла)
+  if (meta["ota_post-outswver"]) meta.softwareVersion = meta["ota_post-outswver"];
+  if (meta["ota_post-inswver"]) meta.internalBuild = meta["ota_post-inswver"];
+  if (!meta.chipset && meta["ota_pre-device"]) meta.chipset = meta["ota_pre-device"];
+  if (meta["ota_post-timestamp"] && /^[0-9]{9,11}$/.test(meta["ota_post-timestamp"])) meta.buildDate = new Date(Number(meta["ota_post-timestamp"]) * 1000).toISOString().slice(0, 10);
   return meta;
 }
 
@@ -225,7 +230,7 @@ function guessFromName(name) {
 }
 
 const SIGNATURE_NAMES = /^META-INF\/(?:[^/]+\.(?:RSA|DSA|EC)|com\/android\/otacert|CERT\.RSA)$/i;
-const TEXT_NAMES = /(^|\/)(build\.prop|default\.prop|version(?:\.txt|\.ini)?|readme(?:\.txt)?)$|^META-INF\/com\/android\/metadata$/i;
+const TEXT_NAMES = /(^|\/)(build\.prop|default\.prop|version(?:\.txt|\.ini)?|readme(?:\.txt)?)$|^META-INF\/com\/android\/metadata$|^metadata$/i;
 
 /**
  * Полный анализ файла. Возвращает отчёт и набор флагов проверки (отдельно друг от друга).

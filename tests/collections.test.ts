@@ -1,0 +1,77 @@
+import { createRequire } from "node:module";
+import { describe, expect, it } from "vitest";
+
+const require = createRequire(import.meta.url);
+const core = require("../desktop/discovery-core.cjs");
+const gp = require("../desktop/ghpackage.cjs");
+const byd = require("../desktop/collections/byd.json");
+const gwm = require("../desktop/collections/gwm.json");
+
+describe("строгие метки проверки", () => {
+  it("ссылка без файла: FILE_LINK_FOUND и UNKNOWN_COMPATIBILITY, слова VERIFIED нет", () => {
+    const l = core.strictLabels({ kind: "file", downloaded: false });
+    expect(l).toEqual(["FILE_LINK_FOUND", "UNKNOWN_COMPATIBILITY"]);
+    expect(l.join(" ")).not.toMatch(/VERIFIED/);
+  });
+  it("скачанный файл: HASH_MATCHED только при совпадении с опубликованным значением", () => {
+    const base = { kind: "file", downloaded: true, archiveValidation: "valid", flags: ["METADATA_VERIFIED"] };
+    expect(core.strictLabels({ ...base, hashMatched: false })).toEqual(["BINARY_DOWNLOADED", "ARCHIVE_VALID", "METADATA_EXTRACTED", "UNKNOWN_COMPATIBILITY"]);
+    expect(core.strictLabels({ ...base, hashMatched: true })).toContain("HASH_MATCHED");
+  });
+  it("страницы и документы не называются файлами", () => {
+    expect(core.strictLabels({ kind: "page" })).toEqual(["SOURCE_ONLY"]);
+    expect(core.strictLabels({ kind: "doc" })).toEqual(["DOCUMENTATION_ONLY"]);
+  });
+  it("доказанная несовместимость выводится отдельно", () => {
+    expect(core.strictLabels({ kind: "file", downloaded: true, incompatible: true })).toContain("INCOMPATIBLE");
+  });
+});
+
+describe("многотомные пакеты GitHub", () => {
+  const tree = [
+    { path: "Di3/x/a.zip.7z.002", size: 5 },
+    { path: "Di3/x/a.zip.7z.001", size: 10 },
+    { path: "Di3/x/a.zip.7z.003", size: 1 },
+    { path: "Di3/x/b.zip.7z.001", size: 7 },
+    { path: "Di3/x/a.zip.txt", size: 1 },
+  ];
+  it("тома выбираются по имени и сортируются по номеру", () => {
+    const p = gp.partsOf(tree, "Di3/x/a.zip");
+    expect(p.map((x: { path: string }) => x.path.slice(-3))).toEqual(["001", "002", "003"]);
+    expect(gp.partsOf(tree, "Di3/x/zzz.zip")).toEqual([]);
+  });
+  it("манифест в UTF-16LE читается, хэш ищется по имени файла без учёта регистра", () => {
+    const text = "SHA256          A51AACAD354F0BF37213321DA094AC11A6D76CDAB7EFCD8CC9DA517642F5CC63       batch1\\x\\Di3.0_13.1.7.2211200.1_0.zip   \r\n";
+    const buf = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, "utf16le")]);
+    const decoded = gp.decodeText(buf);
+    const man = gp.parseManifest(decoded);
+    expect(man).toHaveLength(1);
+    expect(gp.hashesFor(man, "di3.0_13.1.7.2211200.1_0.ZIP")).toEqual(["a51aacad354f0bf37213321da094ac11a6d76cdab7efcd8cc9da517642f5cc63"]);
+  });
+});
+
+describe("коллекции", () => {
+  it("пять пакетов BYD из задания есть в каталоге с реальными путями и опубликованными SHA-256", () => {
+    const want: Record<string, string> = {
+      "Di3.0_13.1.7.2211200.1_0.zip": "d44cf5761c4b4a2bb7facee07bad10e6427a364f91d12ea96d2ac6a52d04a1ed",
+      "Di3.0_13.1.22.2212160.1_0.zip": "bebf018c54e8a394c310c86a5e43145968da555c8945edd2f79a4595fd10baf0",
+      "Di5.0_23.1.2.2209151.1.23.2.2.2209151.2.zip": "581f346780bc968f3da43e7ced51ee33735b99fa488b6c8e05e2ff3f9e96deff",
+      "Di5.0_23.1.2.2209156.1.23.2.2.2209152.2.zip": "ce585c21dba8852d0dc621e41c3152f2fef8771fe053a40bc410980aed0fcf05",
+    };
+    for (const [name, sha] of Object.entries(want)) {
+      const p = byd.packages.find((x: { fileName: string }) => x.fileName === name);
+      expect(p, name).toBeTruthy();
+      expect(p.multipart).toBe(true);
+      expect(p.parts).toBeGreaterThan(10);
+      expect(p.publishedSha256).toContain(sha);
+    }
+    const atto = byd.packages.find((x: { fileName: string }) => x.fileName === "Di3.0_13.1.32.2212081.1_0.zip");
+    expect(atto.repo).toBe("BYDcar/BYDGlobalFactoryImages1");
+    expect(atto.publishedSha256).toEqual([]); // независимого значения нет: так и показываем
+  });
+  it("платные сторонние прошивки GWM Club только ссылки, не скачиваются", () => {
+    const paid = gwm.packages.filter((p: { policy: string }) => p.policy === "paid");
+    expect(paid.length).toBeGreaterThan(0);
+    expect(gwm.packages.filter((p: { policy: string; name: string }) => p.policy === "free" && /stock|4013|4006|20240805/.test(p.name)).length).toBeGreaterThan(0);
+  });
+});

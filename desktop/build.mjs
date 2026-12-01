@@ -18,7 +18,7 @@ console.log("1/3 Сборка интерфейса…");
 execSync(`npx expo export --platform web --output-dir "${path.join(stage, "web")}"`, { cwd: root, stdio: "inherit" });
 
 console.log("2/3 Подготовка приложения…");
-for (const f of ["main.cjs", "preload.cjs", "selftest.cjs", "library.cjs", "official-catalog.json", "discovery.cjs", "discovery-core.cjs", "discovery-export.cjs", "analyzer.cjs", "zipwriter.cjs", "registry.json", "icon.ico"]) {
+for (const f of ["main.cjs", "preload.cjs", "selftest.cjs", "library.cjs", "official-catalog.json", "discovery.cjs", "discovery-core.cjs", "discovery-export.cjs", "analyzer.cjs", "zipwriter.cjs", "collections.cjs", "ghpackage.cjs", "yadisk.cjs", "registry.json", "icon.ico"]) {
   fs.copyFileSync(path.join(root, "desktop", f), path.join(stage, f));
 }
 fs.writeFileSync(
@@ -26,6 +26,7 @@ fs.writeFileSync(
   JSON.stringify({ name: "autoflash", productName: "AutoFlash", version: require(path.join(root, "package.json")).version ?? "0.1.0", description: "Диагностика и прошивки автомобилей", main: "main.cjs" }, null, 2),
 );
 
+fs.cpSync(path.join(root, "desktop", "collections"), path.join(stage, "collections"), { recursive: true });
 console.log("3/3 Упаковка в .exe…");
 const mod = await import("@electron/packager");
 const packager = mod.packager ?? mod.default;

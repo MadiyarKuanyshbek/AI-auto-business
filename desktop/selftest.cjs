@@ -584,7 +584,7 @@ async function run(win, outDir, app) {
       step("Firmware Discovery: каталог показывает файл, инструкции не попадают в список файлов", (await clickTestId("disc-tab-catalog")) && (await waitText("selftest_v1.2.3.zip", 6000)) && !(await text()).includes("guide.pdf"));
       step("Firmware Discovery: карточка файла, скачивание и настоящая проверка", (await clickTestId("disc-row")) && (await waitText("Карточка файла", 4000)) && (await clickTestId("disc-download")) && (await waitText("Файл скачан и проверен", 15000)));
       const detailText = await text();
-      step("Firmware Discovery: версия, платформа и SHA-256 извлечены, совместимость не подтверждена", detailText.includes("SELFTEST_1.2.3") && detailText.includes("rk3399") && /SHA-256: [0-9a-f]{64}/.test(detailText) && detailText.includes("Совместимость: неизвестна"));
+      step("Firmware Discovery: версия, платформа и SHA-256 извлечены, совместимость не подтверждена", detailText.includes("SELFTEST_1.2.3") && detailText.includes("rk3399") && /SHA-256 [(]вычислен программой[)]: [0-9a-f]{64}/.test(detailText) && detailText.includes("Совместимость: неизвестна"));
       step("Firmware Discovery: экспорт CSV создаёт файл", (await clickTestId("disc-tab-export")) && (await clickTestId("disc-export-csv")) && (await waitText("Сохранено записей", 6000)) && fs.readdirSync(path.join(outDir, "documents", "AutoFlash", "9 Выгрузки каталога прошивок")).some((n) => n.endsWith(".csv")));
       step("Firmware Discovery: экспорт XLSX создаёт файл", (await clickTestId("disc-export-xlsx")) && (await sleep(800), fs.readdirSync(path.join(outDir, "documents", "AutoFlash", "9 Выгрузки каталога прошивок")).some((n) => n.endsWith(".xlsx"))));
       await js("window.autoflash.discovery.testProvider(null)");

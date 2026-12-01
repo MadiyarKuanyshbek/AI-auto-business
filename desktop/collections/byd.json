@@ -1,0 +1,2497 @@
+{
+ "version": 1,
+ "source": "https://github.com/BYDcar",
+ "generatedAt": "2026-12-01T12:43:48.343Z",
+ "packages": [
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "WinCE/秦/15款秦多媒体升级刷机程序.rar",
+   "fileName": "15款秦多媒体升级刷机程序.rar",
+   "parts": 3,
+   "bytes": 286818735,
+   "multipart": true,
+   "platform": "WinCE",
+   "softwareVersion": null,
+   "publishedSha256": [],
+   "models": [],
+   "folder": "WinCE/秦",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "WinCE/G6/BYDG6多媒体修复与升级程序(手动).7z",
+   "fileName": "BYDG6多媒体修复与升级程序(手动).7z",
+   "parts": 1,
+   "bytes": 41052553,
+   "multipart": false,
+   "platform": "WinCE",
+   "softwareVersion": null,
+   "publishedSha256": [],
+   "models": [],
+   "folder": "WinCE/G6",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/5.x芯片组/Di2.1L_canfd_with2in1_SOP_ota_5_signed_user_2211180.2211180.zip",
+   "fileName": "Di2.1L_canfd_with2in1_SOP_ota_5_signed_user_2211180.2211180.zip",
+   "parts": 12,
+   "bytes": 1147934604,
+   "multipart": true,
+   "platform": "Di2.1",
+   "softwareVersion": null,
+   "publishedSha256": [
+    "ba3e546464cb05ac25783752aa31b2d26882c683b16a86d85ab2b74f2812b096"
+   ],
+   "models": [],
+   "folder": "Di2/5.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/5.x芯片组/Di2.1L_ota_1_31_signed_user_2112020.2112020.2112020.zip",
+   "fileName": "Di2.1L_ota_1_31_signed_user_2112020.2112020.2112020.zip",
+   "parts": 9,
+   "bytes": 834047733,
+   "multipart": true,
+   "platform": "Di2.1",
+   "softwareVersion": "2112020.2112020.2112020",
+   "publishedSha256": [
+    "52fa77caf3ff47ba3a6dae0fd3a973a0829f2ed3e093acf7cb181cb0046316e4"
+   ],
+   "models": [
+    "纯电车型 / HanEV"
+   ],
+   "folder": "Di2/5.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/5.x芯片组/Di2.1L_ota_3_33_signed_user_2105260.2105100.2105180.zip",
+   "fileName": "Di2.1L_ota_3_33_signed_user_2105260.2105100.2105180.zip",
+   "parts": 11,
+   "bytes": 1003310619,
+   "multipart": true,
+   "platform": "Di2.1",
+   "softwareVersion": "2105260.2105100.2105180",
+   "publishedSha256": [
+    "02bcfacde76b1b19705305f6a91dff3a4f4a0c9dbcbe5ea8da0db0a3a10a1809"
+   ],
+   "models": [
+    "纯电车型 / 全新QinEV"
+   ],
+   "folder": "Di2/5.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/5.x芯片组/Di2.1L_ota_4_34_signed_user_2108190.2108190.2108190.zip",
+   "fileName": "Di2.1L_ota_4_34_signed_user_2108190.2108190.2108190.zip",
+   "parts": 9,
+   "bytes": 825033941,
+   "multipart": true,
+   "platform": "Di2.1",
+   "softwareVersion": "2108190.2108190.2108190",
+   "publishedSha256": [
+    "37f3e8ef0805ee277af38ba2c56385a9ea7141a822a2ebf0a17f781cfadf0db2"
+   ],
+   "models": [
+    "燃油车型 / Song_燃油版_18款"
+   ],
+   "folder": "Di2/5.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/5.x芯片组/Di2.1L_ota_4_signed_user_2104130.2104130.zip",
+   "fileName": "Di2.1L_ota_4_signed_user_2104130.2104130.zip",
+   "parts": 11,
+   "bytes": 1002614087,
+   "multipart": true,
+   "platform": "Di2.1",
+   "softwareVersion": null,
+   "publishedSha256": [
+    "80f094a9cdeb8843e4e348790fc9598f1e32fd46d005018e92cb7efdd9c50038"
+   ],
+   "models": [
+    "燃油车型 / Song MAX升级版 / 10.1寸旋转屏pad（Dilink 2.1）"
+   ],
+   "folder": "Di2/5.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/5.x芯片组/Di2.1L_ota_6_36_signed_user_2110300.2110090.2110310.zip",
+   "fileName": "Di2.1L_ota_6_36_signed_user_2110300.2110090.2110310.zip",
+   "parts": 11,
+   "bytes": 1038182246,
+   "multipart": true,
+   "platform": "Di2.1",
+   "softwareVersion": "2110300.2110090.2110310",
+   "publishedSha256": [
+    "973263ae7a149365b55b61573539e3426cad2ea8fa69253f5358f71795c76ec2"
+   ],
+   "models": [
+    "纯电车型 / QinPro_EV"
+   ],
+   "folder": "Di2/5.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/5.x芯片组/Di2.1L_ota_6_36_signed_user_2112060.2111220.2111220.zip",
+   "fileName": "Di2.1L_ota_6_36_signed_user_2112060.2111220.2111220.zip",
+   "parts": 11,
+   "bytes": 1041640546,
+   "multipart": true,
+   "platform": "Di2.1",
+   "softwareVersion": "2112060.2111220.2111220",
+   "publishedSha256": [
+    "1954ad9e5f6adabd6e780288bd980d4df633f742c4dd39d2e733630c87f8492c"
+   ],
+   "models": [
+    "燃油车型 / QinPro"
+   ],
+   "folder": "Di2/5.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/5.x芯片组/Di2.1L_SOP210823_ota_4_34_signed_user_2210210.2108190.2108190.zip",
+   "fileName": "Di2.1L_SOP210823_ota_4_34_signed_user_2210210.2108190.2108190.zip",
+   "parts": 9,
+   "bytes": 824980030,
+   "multipart": true,
+   "platform": "Di2.1",
+   "softwareVersion": "2210210.2108190.2108190",
+   "publishedSha256": [
+    "f8919305ab09ea9013d652ed7d59a399fe029d28591f4a896f813eebbb981c54"
+   ],
+   "models": [
+    "燃油车型 / Song MAX升级版",
+    "燃油车型 / Song燃油版"
+   ],
+   "folder": "Di2/5.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/2.x芯片组/2.0UI/Di2L_0929_0305_ota_27_signed_user_2006180.2006118.zip",
+   "fileName": "Di2L_0929_0305_ota_27_signed_user_2006180.2006118.zip",
+   "parts": 19,
+   "bytes": 1875781951,
+   "multipart": true,
+   "platform": "Di2",
+   "softwareVersion": null,
+   "publishedSha256": [
+    "36bee827dac2385a3f91b5c0459fb6d9b7fdd3745c57bda54ea0f0275e7e818b"
+   ],
+   "models": [
+    "燃油车型 / QinPro"
+   ],
+   "folder": "Di2/2.x芯片组/2.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/2.x芯片组/2.0UI/Di2L_0929_0305_ota_28_signed_user_2006180.2006118.zip",
+   "fileName": "Di2L_0929_0305_ota_28_signed_user_2006180.2006118.zip",
+   "parts": 19,
+   "bytes": 1875782871,
+   "multipart": true,
+   "platform": "Di2",
+   "softwareVersion": null,
+   "publishedSha256": [
+    "60e042e3fc338e0221fa0a17ed2f9fc36f140f6307146e47dee0cf0dc0dcfe98"
+   ],
+   "models": [
+    "纯电车型 / QinPro_EV"
+   ],
+   "folder": "Di2/2.x芯片组/2.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/2.x芯片组/3.0UI/Di2L_3.0UI_20191225_20210715_ota_24_user_2108090.2107030.zip",
+   "fileName": "Di2L_3.0UI_20191225_20210715_ota_24_user_2108090.2107030.zip",
+   "parts": 19,
+   "bytes": 1884880194,
+   "multipart": true,
+   "platform": "Di2",
+   "softwareVersion": null,
+   "publishedSha256": [
+    "37449d80cf0e1147e45d4e0f1d41d31501c196affafebd260e3a3bb5b7937783"
+   ],
+   "models": [
+    "混动车型 / 全新一代Tang DM（2021款）"
+   ],
+   "folder": "Di2/2.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/2.x芯片组/3.0UI/Di2L_3.0UI_20191225_20210715_ota_26_user_2108090.2107030.zip",
+   "fileName": "Di2L_3.0UI_20191225_20210715_ota_26_user_2108090.2107030.zip",
+   "parts": 19,
+   "bytes": 1884880883,
+   "multipart": true,
+   "platform": "Di2",
+   "softwareVersion": null,
+   "publishedSha256": [
+    "da9fd99047084bb6d4e0b29b036bbd3334f5762ba99a443f1910eade5720152f"
+   ],
+   "models": [
+    "燃油车型 / 全新一代Tang燃油（2021款）"
+   ],
+   "folder": "Di2/2.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/2.x芯片组/3.0UI/Di2L_3.0UI_20191225_ota_24_user_2209160.2209090.zip",
+   "fileName": "Di2L_3.0UI_20191225_ota_24_user_2209160.2209090.zip",
+   "parts": 19,
+   "bytes": 1891724756,
+   "multipart": true,
+   "platform": "Di2",
+   "softwareVersion": null,
+   "publishedSha256": [
+    "ae8ab111969861521b8c9d02a2c37e3c5fef2b190ceaaf2c55731a79c44f5c0d"
+   ],
+   "models": [
+    "混动车型 / HanDM"
+   ],
+   "folder": "Di2/2.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/2.x芯片组/3.0UI/Di2L_3.0UI_20191225_ota_24_user_2210170.2209090.zip",
+   "fileName": "Di2L_3.0UI_20191225_ota_24_user_2210170.2209090.zip",
+   "parts": 20,
+   "bytes": 1893148020,
+   "multipart": true,
+   "platform": "Di2",
+   "softwareVersion": null,
+   "publishedSha256": [
+    "eda244833e49b0165c1bd95b2a07da338aa1daaa6bfea723f2e2acbc075dbea2"
+   ],
+   "models": [
+    "混动车型 / 全新一代Tang DM（2021款）"
+   ],
+   "folder": "Di2/2.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/2.x芯片组/3.0UI/Di2L_3.0UI_20191225_ota_25_user_2111260.2110090.zip",
+   "fileName": "Di2L_3.0UI_20191225_ota_25_user_2111260.2110090.zip",
+   "parts": 19,
+   "bytes": 1884435423,
+   "multipart": true,
+   "platform": "Di2",
+   "softwareVersion": null,
+   "publishedSha256": [
+    "e60a938d5bc31375135e5854687035d548fad5051c10d63d78717f1cc3c6d766"
+   ],
+   "models": [
+    "纯电车型 / HanEV"
+   ],
+   "folder": "Di2/2.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/2.x芯片组/3.0UI/Di2L_3.0UI_20191225_ota_25_user_2209160.2209090.zip",
+   "fileName": "Di2L_3.0UI_20191225_ota_25_user_2209160.2209090.zip",
+   "parts": 19,
+   "bytes": 1891725030,
+   "multipart": true,
+   "platform": "Di2",
+   "softwareVersion": null,
+   "publishedSha256": [
+    "bdab8df3571912b4562255becf448317a675a84ce2a62207588035de7aefb076"
+   ],
+   "models": [
+    "纯电车型 / HanEV"
+   ],
+   "folder": "Di2/2.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/2.x芯片组/2.0UI/Di2L_ota_21_signed_user_2103120.201207.zip",
+   "fileName": "Di2L_ota_21_signed_user_2103120.201207.zip",
+   "parts": 19,
+   "bytes": 1807695688,
+   "multipart": true,
+   "platform": "Di2",
+   "softwareVersion": null,
+   "publishedSha256": [
+    "f10c59090ce36d6defc85a6cedfff66895ba9fef0c3450d6dfa083effbf04d11"
+   ],
+   "models": [
+    "混动车型 / SongPro_DM"
+   ],
+   "folder": "Di2/2.x芯片组/2.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/2.x芯片组/2.0UI/Di2L_ota_22_signed_user_2103120.201207.zip",
+   "fileName": "Di2L_ota_22_signed_user_2103120.201207.zip",
+   "parts": 19,
+   "bytes": 1807708774,
+   "multipart": true,
+   "platform": "Di2",
+   "softwareVersion": null,
+   "publishedSha256": [
+    "ddd746d90e6f7a7b59cf5c8b135b752b688b2b3288d6a0b1be6e75880cb234fb"
+   ],
+   "models": [
+    "纯电车型 / SongPro_EV"
+   ],
+   "folder": "Di2/2.x芯片组/2.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/2.x芯片组/2.0UI/Di2L_ota_22_signed_user_2111050.2112140.zip",
+   "fileName": "Di2L_ota_22_signed_user_2111050.2112140.zip",
+   "parts": 19,
+   "bytes": 1807071567,
+   "multipart": true,
+   "platform": "Di2",
+   "softwareVersion": null,
+   "publishedSha256": [
+    "62156ef9c7458dc3ded489dbc9a6324839233d903343d4913692bd90e385f33a"
+   ],
+   "models": [
+    "纯电车型 / 全新QinEV"
+   ],
+   "folder": "Di2/2.x芯片组/2.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/2.x芯片组/2.0UI/Di2L_ota_23_signed_user_2012230.2012070.zip",
+   "fileName": "Di2L_ota_23_signed_user_2012230.2012070.zip",
+   "parts": 19,
+   "bytes": 1804705267,
+   "multipart": true,
+   "platform": "Di2",
+   "softwareVersion": null,
+   "publishedSha256": [
+    "b9ad1933b734f1f7f86338c45f77f0d29c015b89f70a4fcd14df79ebd60570d0"
+   ],
+   "models": [
+    "燃油车型 / 全新Qin_燃油版"
+   ],
+   "folder": "Di2/2.x芯片组/2.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/2.x芯片组/2.0UI/Di2L_ota_31_signed_user_2012230.2012070.zip",
+   "fileName": "Di2L_ota_31_signed_user_2012230.2012070.zip",
+   "parts": 19,
+   "bytes": 1804717650,
+   "multipart": true,
+   "platform": "Di2",
+   "softwareVersion": null,
+   "publishedSha256": [
+    "5cb53abe63e990beaa038e528f49028d930aa34b46234823b4de2d83d6778e7e"
+   ],
+   "models": [
+    "纯电车型 / YuanEV / 10.1寸旋转屏pad（二代Dilink）"
+   ],
+   "folder": "Di2/2.x芯片组/2.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/4.x芯片组/Di2UL-1_4.1.1.2110220.1.4.2_3.1.2109240.2.4.6_7.1.2109240.1.zip",
+   "fileName": "Di2UL-1_4.1.1.2110220.1.4.2_3.1.2109240.2.4.6_7.1.2109240.1.zip",
+   "parts": 18,
+   "bytes": 1753029596,
+   "multipart": true,
+   "platform": "Di2",
+   "softwareVersion": "4.1.1",
+   "publishedSha256": [
+    "c34a2562c5844a2fed475645289e0a5d7080147b1f962e8ce72f811d056ab73e"
+   ],
+   "models": [],
+   "folder": "Di2/4.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/4.x芯片组/Di2UL-1_4.1.3.2111240.1.4.2_3.1.2111240.2.4.6_7.1.2111240.2.zip",
+   "fileName": "Di2UL-1_4.1.3.2111240.1.4.2_3.1.2111240.2.4.6_7.1.2111240.2.zip",
+   "parts": 23,
+   "bytes": 2208220210,
+   "multipart": true,
+   "platform": "Di2",
+   "softwareVersion": "4.1.3",
+   "publishedSha256": [
+    "a5f7556c13de3819aa6fbf8ad3c52cb199caffd35d60a1a0864656399f5772f9"
+   ],
+   "models": [
+    "混动车型 / SongDM"
+   ],
+   "folder": "Di2/4.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/4.x芯片组/Di2UL-3_4.1.7.2109240.1.4.4_5.3.2109240.2.4.8_9.3.2109240.2.zip",
+   "fileName": "Di2UL-3_4.1.7.2109240.1.4.4_5.3.2109240.2.4.8_9.3.2109240.2.zip",
+   "parts": 21,
+   "bytes": 2069164420,
+   "multipart": true,
+   "platform": "Di2",
+   "softwareVersion": "4.1.7",
+   "publishedSha256": [
+    "35179d1fdc2ac20f8a06b99769d7ee5c8d7009ea722d18e0f0ef152c66ee57eb"
+   ],
+   "models": [
+    "燃油车型 / SongPro_燃油版",
+    "燃油车型 / 第二代SongPro"
+   ],
+   "folder": "Di2/4.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/4.x芯片组/Di2UL-4_4.1.3.2204070.1.4.2_3.4.2204040.2.4.6_7.4.2204040.2.zip",
+   "fileName": "Di2UL-4_4.1.3.2204070.1.4.2_3.4.2204040.2.4.6_7.4.2204040.2.zip",
+   "parts": 23,
+   "bytes": 2260093401,
+   "multipart": true,
+   "platform": "Di2",
+   "softwareVersion": "4.1.3",
+   "publishedSha256": [
+    "451f30404de337252ccad64f68ef0ac1a9e576a971ff542796b016eaad1ed3e9"
+   ],
+   "models": [
+    "燃油车型 / Song PLUS 燃油"
+   ],
+   "folder": "Di2/4.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/4.x芯片组/Di2UL-5_4.1.3.2210140.1.4.2_3.5.2209280.2.4.6_7.5.2209280.2.zip",
+   "fileName": "Di2UL-5_4.1.3.2210140.1.4.2_3.5.2209280.2.4.6_7.5.2209280.2.zip",
+   "parts": 23,
+   "bytes": 2278629904,
+   "multipart": true,
+   "platform": "Di2",
+   "softwareVersion": "4.1.3",
+   "publishedSha256": [
+    "299885cabcf77e61185b9204b18437db15d5a59ff32c148d77c79a17bd5986c8"
+   ],
+   "models": [
+    "纯电车型 / 全新一代TangEV 2021"
+   ],
+   "folder": "Di2/4.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/4.x芯片组/Di2UL-5_4.1.3.2210140.1.4.2_3.5.2209280.2.4.6_7.5.2209280.2(20230106224053).zip",
+   "fileName": "Di2UL-5_4.1.3.2210140.1.4.2_3.5.2209280.2.4.6_7.5.2209280.2(20230106224053).zip",
+   "parts": 23,
+   "bytes": 2278629936,
+   "multipart": true,
+   "platform": "Di2",
+   "softwareVersion": "4.1.3",
+   "publishedSha256": [],
+   "models": [],
+   "folder": "Di2/4.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di2/4.x芯片组/Di2UL-7_4.1.1.2108100.1.4.2_3.7.2108040.2.4.6_7.7.2108040.2.zip",
+   "fileName": "Di2UL-7_4.1.1.2108100.1.4.2_3.7.2108040.2.4.6_7.7.2108040.2.zip",
+   "parts": 18,
+   "bytes": 1753721987,
+   "multipart": true,
+   "platform": "Di2",
+   "softwareVersion": "4.1.1",
+   "publishedSha256": [
+    "965172c1ba4d208ccfd8274c24dcdeab26d15c4db96c3a808acaf5d12378d9ba"
+   ],
+   "models": [
+    "混动车型 / SongPro_DM"
+   ],
+   "folder": "Di2/4.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/3.0UI/Di3.0_13.1.18.2110230.1.13.2.1.2110136.2.13.2.2.2110136.2.zip",
+   "fileName": "Di3.0_13.1.18.2110230.1.13.2.1.2110136.2.13.2.2.2110136.2.zip",
+   "parts": 14,
+   "bytes": 1349751559,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.18",
+   "publishedSha256": [
+    "117744ba4f2cc222e86562a4330e4e83ab1b5163354675546fe48c76b7dbeb12"
+   ],
+   "models": [
+    "超级混动车型 / SongPlus DM-i"
+   ],
+   "folder": "Di3/13.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/4.0UI/Di3.0_13.1.22.2112070.1_1.zip",
+   "fileName": "Di3.0_13.1.22.2112070.1_1.zip",
+   "parts": 18,
+   "bytes": 1786993183,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.22",
+   "publishedSha256": [
+    "f9202ca9fb025acc472f7181b7810e141f1aaf7df5bb11b703371435549e4466"
+   ],
+   "models": [],
+   "folder": "Di3/13.x芯片组/4.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/4.0UI/di3.0_13.1.22.2112210.1_1.zip",
+   "fileName": "di3.0_13.1.22.2112210.1_1.zip",
+   "parts": 19,
+   "bytes": 1795341618,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.22",
+   "publishedSha256": [
+    "0a3084ba5623810cb96ae3d397f5508aff3eb84405e595ba4315e90a131719e7"
+   ],
+   "models": [
+    "超级混动车型 / SongPlus DM-i AWD"
+   ],
+   "folder": "Di3/13.x芯片组/4.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/4.0UI/Di3.0_13.1.22.2201110.1_0.zip",
+   "fileName": "Di3.0_13.1.22.2201110.1_0.zip",
+   "parts": 18,
+   "bytes": 1789383060,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.22",
+   "publishedSha256": [
+    "6eb41cd5de080153b5b1e361f1c404e369e47ad4c8eb10d226885f9ac1f62b96"
+   ],
+   "models": [],
+   "folder": "Di3/13.x芯片组/4.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/4.0UI/di3.0_13.1.22.2202080.1_0.zip",
+   "fileName": "di3.0_13.1.22.2202080.1_0.zip",
+   "parts": 19,
+   "bytes": 1795194156,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.22",
+   "publishedSha256": [
+    "ce23c6044ce39e48b62fe86fe89d87cf0f6ab060c41eef45b0812f8abfa8f354"
+   ],
+   "models": [
+    "纯电车型 / Yuan PLUS EV"
+   ],
+   "folder": "Di3/13.x芯片组/4.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/4.0UI/di3.0_13.1.22.2202081.1_0.zip",
+   "fileName": "di3.0_13.1.22.2202081.1_0.zip",
+   "parts": 19,
+   "bytes": 1795733796,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.22",
+   "publishedSha256": [
+    "6c2ad32f6e8e44f6e2cce4273692312186bc3075a583abcafe38ad715a93d511"
+   ],
+   "models": [],
+   "folder": "Di3/13.x芯片组/4.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/4.0UI/Di3.0_13.1.22.2202081.1_1.zip",
+   "fileName": "Di3.0_13.1.22.2202081.1_1.zip",
+   "parts": 19,
+   "bytes": 1803084707,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.22",
+   "publishedSha256": [
+    "fb4fe6a12ada3233fe7f9d3061fe882c00bca17e1b3c651d79049bf0b507c519"
+   ],
+   "models": [],
+   "folder": "Di3/13.x芯片组/4.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/4.0UI/Di3.0_13.1.22.2204060.1_0.zip",
+   "fileName": "Di3.0_13.1.22.2204060.1_0.zip",
+   "parts": 19,
+   "bytes": 1829636407,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.22",
+   "publishedSha256": [
+    "e90c797b95b8c761640fdd36ce0079390c6f8f32291ef2cebbea0c54cb5e9672"
+   ],
+   "models": [],
+   "folder": "Di3/13.x芯片组/4.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/4.0UI/Di3.0_13.1.22.2205260.1_1.zip",
+   "fileName": "Di3.0_13.1.22.2205260.1_1.zip",
+   "parts": 20,
+   "bytes": 1935862899,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.22",
+   "publishedSha256": [
+    "ee182624614e8c73f1381b79bf38674c9b2115eb04004fa3d4f9e036ff08d4e8"
+   ],
+   "models": [],
+   "folder": "Di3/13.x芯片组/4.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/4.0UI/Di3.0_13.1.22.2205262.1_0.zip",
+   "fileName": "Di3.0_13.1.22.2205262.1_0.zip",
+   "parts": 20,
+   "bytes": 1948962863,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.22",
+   "publishedSha256": [
+    "e3294d9ee483d7e23b4c38b7475184fbb735acdf3511c5480002a7bcb354b843"
+   ],
+   "models": [
+    "Dolphin",
+    "超级混动车型 / SongPlus DM-i AWD",
+    "纯电车型 / Yuan PLUS EV"
+   ],
+   "folder": "Di3/13.x芯片组/4.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/4.0UI/Di3.0_13.1.22.2207200.1_0.zip",
+   "fileName": "Di3.0_13.1.22.2207200.1_0.zip",
+   "parts": 20,
+   "bytes": 1950761092,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.22",
+   "publishedSha256": [
+    "cce7a7f384a23ee8d27b31cabd028fd804adfd5e2ef5707b78902dea5395d5e8"
+   ],
+   "models": [
+    "Dolphin",
+    "Destroyer 05 / 12.8英寸旋转屏pad（三代Dilink）",
+    "超级混动车型 / Song MAX DM-i"
+   ],
+   "folder": "Di3/13.x芯片组/4.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/4.0UI/Di3.0_13.1.22.2209200.1_0.zip",
+   "fileName": "Di3.0_13.1.22.2209200.1_0.zip",
+   "parts": 26,
+   "bytes": 2584781234,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.22",
+   "publishedSha256": [
+    "63c6e82024e1b636c92633f18e0b4bff34caca78ccd67e481ea43d4f97dc73c5"
+   ],
+   "models": [
+    "纯电车型 / Yuan PLUS EV"
+   ],
+   "folder": "Di3/13.x芯片组/4.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/4.0UI/Di3.0_13.1.22.2209201.1_0.zip",
+   "fileName": "Di3.0_13.1.22.2209201.1_0.zip",
+   "parts": 27,
+   "bytes": 2592516178,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.22",
+   "publishedSha256": [
+    "85f05eb907b9d6888e20d69dc9961e65e16b5523c8e8d494e94be0333ff6d3af"
+   ],
+   "models": [],
+   "folder": "Di3/13.x芯片组/4.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/4.0UI/Di3.0_13.1.22.2209203.1_0.zip",
+   "fileName": "Di3.0_13.1.22.2209203.1_0.zip",
+   "parts": 27,
+   "bytes": 2592762872,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.22",
+   "publishedSha256": [
+    "0744b6da8e1c5fb006f0d014f304402e197e124eee0afbf4183b82dcf0a15b7d"
+   ],
+   "models": [],
+   "folder": "Di3/13.x芯片组/4.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/4.0UI/Di3.0_13.1.22.2209205.1_0.zip",
+   "fileName": "Di3.0_13.1.22.2209205.1_0.zip",
+   "parts": 27,
+   "bytes": 2601526171,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.22",
+   "publishedSha256": [
+    "c617dfb026085fd8de4ef924f315c3b516ceca4852e2c516845cf275a65b64f8"
+   ],
+   "models": [
+    "超级混动车型 / SongPlus DM-i AWD",
+    "超级混动车型 / SongPro DM-i"
+   ],
+   "folder": "Di3/13.x芯片组/4.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/4.0UI/Di3.0_13.1.22.2211166.1_0.zip",
+   "fileName": "Di3.0_13.1.22.2211166.1_0.zip",
+   "parts": 27,
+   "bytes": 2686328715,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.22",
+   "publishedSha256": [
+    "7924a63e1998f366cc026d69c598b2e9938ca84bcf0f50cee7920aa594de35e5"
+   ],
+   "models": [
+    "Dolphin"
+   ],
+   "folder": "Di3/13.x芯片组/4.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/4.0UI/Di3.0_13.1.22.2212160.1_0.zip",
+   "fileName": "Di3.0_13.1.22.2212160.1_0.zip",
+   "parts": 28,
+   "bytes": 2752681008,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.22",
+   "publishedSha256": [
+    "bebf018c54e8a394c310c86a5e43145968da555c8945edd2f79a4595fd10baf0"
+   ],
+   "models": [
+    "超级混动车型 / SongPlus DM-i"
+   ],
+   "folder": "Di3/13.x芯片组/4.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDGlobalFactoryImages1",
+   "branch": "main",
+   "base": "ATTO3/Di3.0_13.1.32.2212081.1_0.zip",
+   "fileName": "Di3.0_13.1.32.2212081.1_0.zip",
+   "parts": 34,
+   "bytes": 3304152719,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.32",
+   "publishedSha256": [],
+   "models": [],
+   "folder": "ATTO3",
+   "region": "Global (ATTO 3)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDGlobalFactoryImages1",
+   "branch": "main",
+   "base": "ATTO3/Di3.0_13.1.32.2302170.1_2.zip",
+   "fileName": "Di3.0_13.1.32.2302170.1_2.zip",
+   "parts": 32,
+   "bytes": 3183600297,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.32",
+   "publishedSha256": [],
+   "models": [],
+   "folder": "ATTO3",
+   "region": "Global (ATTO 3)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/3.0UI/Di3.0_13.1.7.2108180.1_0.zip",
+   "fileName": "Di3.0_13.1.7.2108180.1_0.zip",
+   "parts": 21,
+   "bytes": 1998537124,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.7",
+   "publishedSha256": [
+    "d9452b9927aaadbee19d2c3d1c43b8dc7635a4fb3a9822c02adb6bf8432b7af1"
+   ],
+   "models": [
+    "超级混动车型 / Tang DM-i"
+   ],
+   "folder": "Di3/13.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/3.0UI/Di3.0_13.1.7.2109220.1_0.zip",
+   "fileName": "Di3.0_13.1.7.2109220.1_0.zip",
+   "parts": 20,
+   "bytes": 1916497603,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.7",
+   "publishedSha256": [
+    "b92d22b6b020f18e24036c9c7fbead688f184b580bd104f42620cbf5f451985d"
+   ],
+   "models": [
+    "超级混动车型 / Tang DM-i"
+   ],
+   "folder": "Di3/13.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/3.0UI/Di3.0_13.1.7.2109290.1_0.zip",
+   "fileName": "Di3.0_13.1.7.2109290.1_0.zip",
+   "parts": 20,
+   "bytes": 1917977707,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.7",
+   "publishedSha256": [
+    "1db474f505487ce88b0384fae7deca85b5f345008bfbeb58c281fe699da4d83d"
+   ],
+   "models": [
+    "超级混动车型 / SongPlus DM-i"
+   ],
+   "folder": "Di3/13.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/3.0UI/Di3.0_13.1.7.2111181.1_1.zip",
+   "fileName": "Di3.0_13.1.7.2111181.1_1.zip",
+   "parts": 20,
+   "bytes": 1907591207,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.7",
+   "publishedSha256": [
+    "91a5f00eb242d395732d1e96c3089775242ad1e6541fa14f5b2f05df99b7d54b"
+   ],
+   "models": [
+    "纯电车型 / Qin PLUS EV",
+    "超级混动车型 / QinPlus DM-i（2021款）",
+    "超级混动车型 / SongPlus DM-i",
+    "超级混动车型 / Tang DM-i"
+   ],
+   "folder": "Di3/13.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/3.0UI/di3.0_13.1.7.2201130.1_0.zip",
+   "fileName": "di3.0_13.1.7.2201130.1_0.zip",
+   "parts": 20,
+   "bytes": 1926211134,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.7",
+   "publishedSha256": [
+    "9f9d4399d17c5bc31e8436fe9a8615d8ef6faf7645d329e09d7e68e0307d61b9"
+   ],
+   "models": [
+    "超级混动车型 / QinPlus DM-i（2021款）"
+   ],
+   "folder": "Di3/13.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/3.0UI/Di3.0_13.1.7.2204050.1_1.zip",
+   "fileName": "Di3.0_13.1.7.2204050.1_1.zip",
+   "parts": 20,
+   "bytes": 1937267211,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.7",
+   "publishedSha256": [
+    "6b57358cdde3507cada0714e54c68a82218fa7c978b7383e43f8598574b7cb12"
+   ],
+   "models": [
+    "纯电车型 / Qin PLUS EV",
+    "超级混动车型 / QinPlus DM-i（2021款）"
+   ],
+   "folder": "Di3/13.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/3.0UI/Di3.0_13.1.7.2204051.1_0.zip",
+   "fileName": "Di3.0_13.1.7.2204051.1_0.zip",
+   "parts": 20,
+   "bytes": 1937266548,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.7",
+   "publishedSha256": [
+    "be19400f8acdfce3a5470863a7736915db903430346468e05825f521b7b7b7ae"
+   ],
+   "models": [
+    "超级混动车型 / Tang DM-i"
+   ],
+   "folder": "Di3/13.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/3.0UI/Di3.0_13.1.7.2205262.1_0.zip",
+   "fileName": "Di3.0_13.1.7.2205262.1_0.zip",
+   "parts": 20,
+   "bytes": 1961818134,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.7",
+   "publishedSha256": [
+    "d5331272428a6b8d033f246c363c7946d18dfb5695f5181369a283999d81e600"
+   ],
+   "models": [
+    "纯电车型 / Qin PLUS EV",
+    "超级混动车型 / QinPlus DM-i（2021款）",
+    "超级混动车型 / SongPlus DM-i",
+    "超级混动车型 / Tang DM-i"
+   ],
+   "folder": "Di3/13.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/3.0UI/Di3.0_13.1.7.2205265.1_0.zip",
+   "fileName": "Di3.0_13.1.7.2205265.1_0.zip",
+   "parts": 20,
+   "bytes": 1961225024,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.7",
+   "publishedSha256": [
+    "d90fc9a70b6a8eac22a63036ca2427f97343e76e7b817ce0ea334a4a4d21ce0e"
+   ],
+   "models": [
+    "超级混动车型 / SongPlus DM-i"
+   ],
+   "folder": "Di3/13.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/3.0UI/Di3.0_13.1.7.2207251.1_5.zip",
+   "fileName": "Di3.0_13.1.7.2207251.1_5.zip",
+   "parts": 20,
+   "bytes": 1963843351,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.7",
+   "publishedSha256": [
+    "8c58c99afc64ce295034e9eff7a2802f1c9e08b5acf17af225b8b1348996ee39"
+   ],
+   "models": [
+    "超级混动车型 / SongPlus DM-i"
+   ],
+   "folder": "Di3/13.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/3.0UI/Di3.0_13.1.7.2207252.1_0.zip",
+   "fileName": "Di3.0_13.1.7.2207252.1_0.zip",
+   "parts": 20,
+   "bytes": 1964254554,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.7",
+   "publishedSha256": [
+    "05efa0de0a45d372b1471083c17ff339c3982e5be643385978380eefb36de6fe"
+   ],
+   "models": [
+    "纯电车型 / Qin PLUS EV",
+    "超级混动车型 / QinPlus DM-i（2021款）"
+   ],
+   "folder": "Di3/13.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/3.0UI/Di3.0_13.1.7.2209031.1_0.zip",
+   "fileName": "Di3.0_13.1.7.2209031.1_0.zip",
+   "parts": 21,
+   "bytes": 2022246855,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.7",
+   "publishedSha256": [
+    "961d374a3f99447e943cad79e8dc40f5074203d8821e4779ca423a3abc443f71"
+   ],
+   "models": [
+    "纯电车型 / Qin PLUS EV",
+    "超级混动车型 / QinPlus DM-i（2021款）",
+    "超级混动车型 / SongPlus DM-i"
+   ],
+   "folder": "Di3/13.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/3.0UI/Di3.0_13.1.7.2209032.1_0.zip",
+   "fileName": "Di3.0_13.1.7.2209032.1_0.zip",
+   "parts": 21,
+   "bytes": 2031157125,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.7",
+   "publishedSha256": [
+    "de7b5d9f130a90c2dba3e58347c6a2bd6e547bd3e3e573e0d811a81adc9adce4"
+   ],
+   "models": [
+    "纯电车型 / Qin PLUS EV",
+    "超级混动车型 / QinPlus DM-i（2021款）",
+    "超级混动车型 / SongPlus DM-i"
+   ],
+   "folder": "Di3/13.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/3.0UI/Di3.0_13.1.7.2211100.1_0.zip",
+   "fileName": "Di3.0_13.1.7.2211100.1_0.zip",
+   "parts": 21,
+   "bytes": 2020755286,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.7",
+   "publishedSha256": [
+    "87111c903851fa4765346032e810f296adc343fd8c78328fddcf2161f119cd72"
+   ],
+   "models": [
+    "超级混动车型 / Tang DM-i"
+   ],
+   "folder": "Di3/13.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/13.x芯片组/3.0UI/Di3.0_13.1.7.2211200.1_0.zip",
+   "fileName": "Di3.0_13.1.7.2211200.1_0.zip",
+   "parts": 21,
+   "bytes": 2037188512,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "13.1.7",
+   "publishedSha256": [
+    "d44cf5761c4b4a2bb7facee07bad10e6427a364f91d12ea96d2ac6a52d04a1ed"
+   ],
+   "models": [
+    "纯电车型 / Qin PLUS EV",
+    "超级混动车型 / QinPlus DM-i（2021款）",
+    "超级混动车型 / SongPlus DM-i",
+    "超级混动车型 / Tang DM-i"
+   ],
+   "folder": "Di3/13.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/15.x芯片组/EV车型/Di3.0_15.1.28.2206140.1.15.2.6.2206156.2.zip",
+   "fileName": "Di3.0_15.1.28.2206140.1.15.2.6.2206156.2.zip",
+   "parts": 18,
+   "bytes": 1742952025,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "15.1.28",
+   "publishedSha256": [
+    "d1ee3670403206950422be85d511d4e6d410c588f9cfc5bb115d9780a60add8a"
+   ],
+   "models": [
+    "纯电车型 / 全新一代TangEV 2021"
+   ],
+   "folder": "Di3/15.x芯片组/EV车型",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/15.x芯片组/EV车型/Di3.0_15.1.28.2209270.1.15.2.6.2209226.2.zip",
+   "fileName": "Di3.0_15.1.28.2209270.1.15.2.6.2209226.2.zip",
+   "parts": 18,
+   "bytes": 1779523377,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "15.1.28",
+   "publishedSha256": [
+    "848ecc8be9d0e77c2f52aa8c26c836d0f76cb22da2cff551e85c57b4e09d1313"
+   ],
+   "models": [
+    "纯电车型 / 全新一代TangEV 2021"
+   ],
+   "folder": "Di3/15.x芯片组/EV车型",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/15.x芯片组/3.0UI/Di3.0_15.1.7.2112200.1_1.zip",
+   "fileName": "Di3.0_15.1.7.2112200.1_1.zip",
+   "parts": 20,
+   "bytes": 1934297065,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "15.1.7",
+   "publishedSha256": [
+    "2e7d7178b59b575c5aa628a5034e0d1d6c96116e3fe8b365e29bbde49bed67db"
+   ],
+   "models": [
+    "混动车型 / HanDM",
+    "纯电车型 / HanEV"
+   ],
+   "folder": "Di3/15.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/15.x芯片组/3.0UI/Di3.0_15.1.7.2201130.1_1.zip",
+   "fileName": "Di3.0_15.1.7.2201130.1_1.zip",
+   "parts": 20,
+   "bytes": 1927640109,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "15.1.7",
+   "publishedSha256": [
+    "4c8ada100228e62cd0e23e314839a19c921f3901cb2bfc27dcfe1a1855ce6883"
+   ],
+   "models": [
+    "纯电车型 / Song PLUS EV"
+   ],
+   "folder": "Di3/15.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/15.x芯片组/3.0UI/Di3.0_15.1.7.2204050.1_0.zip",
+   "fileName": "Di3.0_15.1.7.2204050.1_0.zip",
+   "parts": 20,
+   "bytes": 1941585255,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "15.1.7",
+   "publishedSha256": [
+    "a76baa1f7ab2970be0fc1589f84935347b26da9d1f870721ddcf59a91e7dc5d1"
+   ],
+   "models": [
+    "混动车型 / HanDM",
+    "纯电车型 / HanEV",
+    "纯电车型 / Song PLUS EV",
+    "燃油车型 / YuanPro / 10.1寸旋转屏pad（三代Dilink）"
+   ],
+   "folder": "Di3/15.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/15.x芯片组/3.0UI/Di3.0_15.1.7.2205262.1_0.zip",
+   "fileName": "Di3.0_15.1.7.2205262.1_0.zip",
+   "parts": 20,
+   "bytes": 1968155256,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "15.1.7",
+   "publishedSha256": [
+    "50afe6709dd70bd566ff0f3e2beedcf29cde1a68a9dc60548628e730bef9f6a0"
+   ],
+   "models": [
+    "混动车型 / HanDM",
+    "纯电车型 / HanEV",
+    "纯电车型 / Song PLUS EV"
+   ],
+   "folder": "Di3/15.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/15.x芯片组/3.0UI/Di3.0_15.1.7.2209031.1_0.zip",
+   "fileName": "Di3.0_15.1.7.2209031.1_0.zip",
+   "parts": 21,
+   "bytes": 2025083716,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "15.1.7",
+   "publishedSha256": [
+    "a577aee4a805c2fc26124f2c2041a1cae854b9c2184e62cf518cc44e077922b0"
+   ],
+   "models": [
+    "混动车型 / HanDM",
+    "纯电车型 / HanEV",
+    "纯电车型 / Song PLUS EV"
+   ],
+   "folder": "Di3/15.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/15.x芯片组/3.0UI/Di3.0_15.1.7.2209032.1_0.zip",
+   "fileName": "Di3.0_15.1.7.2209032.1_0.zip",
+   "parts": 21,
+   "bytes": 2032655514,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "15.1.7",
+   "publishedSha256": [
+    "b0783aed77c13800e2f0f947bc2d92958a5b4be87fe7ef9dd0c13bdc3a49039e"
+   ],
+   "models": [
+    "纯电车型 / Song PLUS EV"
+   ],
+   "folder": "Di3/15.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/15.x芯片组/3.0UI/Di3.0_15.1.7.2211200.1_0.zip",
+   "fileName": "Di3.0_15.1.7.2211200.1_0.zip",
+   "parts": 21,
+   "bytes": 2036677942,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "15.1.7",
+   "publishedSha256": [
+    "ec63e8ae1eebdb142f7134973504ff42b2e550fa1545adb9252613a2add4502b"
+   ],
+   "models": [
+    "混动车型 / HanDM",
+    "纯电车型 / HanEV",
+    "纯电车型 / Song PLUS EV",
+    "混动车型 / 全新一代Tang DM（2021款）",
+    "纯电车型 / 全新一代TangEV 2021"
+   ],
+   "folder": "Di3/15.x芯片组/3.0UI",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip2",
+   "branch": "main",
+   "base": "Di3/15.x芯片组/EV车型/Di3.0_15.1.9.2109140.1.15.2.6.2109070.2.zip",
+   "fileName": "Di3.0_15.1.9.2109140.1.15.2.6.2109070.2.zip",
+   "parts": 14,
+   "bytes": 1369240403,
+   "multipart": true,
+   "platform": "Di3.0",
+   "softwareVersion": "15.1.9",
+   "publishedSha256": [
+    "e5b2d0b1788f9ea10be5b9e669ccc5b0aa6583b882e9291119fd68cfd0063dd5"
+   ],
+   "models": [
+    "纯电车型 / 全新一代TangEV 2021"
+   ],
+   "folder": "Di3/15.x芯片组/EV车型",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip3",
+   "branch": "main",
+   "base": "Di4/16.x芯片组/Di4.0_16.1.18.2203180.1.16.2.2.2203190.2.16.3.2.2203190.2.zip",
+   "fileName": "Di4.0_16.1.18.2203180.1.16.2.2.2203190.2.16.3.2.2203190.2.zip",
+   "parts": 21,
+   "bytes": 2061094025,
+   "multipart": true,
+   "platform": "Di4.0",
+   "softwareVersion": "16.1.18",
+   "publishedSha256": [
+    "3d439c4ddb52444ba8059d9e7255cc0eeb024e2d8cb4c4f11a9b4217efd8b34a"
+   ],
+   "models": [
+    "纯电车型 / HanEV"
+   ],
+   "folder": "Di4/16.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip3",
+   "branch": "main",
+   "base": "Di4/16.x芯片组/Di4.0_16.1.4.2112030.1.16.2.2.2112230.2.zip",
+   "fileName": "Di4.0_16.1.4.2112030.1.16.2.2.2112230.2.zip",
+   "parts": 21,
+   "bytes": 2009067853,
+   "multipart": true,
+   "platform": "Di4.0",
+   "softwareVersion": "16.1.4",
+   "publishedSha256": [
+    "917873da2cda7e71dccd487e8c6c54c476014aea147183b4d4ddf4fec8857ca0"
+   ],
+   "models": [
+    "纯电车型 / HanEV"
+   ],
+   "folder": "Di4/16.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip3",
+   "branch": "main",
+   "base": "Di4/16.x芯片组/带16.x芯片组的17.x刷机包/Di4.0_17.1.14.2206040.1_0.zip",
+   "fileName": "Di4.0_17.1.14.2206040.1_0.zip",
+   "parts": 29,
+   "bytes": 2799721378,
+   "multipart": true,
+   "platform": "Di4.0",
+   "softwareVersion": "17.1.14",
+   "publishedSha256": [
+    "9d49c558d29fb35caf6f8292ff2d45dff6f1a72f88069e864e8650d7d0596bcb"
+   ],
+   "models": [
+    "Destroyer 05 / 15.6寸旋转屏pad（四代Dilink）"
+   ],
+   "folder": "Di4/16.x芯片组/带16.x芯片组的17.x刷机包",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip3",
+   "branch": "main",
+   "base": "Di4/17.x芯片组/Di4.0_17.1.14.2206040.1_0.zip",
+   "fileName": "Di4.0_17.1.14.2206040.1_0.zip",
+   "parts": 29,
+   "bytes": 2799721378,
+   "multipart": true,
+   "platform": "Di4.0",
+   "softwareVersion": "17.1.14",
+   "publishedSha256": [
+    "9d49c558d29fb35caf6f8292ff2d45dff6f1a72f88069e864e8650d7d0596bcb"
+   ],
+   "models": [
+    "Destroyer 05 / 15.6寸旋转屏pad（四代Dilink）"
+   ],
+   "folder": "Di4/17.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip3",
+   "branch": "main",
+   "base": "Di4/17.x芯片组/Di4.0_17.1.14.2210130.1_0.zip",
+   "fileName": "Di4.0_17.1.14.2210130.1_0.zip",
+   "parts": 30,
+   "bytes": 2978520964,
+   "multipart": true,
+   "platform": "Di4.0",
+   "softwareVersion": "17.1.14",
+   "publishedSha256": [
+    "d6f4eb1c5ab91fa8a8db241bc98eeecf222d5ee759f1c038b061941189a0adb1"
+   ],
+   "models": [
+    "超级混动车型 / Song PLUS DM-i 5G",
+    "超级混动车型 / SongPlus DM-i（5G）"
+   ],
+   "folder": "Di4/17.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip3",
+   "branch": "main",
+   "base": "Di4/16.x芯片组/带16.x芯片组的17.x刷机包/Di4.0_17.1.14.2210283.1_0.zip",
+   "fileName": "Di4.0_17.1.14.2210283.1_0.zip",
+   "parts": 31,
+   "bytes": 3038695137,
+   "multipart": true,
+   "platform": "Di4.0",
+   "softwareVersion": "17.1.14",
+   "publishedSha256": [
+    "1cf80e9568efcadb84fbc02622e7b561c9c4054df95822aacaa18f3f0b08eb31"
+   ],
+   "models": [
+    "纯电车型 / HanEV"
+   ],
+   "folder": "Di4/16.x芯片组/带16.x芯片组的17.x刷机包",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip3",
+   "branch": "main",
+   "base": "Di4/17.x芯片组/Di4.0_17.1.14.2210283.1_0.zip",
+   "fileName": "Di4.0_17.1.14.2210283.1_0.zip",
+   "parts": 31,
+   "bytes": 3038695137,
+   "multipart": true,
+   "platform": "Di4.0",
+   "softwareVersion": "17.1.14",
+   "publishedSha256": [
+    "1cf80e9568efcadb84fbc02622e7b561c9c4054df95822aacaa18f3f0b08eb31"
+   ],
+   "models": [
+    "纯电车型 / HanEV"
+   ],
+   "folder": "Di4/17.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip3",
+   "branch": "main",
+   "base": "Di4/16.x芯片组/带16.x芯片组的17.x刷机包/Di4.0_17.1.17.2202280.1_0.zip",
+   "fileName": "Di4.0_17.1.17.2202280.1_0.zip",
+   "parts": 26,
+   "bytes": 2570728097,
+   "multipart": true,
+   "platform": "Di4.0",
+   "softwareVersion": "17.1.17",
+   "publishedSha256": [
+    "56b484640aa2d6d238ad363f7a75f598f577ad9409f4e64f10c4554efb5249bf"
+   ],
+   "models": [
+    "Destroyer 05 / 15.6寸旋转屏pad（四代Dilink）"
+   ],
+   "folder": "Di4/16.x芯片组/带16.x芯片组的17.x刷机包",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip3",
+   "branch": "main",
+   "base": "Di4/17.x芯片组/Di4.0_17.1.17.2202280.1_0.zip",
+   "fileName": "Di4.0_17.1.17.2202280.1_0.zip",
+   "parts": 26,
+   "bytes": 2570728097,
+   "multipart": true,
+   "platform": "Di4.0",
+   "softwareVersion": "17.1.17",
+   "publishedSha256": [
+    "56b484640aa2d6d238ad363f7a75f598f577ad9409f4e64f10c4554efb5249bf"
+   ],
+   "models": [
+    "Destroyer 05 / 15.6寸旋转屏pad（四代Dilink）"
+   ],
+   "folder": "Di4/17.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip3",
+   "branch": "main",
+   "base": "Di4/21.x芯片组/Di4.0_1for2_21.1.10.2208030.1_0.zip",
+   "fileName": "Di4.0_1for2_21.1.10.2208030.1_0.zip",
+   "parts": 30,
+   "bytes": 2950052648,
+   "multipart": true,
+   "platform": "Di4.0",
+   "softwareVersion": "21.1.10",
+   "publishedSha256": [
+    "2bacb7f25f3589e8dfd58234ced3729954a63c6c2e6719386db65a6d4a99f1b3"
+   ],
+   "models": [
+    "纯电车型 / HanEV 22款",
+    "超级混动车型 / HanDM-i"
+   ],
+   "folder": "Di4/21.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip3",
+   "branch": "main",
+   "base": "Di4/21.x芯片组/Di4.0_1for2_21.1.14.2301030.1_1.zip",
+   "fileName": "Di4.0_1for2_21.1.14.2301030.1_1.zip",
+   "parts": 32,
+   "bytes": 3109022472,
+   "multipart": true,
+   "platform": "Di4.0",
+   "softwareVersion": "21.1.14",
+   "publishedSha256": [
+    "37b1869e649f241095ec83070f2f8c338b740d113d9e841cc19325ce50e0647a"
+   ],
+   "models": [
+    "Seal"
+   ],
+   "folder": "Di4/21.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip3",
+   "branch": "main",
+   "base": "Di4/21.x芯片组/Di4.0_1for2_21.1.2.2204060.1_0.zip",
+   "fileName": "Di4.0_1for2_21.1.2.2204060.1_0.zip",
+   "parts": 27,
+   "bytes": 2609614229,
+   "multipart": true,
+   "platform": "Di4.0",
+   "softwareVersion": "21.1.2",
+   "publishedSha256": [
+    "110f0b88b6fae4115a980a13fd7250671f1a6a18a1457d8b6dfce79022ad8fc4"
+   ],
+   "models": [],
+   "folder": "Di4/21.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip3",
+   "branch": "main",
+   "base": "Di4/21.x芯片组/Di4.0_1for2_21.1.2.2206010.1_2.zip",
+   "fileName": "Di4.0_1for2_21.1.2.2206010.1_2.zip",
+   "parts": 27,
+   "bytes": 2657630646,
+   "multipart": true,
+   "platform": "Di4.0",
+   "softwareVersion": "21.1.2",
+   "publishedSha256": [
+    "b15821372dbfe5a717e4039e99c0f4029eb9b37e53a4ab18f71b17758e7739ed"
+   ],
+   "models": [],
+   "folder": "Di4/21.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip3",
+   "branch": "main",
+   "base": "Di4/21.x芯片组/Di4.0_1for2_21.1.2.2208160.1_0.zip",
+   "fileName": "Di4.0_1for2_21.1.2.2208160.1_0.zip",
+   "parts": 30,
+   "bytes": 2974388339,
+   "multipart": true,
+   "platform": "Di4.0",
+   "softwareVersion": "21.1.2",
+   "publishedSha256": [
+    "ba75fef2e0a8c973e9e4ecb3bbed0da80477f758337e15b3f01d9bf52e3005d2"
+   ],
+   "models": [
+    "纯电车型 / 22款TangEV",
+    "超级混动车型 / 22款Tang DM-p"
+   ],
+   "folder": "Di4/21.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip3",
+   "branch": "main",
+   "base": "Di4/21.x芯片组/Di4.0_1for2_21.1.2.2208230.1_2.zip",
+   "fileName": "Di4.0_1for2_21.1.2.2208230.1_2.zip",
+   "parts": 30,
+   "bytes": 2939319389,
+   "multipart": true,
+   "platform": "Di4.0",
+   "softwareVersion": "21.1.2",
+   "publishedSha256": [
+    "f567baf39c74d3ca7ba7d9cee504c2498e32baa6d8104c9c0f0f42230048180f"
+   ],
+   "models": [
+    "纯电车型 / HanEV 22款",
+    "超级混动车型 / HanDM-i"
+   ],
+   "folder": "Di4/21.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip3",
+   "branch": "main",
+   "base": "Di4/21.x芯片组/Di4.0_1for2_21.1.2.2208231.1_2.zip",
+   "fileName": "Di4.0_1for2_21.1.2.2208231.1_2.zip",
+   "parts": 30,
+   "bytes": 2937145797,
+   "multipart": true,
+   "platform": "Di4.0",
+   "softwareVersion": "21.1.2",
+   "publishedSha256": [
+    "5b9b89fd28b91454c0abdc7174200685517b0ff7d3a0c23b5508883e39a09043"
+   ],
+   "models": [
+    "纯电车型 / HanEV 22款",
+    "超级混动车型 / HanDM-i",
+    "超级混动车型 / HanDM-p"
+   ],
+   "folder": "Di4/21.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip3",
+   "branch": "main",
+   "base": "Di4/21.x芯片组/Di4.0_1for2_21.1.2.2209230.1_0.zip",
+   "fileName": "Di4.0_1for2_21.1.2.2209230.1_0.zip",
+   "parts": 31,
+   "bytes": 3016180654,
+   "multipart": true,
+   "platform": "Di4.0",
+   "softwareVersion": "21.1.2",
+   "publishedSha256": [
+    "3a8831b36fb6b60341573a5ab7616d06deee4c62d303d3ffb38a7ce826614679"
+   ],
+   "models": [
+    "Seal"
+   ],
+   "folder": "Di4/21.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip3",
+   "branch": "main",
+   "base": "Di4/21.x芯片组/Di4.0_1for2_21.1.2.2210283.1_0.zip",
+   "fileName": "Di4.0_1for2_21.1.2.2210283.1_0.zip",
+   "parts": 31,
+   "bytes": 3076023653,
+   "multipart": true,
+   "platform": "Di4.0",
+   "softwareVersion": "21.1.2",
+   "publishedSha256": [
+    "ea9ca8f08ac6e777eb6b55764b7a52b44d232c0d98e575e82ae210cc9ac09e64"
+   ],
+   "models": [
+    "纯电车型 / HanEV 22款",
+    "超级混动车型 / HanDM-i",
+    "超级混动车型 / HanDM-p"
+   ],
+   "folder": "Di4/21.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip3",
+   "branch": "main",
+   "base": "Di4/21.x芯片组/Di4.0_1for2_21.1.2.2210284.1_1.zip",
+   "fileName": "Di4.0_1for2_21.1.2.2210284.1_1.zip",
+   "parts": 31,
+   "bytes": 3075827585,
+   "multipart": true,
+   "platform": "Di4.0",
+   "softwareVersion": "21.1.2",
+   "publishedSha256": [
+    "f01dd1d061bb90e1d8a434854144e3942b857346366e375486f7b9f1fc2c77ad"
+   ],
+   "models": [
+    "Seal"
+   ],
+   "folder": "Di4/21.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip3",
+   "branch": "main",
+   "base": "Di4/21.x芯片组/Di4.0_1for2_21.1.2.2212013.1_0.zip",
+   "fileName": "Di4.0_1for2_21.1.2.2212013.1_0.zip",
+   "parts": 32,
+   "bytes": 3108775562,
+   "multipart": true,
+   "platform": "Di4.0",
+   "softwareVersion": "21.1.2",
+   "publishedSha256": [
+    "a51aacad354f0bf37213321da094ac11a6d76cdab7efcd8cc9da517642f5cc63"
+   ],
+   "models": [
+    "Frigate 07"
+   ],
+   "folder": "Di4/21.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip3",
+   "branch": "main",
+   "base": "Di4/21.x芯片组/Di4.0_1for2_21.1.2.2212080.1_0（唐DMP）.zip",
+   "fileName": "Di4.0_1for2_21.1.2.2212080.1_0（唐DMP）.zip",
+   "parts": 32,
+   "bytes": 3108874203,
+   "multipart": true,
+   "platform": "Di4.0",
+   "softwareVersion": "21.1.2",
+   "publishedSha256": [
+    "f8ab1c34faf6b568777d87a8c7c299f740872b5633b49946853b62431c20f5aa"
+   ],
+   "models": [],
+   "folder": "Di4/21.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip3",
+   "branch": "main",
+   "base": "Di4/21.x芯片组/Di4.0_1for2_21.1.2.2212080.1_0（汉DMP、汉DM-i、汉EV22款）.zip",
+   "fileName": "Di4.0_1for2_21.1.2.2212080.1_0（汉DMP、汉DM-i、汉EV22款）.zip",
+   "parts": 32,
+   "bytes": 3109058077,
+   "multipart": true,
+   "platform": "Di4.0",
+   "softwareVersion": "21.1.2",
+   "publishedSha256": [
+    "5e2649dd6b0ceb2fd015a88322c53764ced6264884c49cf754227e8693b0956b"
+   ],
+   "models": [],
+   "folder": "Di4/21.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip3",
+   "branch": "main",
+   "base": "Di4/21.x芯片组/Di4.0_1for2_21.1.2.2212080.1_3.zip",
+   "fileName": "Di4.0_1for2_21.1.2.2212080.1_3.zip",
+   "parts": 32,
+   "bytes": 3108895846,
+   "multipart": true,
+   "platform": "Di4.0",
+   "softwareVersion": "21.1.2",
+   "publishedSha256": [
+    "2329b884db27c75e935ee8be10c788dc6bfd18401c65aa2c2d5fb12c49b95dc2"
+   ],
+   "models": [
+    "Seal"
+   ],
+   "folder": "Di4/21.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip3",
+   "branch": "main",
+   "base": "Di4/21.x芯片组/Di4.0_1for2_21.1.7.2206110.1_3.zip",
+   "fileName": "Di4.0_1for2_21.1.7.2206110.1_3.zip",
+   "parts": 27,
+   "bytes": 2657908675,
+   "multipart": true,
+   "platform": "Di4.0",
+   "softwareVersion": "21.1.7",
+   "publishedSha256": [
+    "0a7c3c9c15ab3e432e671cec7309f071f85831e27c3f78060dcb97fe2ab054d5"
+   ],
+   "models": [],
+   "folder": "Di4/21.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip3",
+   "branch": "main",
+   "base": "Di5/23.x芯片组/Di5.0_23.1.2.2209151.1.23.2.2.2209151.2.zip",
+   "fileName": "Di5.0_23.1.2.2209151.1.23.2.2.2209151.2.zip",
+   "parts": 36,
+   "bytes": 3576130690,
+   "multipart": true,
+   "platform": "Di5.0",
+   "softwareVersion": "23.1.2",
+   "publishedSha256": [
+    "581f346780bc968f3da43e7ced51ee33735b99fa488b6c8e05e2ff3f9e96deff"
+   ],
+   "models": [
+    "D9"
+   ],
+   "folder": "Di5/23.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip3",
+   "branch": "main",
+   "base": "Di5/23.x芯片组/Di5.0_23.1.2.2209156.1.23.2.2.2209152.2.zip",
+   "fileName": "Di5.0_23.1.2.2209156.1.23.2.2.2209152.2.zip",
+   "parts": 37,
+   "bytes": 3650347805,
+   "multipart": true,
+   "platform": "Di5.0",
+   "softwareVersion": "23.1.2",
+   "publishedSha256": [
+    "ce585c21dba8852d0dc621e41c3152f2fef8771fe053a40bc410980aed0fcf05"
+   ],
+   "models": [
+    "D9"
+   ],
+   "folder": "Di5/23.x芯片组",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Android/S7/S7-17款多媒体更新程序V2.0.zip",
+   "fileName": "S7-17款多媒体更新程序V2.0.zip",
+   "parts": 2,
+   "bytes": 191313187,
+   "multipart": true,
+   "platform": "Android",
+   "softwareVersion": null,
+   "publishedSha256": [],
+   "models": [],
+   "folder": "Android/S7",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "WinCE/S7/S7-多媒体刷新固件1.0.zip",
+   "fileName": "S7-多媒体刷新固件1.0.zip",
+   "parts": 3,
+   "bytes": 274235827,
+   "multipart": true,
+   "platform": "WinCE",
+   "softwareVersion": null,
+   "publishedSha256": [],
+   "models": [],
+   "folder": "WinCE/S7",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "WinCE/S7/S7多媒体SD卡更新程序V2.0（无TV版）.rar",
+   "fileName": "S7多媒体SD卡更新程序V2.0（无TV版）.rar",
+   "parts": 4,
+   "bytes": 303869383,
+   "multipart": true,
+   "platform": "WinCE",
+   "softwareVersion": null,
+   "publishedSha256": [],
+   "models": [],
+   "folder": "WinCE/S7",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "WinCE/S7/S7多媒体SD卡更新程序V2.0（有TV版）.rar",
+   "fileName": "S7多媒体SD卡更新程序V2.0（有TV版）.rar",
+   "parts": 4,
+   "bytes": 304329296,
+   "multipart": true,
+   "platform": "WinCE",
+   "softwareVersion": null,
+   "publishedSha256": [],
+   "models": [],
+   "folder": "WinCE/S7",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "WinCE/S7/S7多媒体SD卡更新程序V2.0（有TV版）开机不启动导航版.7z",
+   "fileName": "S7多媒体SD卡更新程序V2.0（有TV版）开机不启动导航版.7z",
+   "parts": 3,
+   "bytes": 263643388,
+   "multipart": true,
+   "platform": "WinCE",
+   "softwareVersion": null,
+   "publishedSha256": [],
+   "models": [],
+   "folder": "WinCE/S7",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "WinCE/S7/S7多媒体更新程序V3.0（无TV版）.zip",
+   "fileName": "S7多媒体更新程序V3.0（无TV版）.zip",
+   "parts": 4,
+   "bytes": 320273286,
+   "multipart": true,
+   "platform": "WinCE",
+   "softwareVersion": null,
+   "publishedSha256": [],
+   "models": [],
+   "folder": "WinCE/S7",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di1/VP128_1.18.1912190.10.1911270.zip",
+   "fileName": "VP128_1.18.1912190.10.1911270.zip",
+   "parts": 16,
+   "bytes": 1552292521,
+   "multipart": true,
+   "platform": "Di1",
+   "softwareVersion": "1.18.1912190",
+   "publishedSha256": [
+    "31ab9fa2a3b8b07e500678602f70fae239d0dc5daea523d37213035255889b94"
+   ],
+   "models": [
+    "纯电车型 / SongEV_18款"
+   ],
+   "folder": "Di1",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di1/VP128_1.18.1912190.6.1911270.zip",
+   "fileName": "VP128_1.18.1912190.6.1911270.zip",
+   "parts": 16,
+   "bytes": 1552290220,
+   "multipart": true,
+   "platform": "Di1",
+   "softwareVersion": "1.18.1912190",
+   "publishedSha256": [
+    "3c4c75ded5e65f9bec91f24ce95cbf3423bb4dcb0db522426812032d971b69ab"
+   ],
+   "models": [
+    "混动车型 / SongDM"
+   ],
+   "folder": "Di1",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di1/VP128_1.18.1912190.7.1911270.zip",
+   "fileName": "VP128_1.18.1912190.7.1911270.zip",
+   "parts": 16,
+   "bytes": 1552287630,
+   "multipart": true,
+   "platform": "Di1",
+   "softwareVersion": "1.18.1912190",
+   "publishedSha256": [
+    "59ff99fbbe4508d6021caaa631c6bc3e3983b0e0f38514147952850a014a72e5"
+   ],
+   "models": [],
+   "folder": "Di1",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di1/VP128_1.36.2004030.4.2004039.zip",
+   "fileName": "VP128_1.36.2004030.4.2004039.zip",
+   "parts": 16,
+   "bytes": 1551830790,
+   "multipart": true,
+   "platform": "Di1",
+   "softwareVersion": "1.36.2004030",
+   "publishedSha256": [
+    "58ea64414a7a553015157ac2ee741e714407c8072e6321151d655d721e5944d2"
+   ],
+   "models": [],
+   "folder": "Di1",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di1/VP128_1.36.2005220.2.2005229.zip",
+   "fileName": "VP128_1.36.2005220.2.2005229.zip",
+   "parts": 16,
+   "bytes": 1550237222,
+   "multipart": true,
+   "platform": "Di1",
+   "softwareVersion": "1.36.2005220",
+   "publishedSha256": [
+    "26713d3abf187cae31cdd6b0bff3a80def001f76e59a112241e428bca6115de1"
+   ],
+   "models": [
+    "纯电车型 / QinPro_EV",
+    "燃油车型 / 全新一代Tang_燃油版"
+   ],
+   "folder": "Di1",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di1/VP128_1.36.2005220.3.2005229.zip",
+   "fileName": "VP128_1.36.2005220.3.2005229.zip",
+   "parts": 16,
+   "bytes": 1551245049,
+   "multipart": true,
+   "platform": "Di1",
+   "softwareVersion": "1.36.2005220",
+   "publishedSha256": [
+    "273ba35b49959a93c61e91908ff0aed266f9fd5112c7c0a5c0bc288620e11789"
+   ],
+   "models": [
+    "纯电车型 / Song MAX EV / 12.8寸旋转屏pad（一代dilink）"
+   ],
+   "folder": "Di1",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di1/VP128_1.36.2005220.5.2005229.zip",
+   "fileName": "VP128_1.36.2005220.5.2005229.zip",
+   "parts": 16,
+   "bytes": 1551244669,
+   "multipart": true,
+   "platform": "Di1",
+   "softwareVersion": "1.36.2005220",
+   "publishedSha256": [
+    "0fed288fc04fa6c4aa35d9bf6905297d5548ee991f0ee515ffba2e1d0ce06676"
+   ],
+   "models": [
+    "燃油车型 / QinPro"
+   ],
+   "folder": "Di1",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di1/VP128_1.36.2106220.9.2107060.zip",
+   "fileName": "VP128_1.36.2106220.9.2107060.zip",
+   "parts": 16,
+   "bytes": 1558652548,
+   "multipart": true,
+   "platform": "Di1",
+   "softwareVersion": "1.36.2106220",
+   "publishedSha256": [
+    "9fd613dd7a1fef5067623fe14869532be898fa92368d3b2fd98355608982d6ec"
+   ],
+   "models": [
+    "纯电车型 / QinPro_EV"
+   ],
+   "folder": "Di1",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di1/VP128_1.37.2010130.1.2009300.zip",
+   "fileName": "VP128_1.37.2010130.1.2009300.zip",
+   "parts": 18,
+   "bytes": 1707164901,
+   "multipart": true,
+   "platform": "Di1",
+   "softwareVersion": "1.37.2010130",
+   "publishedSha256": [
+    "1609b66f696e717960f10d22de394a0c37a84489bbfae12a7e43aeb188a0dcfc"
+   ],
+   "models": [
+    "混动车型 / 全新一代Tang DM",
+    "纯电车型 / 全新一代Tang_纯电版"
+   ],
+   "folder": "Di1",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di1/VP128_1.37.2011060.6.2010220.zip",
+   "fileName": "VP128_1.37.2011060.6.2010220.zip",
+   "parts": 18,
+   "bytes": 1708877028,
+   "multipart": true,
+   "platform": "Di1",
+   "softwareVersion": "1.37.2011060",
+   "publishedSha256": [
+    "df84fa90963c43fe3873ad2bb0a6eca9be2a0829980688f685198dd267cd6f10"
+   ],
+   "models": [
+    "混动车型 / Song MAX DM"
+   ],
+   "folder": "Di1",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di1/VP128_1.37.2011060.7.2010220.zip",
+   "fileName": "VP128_1.37.2011060.7.2010220.zip",
+   "parts": 18,
+   "bytes": 1708874854,
+   "multipart": true,
+   "platform": "Di1",
+   "softwareVersion": "1.37.2011060",
+   "publishedSha256": [
+    "74f7a6e1b38fbea310f8d58f6b58ac9cb66c857a25f2df57cfafedaab7c0e942"
+   ],
+   "models": [
+    "燃油车型 / Song MAX / 12.8寸旋转屏pad（一代Dilink）"
+   ],
+   "folder": "Di1",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di1/VP128_1.38.2101090.13.2101090.zip",
+   "fileName": "VP128_1.38.2101090.13.2101090.zip",
+   "parts": 18,
+   "bytes": 1775454226,
+   "multipart": true,
+   "platform": "Di1",
+   "softwareVersion": "1.38.2101090",
+   "publishedSha256": [
+    "0476b4cb2850e4aa1b2ddd0a6995e3eda6020275fad56788039a6aeb1ff4b942"
+   ],
+   "models": [
+    "纯电车型 / YuanEV / 10.1寸旋转屏pad（一代Dilink）"
+   ],
+   "folder": "Di1",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di1/VP128_1.38.2103120.11.2103090.zip",
+   "fileName": "VP128_1.38.2103120.11.2103090.zip",
+   "parts": 18,
+   "bytes": 1780332681,
+   "multipart": true,
+   "platform": "Di1",
+   "softwareVersion": "1.38.2103120",
+   "publishedSha256": [
+    "68661e73d8f7c99a1f6ee3817d61408c36e95f1545b812daf67ecb016b4b6f3b"
+   ],
+   "models": [
+    "纯电车型 / SongPro_EV"
+   ],
+   "folder": "Di1",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di1/VP128_1.38.2103120.14.2103090.zip",
+   "fileName": "VP128_1.38.2103120.14.2103090.zip",
+   "parts": 18,
+   "bytes": 1780334671,
+   "multipart": true,
+   "platform": "Di1",
+   "softwareVersion": "1.38.2103120",
+   "publishedSha256": [
+    "81871cf35eefaef7ab6048ec2fb7014b61321c9e2f6fa941fc1e31460def20aa"
+   ],
+   "models": [
+    "混动车型 / SongPro_DM"
+   ],
+   "folder": "Di1",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di1/VP128_1.38.2108300.15.210706.zip",
+   "fileName": "VP128_1.38.2108300.15.210706.zip",
+   "parts": 18,
+   "bytes": 1780237084,
+   "multipart": true,
+   "platform": "Di1",
+   "softwareVersion": "1.38.2108300",
+   "publishedSha256": [
+    "f08d861e6d9777e66a485d2420988aaed10bed7378b7f7b1cec8b23243062104"
+   ],
+   "models": [],
+   "folder": "Di1",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di1/VP128_1.49.2106220.2.2107060.zip",
+   "fileName": "VP128_1.49.2106220.2.2107060.zip",
+   "parts": 18,
+   "bytes": 1712955616,
+   "multipart": true,
+   "platform": "Di1",
+   "softwareVersion": "1.49.2106220",
+   "publishedSha256": [
+    "6fcac5232d0454ee47bb585f8cb3c0f2818ca601fb2ae99197e662ef8016d7ad"
+   ],
+   "models": [],
+   "folder": "Di1",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di1/VP128_1.49.2106220.3.2107060.zip",
+   "fileName": "VP128_1.49.2106220.3.2107060.zip",
+   "parts": 18,
+   "bytes": 1714000365,
+   "multipart": true,
+   "platform": "Di1",
+   "softwareVersion": "1.49.2106220",
+   "publishedSha256": [
+    "c4c0a8a0ece48dba3d23d88476142f0409eba72f2843de647ab71667119719be"
+   ],
+   "models": [
+    "纯电车型 / 全新一代Tang_纯电版"
+   ],
+   "folder": "Di1",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "Di1/VP128_1.50.2106240.7.2107060.zip",
+   "fileName": "VP128_1.50.2106240.7.2107060.zip",
+   "parts": 18,
+   "bytes": 1713462495,
+   "multipart": true,
+   "platform": "Di1",
+   "softwareVersion": "1.50.2106240",
+   "publishedSha256": [
+    "e3ece3377544540361b81e35c7c5e0e5584672ec5976fa92838fd5345fc5564d"
+   ],
+   "models": [],
+   "folder": "Di1",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "WinCE/唐/唐多媒体SD卡更新程序v4.0-带SEC设置.zip",
+   "fileName": "唐多媒体SD卡更新程序v4.0-带SEC设置.zip",
+   "parts": 4,
+   "bytes": 303299631,
+   "multipart": true,
+   "platform": "WinCE",
+   "softwareVersion": null,
+   "publishedSha256": [],
+   "models": [],
+   "folder": "WinCE/唐",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "WinCE/唐/唐多媒体更新程序V4.0.rar",
+   "fileName": "唐多媒体更新程序V4.0.rar",
+   "parts": 5,
+   "bytes": 436450200,
+   "multipart": true,
+   "platform": "WinCE",
+   "softwareVersion": null,
+   "publishedSha256": [],
+   "models": [],
+   "folder": "WinCE/唐",
+   "region": "China (mainland)"
+  },
+  {
+   "brand": "BYD",
+   "repo": "BYDcar/BYDPackagesByChip1",
+   "branch": "main",
+   "base": "WinCE/S6/比亚迪S6 多媒体系统升级程序V2.1.zip",
+   "fileName": "比亚迪S6 多媒体系统升级程序V2.1.zip",
+   "parts": 1,
+   "bytes": 23635058,
+   "multipart": false,
+   "platform": "WinCE",
+   "softwareVersion": null,
+   "publishedSha256": [],
+   "models": [],
+   "folder": "WinCE/S6",
+   "region": "China (mainland)"
+  }
+ ],
+ "id": "bydcar-github",
+ "type": "github"
+}

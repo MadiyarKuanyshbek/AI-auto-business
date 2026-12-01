@@ -94,3 +94,18 @@ describe("ссылки и статусы", () => {
     for (const m of need) expect(have.has(m)).toBe(true);
   });
 });
+
+describe("фильтр релевантности (короткие и двусмысленные названия)", () => {
+  const rel = (make: string, model: string, title: string, url = "") => core.isRelevant({ title, url, snippet: "" }, makeInfo(make), { make, ...carOf(make, model) });
+  it("марка «Li» не находится внутри любого слова", () => {
+    expect(rel("Li", "L9", "firmware list for all products")).toBe(false);
+  });
+  it("посторонние прошивки (швейные машины, чужие репозитории) отклоняются", () => {
+    expect(rel("Bestune", "B70", "b70_v14.55.zip", "https://www.bernette.com/b70")).toBe(false);
+    expect(rel("Geometry", "A", "sticky-os.bin", "https://github.com/x/sticky-os")).toBe(false);
+  });
+  it("настоящие совпадения проходят", () => {
+    expect(rel("Chery", "Tiggo 7 Pro", "Chery Tiggo 7 Pro head unit firmware")).toBe(true);
+    expect(rel("Haval", "Jolion", "Прошивка ГУ Haval Jolion")).toBe(true);
+  });
+});

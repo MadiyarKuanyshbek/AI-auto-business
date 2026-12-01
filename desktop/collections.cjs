@@ -1,0 +1,161 @@
+// Коллекции известных публичных пакетов (BYD: репозитории BYDcar на GitHub; GWM Club: публичные ссылки Яндекс Диска).
+// Записи попадают в каталог как «ссылка на файл найдена» (FILE_LINK_FOUND). Файл становится BINARY_DOWNLOADED,
+// только когда его содержимое реально получено; HASH_MATCHED, только когда собственный SHA-256 совпал с
+// независимо опубликованным значением. Ничего не запускается.
+"use strict";
+const fs = require("node:fs");
+const path = require("node:path");
+const gp = require("./ghpackage.cjs");
+const yd = require("./yadisk.cjs");
+
+function create({ state, save, log, core, analyzeDeep, quarantineDir, root = __dirname }) {
+  const dir = path.join(root, "collections");
+  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".json")) : [];
+  const collections = files.map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")));
+  const active = new Map(); // key -> { progress }
+  let manifestCache = null;
+
+  const baseRec = (o) => ({
+    key: o.key, carId: null, brand: o.brand, model: o.model, generation: null, year: null, market: o.market ?? null, region: o.region ?? null,
+    platform: o.platform ?? null, infotainmentManufacturer: null, headUnitModel: null, chipset: null, hardwareVersion: null, softwareVersion: o.softwareVersion ?? null,
+    firmwareType: o.firmwareType ?? "Head Unit / IVI OS", firmwareName: o.firmwareName, fileName: o.fileName, fileFormat: path.extname(o.fileName).replace(".", "").toLowerCase(), fileSize: o.bytes ?? null,
+    directUrl: o.directUrl, sourceUrl: o.sourceUrl, sourceDomain: o.sourceDomain, trust: o.trust ?? "community", publicationDate: o.publicationDate ?? null, discoveredAt: Date.now(), downloadedAt: null,
+    sha256: null, publishedSha256: o.publishedSha256 ?? [], hashSource: o.hashSource ?? null, hashMatched: false, signatureStatus: null, archiveValidation: null, compatibilityStatus: "COMPATIBILITY_UNKNOWN",
+    description: o.description ?? "", languages: null, releaseNotes: null, kind: "file", probe: { available: true, checkedAt: Date.now(), via: o.via }, downloaded: false, flags: [],
+    status: "DOWNLOAD_AVAILABLE", searchHistory: [{ at: Date.now(), provider: "collection", strategy: o.collection, query: o.sourceUrl }], report: null, collection: o.collection, package: o.package, downloadPolicy: o.downloadPolicy ?? "free",
+  });
+
+  /** Заносит записи коллекций в каталог (один раз на версию коллекции). */
+  function seed() {
+    state.collectionsSeeded = state.collectionsSeeded || {};
+    let added = 0;
+    for (const c of collections) {
+      if (state.collectionsSeeded[c.id] === c.version) continue;
+      for (const p of c.packages || []) {
+        let o;
+        if (c.type === "github") {
+          const key = `pkg|gh|${p.repo}|${p.base}`;
+          if (state.results[key]) continue;
+          o = {
+            key, brand: p.brand, model: (p.models && p.models.length ? p.models.join("; ") : "модели не указаны в манифесте"), platform: p.platform, region: p.region, softwareVersion: p.softwareVersion,
+            fileName: p.fileName, bytes: p.bytes, firmwareName: `${p.platform} ${p.fileName}`, directUrl: `https://github.com/${p.repo}/tree/${p.branch}/${p.base.split("/").slice(0, -1).map(encodeURIComponent).join("/")}`,
+            sourceUrl: `https://github.com/${p.repo}`, sourceDomain: "github.com", publishedSha256: p.publishedSha256, hashSource: p.publishedSha256.length ? `${p.repo}: filehash-bymodel.txt / filehash-bychip.txt` : null,
+            description: `Многотомный архив (${p.parts} ${p.multipart ? "томов .7z" : "файл"}, ${(p.bytes / 1e9).toFixed(2)} ГБ) в репозитории ${p.repo}, путь ${p.base}`, collection: c.id, via: "github", market: p.region,
+            package: { type: "github", repo: p.repo, branch: p.branch, base: p.base, parts: p.parts },
+          };
+        } else if (c.type === "yadisk") {
+          const key = `pkg|yd|${p.url}|${p.name}`;
+          if (state.results[key]) continue;
+          o = {
+            key, brand: p.brand, model: p.model, platform: p.platform ?? null, region: p.region, softwareVersion: p.softwareVersion ?? null, fileName: p.name, bytes: p.size ?? null,
+            firmwareName: p.title, directUrl: p.url, sourceUrl: c.sourcePage, sourceDomain: "disk.yandex.ru", publishedSha256: p.sha256 ? [p.sha256] : [], hashSource: p.sha256 ? "API публичных ссылок Яндекс Диска (disk.yandex.ru)" : null,
+            description: p.description, collection: c.id, via: "yadisk", downloadPolicy: p.policy, firmwareType: p.firmwareType,
+            package: { type: "yadisk", url: p.url, path: p.path ?? null, name: p.name, size: p.size ?? null },
+          };
+        } else continue;
+        const rec = (state.results[o.key] = baseRec(o));
+        rec.status = core.deriveStatus(rec);
+        added++;
+      }
+      state.collectionsSeeded[c.id] = c.version;
+    }
+    if (added) {
+      log("info", `Коллекции: добавлено записей ${added}`);
+      save();
+    }
+    return added;
+  }
+
+  async function manifests() {
+    if (manifestCache) return manifestCache;
+    const texts = [];
+    for (const r of ["BYDPackagesByChip1", "BYDPackagesByChip2", "BYDPackagesByChip3"]) for (const f of ["filehash-bychip.txt", "filehash-bymodel.txt"]) texts.push(await gp.fetchText(`https://raw.githubusercontent.com/BYDcar/${r}/main/${f}`));
+    manifestCache = texts;
+    return texts;
+  }
+
+  /** Скачивание и проверка пакета записи. Возвращает { ok, error?, labels }. */
+  async function download(rec, opts = {}) {
+    if (!rec.package) return { ok: false, error: "Запись не из коллекции" };
+    if (rec.downloaded) return { ok: false, error: "Файл уже скачан" };
+    if (rec.downloadPolicy === "paid") return { ok: false, error: "Платная прошивка: программа не скачивает файлы платного распространения" };
+    if (active.has(rec.key)) return { ok: false, error: "Уже скачивается" };
+    const prog = { stage: "start", done: 0, total: rec.fileSize || 0 };
+    active.set(rec.key, prog);
+    rec.lastDownloadError = null;
+    const outBase = path.join(quarantineDir(), rec.brand === "BYD" ? "BYD" : rec.brand);
+    try {
+      let zipPath;
+      let size;
+      let sha256;
+      let md5 = null;
+      let published = rec.publishedSha256 || [];
+      let volumes = null;
+      if (rec.package.type === "github") {
+        const dest = path.join(outBase, rec.fileName.replace(/\.zip$/i, ""));
+        const r = await gp.fetchPackage({ repo: rec.package.repo, branch: rec.package.branch, basePath: rec.package.base, destDir: dest, manifestTexts: await manifests(), onProgress: (e) => Object.assign(prog, e) });
+        if (!r.ok) throw new Error(r.error || "ошибка загрузки");
+        zipPath = r.zipPath;
+        size = r.zipSize;
+        sha256 = r.sha256;
+        published = r.published.length ? r.published : published;
+        volumes = { count: r.parts, bytes: r.partsBytes };
+      } else {
+        const files = await yd.listFiles(rec.package.url);
+        const f = files.find((x) => x.name === rec.package.name);
+        if (!f) throw new Error("файл не найден по публичной ссылке (возможно, удалён)");
+        published = [f.sha256].filter(Boolean);
+        if (f.md5) rec.publishedMd5 = f.md5;
+        const dest = path.join(outBase, rec.fileName.replace(/\.[^.]+$/, ""));
+        const r = await yd.downloadFile(rec.package.url, f, dest, (e) => Object.assign(prog, { stage: "download" }, e));
+        zipPath = r.path;
+        size = r.size;
+        sha256 = r.sha256;
+        md5 = r.md5;
+        if (f.md5) rec.md5Matched = f.md5.toLowerCase() === md5;
+      }
+      prog.stage = "analyze";
+      const deep = await analyzeDeep(zipPath, rec.fileName);
+      rec.downloaded = true;
+      rec.downloadedAt = Date.now();
+      rec.storedPath = zipPath;
+      rec.fileSize = size;
+      rec.sha256 = sha256;
+      rec.md5 = md5;
+      rec.volumes = volumes;
+      rec.publishedSha256 = published;
+      rec.hashMatched = published.map((h) => h.toLowerCase()).includes(sha256);
+      rec.hashMismatch = published.length > 0 && !rec.hashMatched;
+      rec.fileFormat = deep.format;
+      rec.report = deep;
+      rec.flags = deep.flags.filter((f) => f !== "CORRUPTED_OR_UNSAFE");
+      rec.signatureStatus = deep.signature.status;
+      rec.archiveValidation = deep.archive.checked ? (deep.archive.valid === true && !deep.archive.problems.length ? "valid" : "invalid") : "not-applicable";
+      rec.metadataExtracted = !!deep.archive.entries;
+      const m = deep.metadata || {};
+      rec.softwareVersion = m.softwareVersion || rec.softwareVersion || m.buildId || m.versionFromName || null;
+      rec.internalBuild = m.internalBuild || null;
+      if (m.buildDate && !rec.publicationDate) rec.publicationDate = m.buildDate;
+      rec.headUnitModel = m.productModel || rec.headUnitModel;
+      rec.chipset = m.chipset || rec.chipset;
+      if (deep.flags.includes("CORRUPTED_OR_UNSAFE") || rec.hashMismatch) rec.corrupted = true;
+      if (deep.executableFound === true && deep.format === "pe") rec.rejected = true;
+      rec.status = core.deriveStatus(rec);
+      log("info", `Пакет ${rec.fileName}: ${rec.hashMatched ? "SHA-256 совпал с опубликованным" : rec.hashMismatch ? "SHA-256 НЕ совпал с опубликованным" : "опубликованного SHA-256 нет"}`);
+      save();
+      return { ok: true, status: rec.status, labels: core.strictLabels(rec) };
+    } catch (err) {
+      rec.lastDownloadError = err instanceof Error ? err.message : String(err);
+      log("warn", `Пакет ${rec.fileName}: ${rec.lastDownloadError}`);
+      save();
+      return { ok: false, error: rec.lastDownloadError };
+    } finally {
+      active.delete(rec.key);
+    }
+  }
+
+  const progressOf = (key) => active.get(key) || null;
+  return { seed, download, progressOf, collections };
+}
+
+module.exports = { create };

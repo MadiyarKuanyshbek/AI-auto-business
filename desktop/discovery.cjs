@@ -1,0 +1,907 @@
+// Firmware Discovery: постоянная очередь поисковых задач, фоновый исполнитель, поставщики поиска, проверка и каталог.
+// Работает в главном процессе, независимо от окна. Состояние хранится в userData/discovery.json и переживает перезапуск.
+// Ничего не записывается в автомобиль; скачанное лежит в карантине и ждёт решения в «Центре проверки».
+
+const fs = require("node:fs");
+const path = require("node:path");
+const { Readable } = require("node:stream");
+const { pipeline } = require("node:stream/promises");
+const core = require("./discovery-core.cjs");
+const exporter = require("./discovery-export.cjs");
+
+const { STATUS } = core;
+const MAX_PARALLEL = 2;
+const MAX_DOWNLOAD = 600 * 1024 * 1024;
+const HISTORY_LIMIT = 300;
+const LOG_LIMIT = 300;
+const SEARCH_ENGINES = ["duckduckgo.com", "google.com", "bing.com", "yandex.ru", "yandex.com", "baidu.com", "brave.com"];
+
+function create(deps) {
+  const { app, ipcMain, net, shell, SELFTEST, isOnline, webSearch, saveQuarantined, quarantineDir, lib, analyzeDeep, getWin } = deps;
+  const registry = JSON.parse(fs.readFileSync(path.join(__dirname, "registry.json"), "utf8"));
+  const stateFile = () => path.join(app.getPath("userData"), "discovery.json");
+
+  const fresh = () => ({
+    version: 1,
+    enabled: false,
+    paused: false,
+    enrolled: [],
+    plans: {},
+    results: {},
+    sources: {},
+    providers: {},
+    history: [],
+    log: [],
+    custom: { makes: [] },
+    seeded: false,
+    settings: { githubToken: "", braveKey: "", autoDownloadOfficial: true, maxAutoMb: 300, openAtLogin: false },
+  });
+
+  let state = fresh();
+  try {
+    const loaded = JSON.parse(fs.readFileSync(stateFile(), "utf8"));
+    state = { ...fresh(), ...loaded, settings: { ...fresh().settings, ...(loaded.settings || {}) } };
+  } catch {
+    // первый запуск или повреждённый файл: начинаем с чистого состояния
+  }
+
+  // ───────────── сохранение ─────────────
+  let saveTimer = null;
+  function saveNow() {
+    try {
+      const tmp = `${stateFile()}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(state), "utf8");
+      fs.renameSync(tmp, stateFile());
+    } catch {
+      // диск недоступен: повторим при следующем изменении
+    }
+  }
+  function save() {
+    if (saveTimer) return;
+    saveTimer = setTimeout(() => {
+      saveTimer = null;
+      saveNow();
+    }, 2500);
+  }
+  const log = (level, text) => {
+    state.log.push({ at: Date.now(), level, text: String(text).slice(0, 300) });
+    if (state.log.length > LOG_LIMIT) state.log.splice(0, state.log.length - LOG_LIMIT);
+    save();
+  };
+
+  // ───────────── реестр ─────────────
+  const allMakes = () => [...registry.makes, ...state.custom.makes];
+  const makeInfo = (make) => allMakes().find((m) => m.make === make);
+  const findCar = (carId) => {
+    for (const m of allMakes()) {
+      const c = m.cars.find((x) => x.id === carId);
+      if (c) return { make: m.make, info: m, car: { make: m.make, ...c } };
+    }
+    return null;
+  };
+  const originRank = (m) => (m.origin === "Китай" ? 0 : 1);
+
+  function enrollMake(make) {
+    const m = makeInfo(make);
+    if (!m) return 0;
+    if (!state.enrolled.includes(make)) state.enrolled.push(make);
+    let n = 0;
+    for (const c of m.cars) {
+      if (!state.plans[c.id]) {
+        state.plans[c.id] = { carId: c.id, make, model: c.model, done: {}, attempts: {}, nextAt: {}, round: 0, status: "active", recheckAt: 0, lastExhaustedAt: 0 };
+        n++;
+      }
+    }
+    save();
+    return n;
+  }
+  function enrollScope(scope) {
+    if (scope === "china") return allMakes().filter((m) => m.origin === "Китай").reduce((a, m) => a + enrollMake(m.make), 0);
+    if (scope === "all") return [...allMakes()].sort((a, b) => originRank(a) - originRank(b)).reduce((a, m) => a + enrollMake(m.make), 0);
+    if (makeInfo(scope)) return enrollMake(scope);
+    // Название «Марка Модель» или только модель: добавляем все подходящие модели
+    const q = String(scope).toLowerCase().replace(/\s+/g, " ").trim();
+    if (q.length >= 2 && !findCar(scope)) {
+      const matched = allMakes().flatMap((m) => m.cars.map((c) => ({ m, c }))).filter(({ m, c }) => {
+        const full = `${m.make} ${c.model}`.toLowerCase();
+        return full === q || c.model.toLowerCase() === q || full.startsWith(q) || (q.length >= 4 && full.includes(q));
+      });
+      if (matched.length && matched.length <= 40) {
+        let n = 0;
+        for (const { m, c } of matched) {
+          if (!state.enrolled.includes(m.make)) state.enrolled.push(m.make);
+          if (!state.plans[c.id]) {
+            state.plans[c.id] = { carId: c.id, make: m.make, model: c.model, done: {}, attempts: {}, nextAt: {}, round: 0, status: "active", recheckAt: 0, lastExhaustedAt: 0 };
+            n++;
+          }
+        }
+        save();
+        return n || matched.length;
+      }
+    }
+    const hit = findCar(scope);
+    if (hit) {
+      if (!state.enrolled.includes(hit.make)) state.enrolled.push(hit.make);
+      if (!state.plans[scope]) state.plans[scope] = { carId: scope, make: hit.make, model: hit.car.model, done: {}, attempts: {}, nextAt: {}, round: 0, status: "active", recheckAt: 0, lastExhaustedAt: 0 };
+      save();
+      return 1;
+    }
+    return 0;
+  }
+
+  // ───────────── источники ─────────────
+  function noteSource(url, field) {
+    const t = core.trustOf(url, registry.trust);
+    if (!t.host || SEARCH_ENGINES.some((d) => t.host === d || t.host.endsWith(`.${d}`))) return t;
+    const s = state.sources[t.host] || (state.sources[t.host] = { domain: t.host, type: t.level, firstSeen: Date.now(), lastSeen: 0, hits: 0, fileHits: 0, docHits: 0, pageHits: 0, checks: { ok: 0, fail: 0, lastChecked: 0, lastStatus: null } });
+    s.type = t.level;
+    s.lastSeen = Date.now();
+    s.hits++;
+    if (field) s[field]++;
+    save();
+    return t;
+  }
+  const productiveDomains = () =>
+    Object.values(state.sources)
+      .filter((s) => s.fileHits > 0 && s.domain !== "github.com" && s.type !== "filehost")
+      .sort((a, b) => b.fileHits - a.fileHits)
+      .slice(0, 5)
+      .map((s) => s.domain);
+
+  // ───────────── результаты ─────────────
+  const keyOf = (carId, url) => `${carId}|${core.normalizeUrl(url)}`;
+
+  function upsert(plan, hit, extra) {
+    const kind = extra.kind;
+    const car = findCar(plan.carId);
+    const url = core.normalizeUrl(extra.directUrl || hit.url);
+    const key = keyOf(plan.carId, url);
+    let rec = state.results[key];
+    const t = noteSource(extra.sourceUrl || hit.url, kind === "file" ? "fileHits" : kind === "doc" ? "docHits" : "pageHits");
+    if (!rec) {
+      rec = state.results[key] = {
+        key,
+        carId: plan.carId,
+        brand: plan.make,
+        model: plan.model,
+        generation: null,
+        year: car ? `${car.car.from}${car.car.to ? `–${car.car.to}` : "–н.в."}` : null,
+        market: null,
+        region: null,
+        platform: car && car.info.platforms.length ? car.info.platforms.join(", ") : null,
+        infotainmentManufacturer: null,
+        headUnitModel: null,
+        chipset: null,
+        hardwareVersion: null,
+        softwareVersion: null,
+        firmwareType: core.firmwareTypeGuess(`${hit.title} ${url}`),
+        firmwareName: String(hit.title || "").slice(0, 160),
+        fileName: kind === "file" ? decodeURIComponent(url.split("?")[0].split("/").pop() || "") : null,
+        fileFormat: kind === "file" ? core.extOf(url) : null,
+        fileSize: null,
+        directUrl: kind === "file" ? url : null,
+        sourceUrl: extra.sourceUrl || hit.url,
+        sourceDomain: t.host,
+        trust: t.level,
+        publicationDate: null,
+        discoveredAt: Date.now(),
+        downloadedAt: null,
+        sha256: null,
+        signatureStatus: null,
+        archiveValidation: null,
+        compatibilityStatus: "COMPATIBILITY_UNKNOWN",
+        description: String(hit.snippet || "").slice(0, 300),
+        languages: null,
+        releaseNotes: null,
+        kind,
+        probe: null,
+        downloaded: false,
+        flags: [],
+        status: STATUS.DISCOVERED,
+        searchHistory: [],
+        report: null,
+      };
+    }
+    rec.searchHistory.push({ at: Date.now(), provider: extra.provider, strategy: extra.strategy, query: extra.query });
+    if (rec.searchHistory.length > 20) rec.searchHistory.shift();
+    rec.status = core.deriveStatus(rec);
+    save();
+    return rec;
+  }
+
+  // ───────────── сеть: вежливые запросы ─────────────
+  const hostGap = new Map();
+  async function polite(host, ms = 1200) {
+    const last = hostGap.get(host) || 0;
+    const wait = Math.max(0, last + (SELFTEST ? 0 : ms) - Date.now());
+    hostGap.set(host, Date.now() + wait);
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+  }
+  const allowedUrl = (u) => u.protocol === "https:" || (SELFTEST && u.protocol === "http:" && u.hostname === "127.0.0.1");
+
+  const robotsCache = new Map();
+  async function robotsAllows(u) {
+    const hit = robotsCache.get(u.origin);
+    let text = hit && Date.now() - hit.at < 86400_000 ? hit.text : null;
+    if (text === null) {
+      try {
+        await polite(u.hostname);
+        const r = await net.fetch(`${u.origin}/robots.txt`, { signal: AbortSignal.timeout(8000) });
+        text = r.ok ? await r.text() : r.status === 404 ? "" : null;
+      } catch {
+        text = null;
+      }
+      if (text === null) return false; // robots.txt недоступен: не рискуем
+      robotsCache.set(u.origin, { at: Date.now(), text });
+    }
+    return !core.robotsDisallows(text, u.pathname);
+  }
+
+  async function probe(rec) {
+    try {
+      const u = new URL(rec.directUrl);
+      if (!allowedUrl(u)) return;
+      await polite(u.hostname);
+      let r = await net.fetch(u.toString(), { method: "HEAD", redirect: "follow", signal: AbortSignal.timeout(12000) });
+      if (r.status === 405 || r.status === 403) r = await net.fetch(u.toString(), { headers: { Range: "bytes=0-0" }, redirect: "follow", signal: AbortSignal.timeout(12000) });
+      const ctype = String(r.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+      const range = /\/(\d+)$/.exec(String(r.headers.get("content-range") || ""));
+      const len = Number(r.headers.get("content-length") || 0);
+      const size = range ? Number(range[1]) : len;
+      rec.probe = { at: Date.now(), status: r.status, contentType: ctype, available: r.ok && !ctype.includes("text/html"), size: size || null };
+      if (size) rec.fileSize = size;
+      const lm = r.headers.get("last-modified");
+      if (lm) rec.publicationDate = new Date(lm).toISOString().slice(0, 10);
+      if (ctype.includes("text/html")) {
+        rec.kind = "page";
+        rec.directUrl = null;
+        rec.fileName = null;
+      }
+    } catch (err) {
+      rec.probe = { at: Date.now(), status: 0, available: false, error: err instanceof Error ? err.message : String(err) };
+    }
+    rec.status = core.deriveStatus(rec);
+    save();
+  }
+
+  async function scanPage(plan, hit, info, car, ctx) {
+    try {
+      const u = new URL(hit.url);
+      if (!allowedUrl(u) || !(await robotsAllows(u))) return 0;
+      await polite(u.hostname);
+      const r = await net.fetch(u.toString(), { signal: AbortSignal.timeout(12000), headers: { "User-Agent": "AutoFlash-Discovery/1.0 (+firmware catalog research)" } });
+      if (!r.ok || !String(r.headers.get("content-type") || "").includes("text/html")) return 0;
+      const html = (await r.text()).slice(0, 1_500_000);
+      let found = 0;
+      const seen = new Set();
+      for (const m of html.matchAll(/href\s*=\s*["']([^"'#]+)["']/gi)) {
+        let link;
+        try {
+          link = new URL(m[1].replace(/&amp;/g, "&"), u);
+        } catch {
+          continue;
+        }
+        if (!allowedUrl(link) || seen.has(link.toString())) continue;
+        seen.add(link.toString());
+        if (core.kindOfUrl(link.toString()) !== "file") continue;
+        if (!(await robotsAllows(link))) continue; // ссылка на запрещённый robots.txt путь: не трогаем
+        const rec = upsert(plan, { url: link.toString(), title: decodeURIComponent(link.pathname.split("/").pop() || ""), snippet: `Найдено на странице: ${hit.title || u.hostname}` }, { kind: "file", directUrl: link.toString(), sourceUrl: u.toString(), ...ctx });
+        await probe(rec);
+        found++;
+        if (found >= 8) break;
+      }
+      return found;
+    } catch {
+      return 0;
+    }
+  }
+
+  // ───────────── поставщики поиска ─────────────
+  const GAP = { ddg: 4000, brave: 1200, github: 7000, githubToken: 2500 };
+  const prov = (id) => state.providers[id] || (state.providers[id] = { id, nextAllowedAt: 0, failUntil: 0, fails: 0, ok: 0, errors: 0, lastError: null, lastOkAt: 0 });
+  const providerReady = (id) => {
+    const p = prov(id);
+    return Date.now() >= p.nextAllowedAt && Date.now() >= p.failUntil;
+  };
+  const providerNeeds = (id) => (id === "brave" && !state.settings.braveKey ? "нужен ключ Brave Search API" : null);
+
+  let fakeProvider = null; // только для самопроверки
+
+  async function runProvider(id, query) {
+    const p = prov(id);
+    p.nextAllowedAt = Date.now() + (SELFTEST ? 0 : id === "github" ? (state.settings.githubToken ? GAP.githubToken : GAP.github) : GAP[id] || 3000);
+    if (SELFTEST && fakeProvider) return fakeProvider(query, id);
+    if (id === "ddg") return webSearch(query, "");
+    if (id === "brave") return webSearch(query, state.settings.braveKey, true);
+    if (id === "github") return (deps.githubSearch || githubSearch)(query);
+    return { ok: false, results: [], error: "неизвестный поставщик" };
+  }
+
+  async function githubSearch(query) {
+    const headers = { Accept: "application/vnd.github+json", "User-Agent": "AutoFlash-Discovery" };
+    if (state.settings.githubToken) headers.Authorization = `Bearer ${state.settings.githubToken}`;
+    try {
+      const r = await net.fetch(`https://api.github.com/search/repositories?q=${encodeURIComponent(query)}&per_page=6`, { headers, signal: AbortSignal.timeout(15000) });
+      if (r.status === 403 || r.status === 429) {
+        const reset = Number(r.headers.get("x-ratelimit-reset") || 0) * 1000;
+        const p = prov("github");
+        p.failUntil = Math.max(Date.now() + 60_000, reset || 0);
+        return { ok: false, results: [], error: "GitHub: лимит запросов (нужен токен для большего лимита)" };
+      }
+      if (!r.ok) return { ok: false, results: [], error: `GitHub ответил ${r.status}` };
+      const j = await r.json();
+      const hits = [];
+      for (const repo of (j.items || []).slice(0, 4)) {
+        hits.push({ title: repo.full_name, url: repo.html_url, snippet: repo.description || "", via: "github" });
+        const rr = await net.fetch(`https://api.github.com/repos/${repo.full_name}/releases?per_page=2`, { headers, signal: AbortSignal.timeout(15000) }).catch(() => null);
+        if (rr && rr.ok) {
+          for (const rel of await rr.json()) {
+            for (const a of rel.assets || []) {
+              if (core.kindOfUrl(a.browser_download_url) === "file") hits.push({ title: a.name, url: a.browser_download_url, snippet: `${repo.full_name} ${repo.description || ""} ${rel.tag_name}: ${(rel.name || "").slice(0, 80)}`, size: a.size, via: "github", page: repo.html_url });
+            }
+          }
+        }
+      }
+      return { ok: true, results: hits };
+    } catch {
+      return { ok: false, results: [], error: "GitHub недоступен" };
+    }
+  }
+
+  // ───────────── планировщик ─────────────
+  let rr = 0;
+  const strategyCache = new Map();
+  function strategiesOf(plan) {
+    const domains = productiveDomains();
+    const key = `${plan.carId}|${domains.join(",")}`;
+    let s = strategyCache.get(key);
+    if (!s) {
+      const hit = findCar(plan.carId);
+      if (!hit) return [];
+      s = core.strategiesFor(hit.info, hit.car, { productiveDomains: domains });
+      strategyCache.clear;
+      if (strategyCache.size > 3000) strategyCache.clear();
+      strategyCache.set(key, s);
+    }
+    return s;
+  }
+
+  function pickProvider(strategy) {
+    if (strategy.provider === "github") return providerReady("github") ? "github" : null;
+    if (providerReady("ddg")) return "ddg";
+    if (state.settings.braveKey && providerReady("brave")) return "brave";
+    return null;
+  }
+
+  const running = new Map();
+
+  function nextTask() {
+    const ids = Object.keys(state.plans);
+    if (!ids.length) return null;
+    const now = Date.now();
+    for (let i = 0; i < ids.length; i++) {
+      rr = (rr + 1) % ids.length;
+      const plan = state.plans[ids[rr]];
+      if (plan.status === "stopped") continue;
+      if (plan.status === "exhausted" && plan.recheckAt && now >= plan.recheckAt) {
+        plan.round++;
+        plan.done = {};
+        plan.attempts = {};
+        plan.nextAt = {};
+        plan.status = "active";
+        log("info", `Повторная проверка ${plan.make} ${plan.model} (круг ${plan.round + 1})`);
+      }
+      for (const s of strategiesOf(plan)) {
+        if (plan.done[s.id] || running.has(`${plan.carId}|${s.id}`)) continue;
+        if ((plan.nextAt[s.id] || 0) > now) continue;
+        const provider = pickProvider(s);
+        if (!provider) continue;
+        return { plan, strategy: s, provider };
+      }
+    }
+    return null;
+  }
+
+  function pushHistory(entry) {
+    state.history.push({ at: Date.now(), ...entry });
+    if (state.history.length > HISTORY_LIMIT) state.history.splice(0, state.history.length - HISTORY_LIMIT);
+  }
+
+  async function processHits(plan, strategy, provider, hits) {
+    const hit = findCar(plan.carId);
+    if (!hit) return 0;
+    let accepted = 0;
+    let scanned = 0;
+    const ctx = { provider, strategy: strategy.id, query: strategy.query };
+    for (const h of hits) {
+      if (!h.url || !/^https?:\/\//.test(h.url)) continue;
+      const url = core.normalizeUrl(h.url);
+      const kind = core.kindOfUrl(url);
+      if (kind === "blocked") continue;
+      const relevant = core.isRelevant(h, hit.info, hit.car);
+      if (!relevant) continue;
+      if (kind === "file") {
+        const rec = upsert(plan, h, { kind: "file", directUrl: url, sourceUrl: h.page || url, ...ctx });
+        if (h.size && !rec.fileSize) rec.fileSize = h.size;
+        if (!rec.probe) await probe(rec);
+        accepted++;
+      } else if (kind === "doc") {
+        upsert(plan, h, { kind: "doc", ...ctx });
+        accepted++;
+      } else {
+        const rec = upsert(plan, h, { kind: "page", ...ctx });
+        accepted++;
+        const t = core.trustOf(url, registry.trust);
+        if (scanned < 2 && rec.kind === "page" && (t.level === "official" || t.level === "store" || t.level === "community" || t.level === "unknown")) {
+          scanned++;
+          await scanPage(plan, h, hit.info, hit.car, ctx);
+        }
+      }
+    }
+    // Автоскачивание: только из официальных источников и магазинов, в пределах лимита
+    if (state.settings.autoDownloadOfficial) {
+      for (const rec of Object.values(state.results)) {
+        if (rec.carId !== plan.carId || rec.kind !== "file" || rec.downloaded || rec.rejected || rec.autoTried) continue;
+        if ((rec.trust === "official" || rec.trust === "store") && rec.probe?.available && (!rec.fileSize || rec.fileSize <= state.settings.maxAutoMb * 1024 * 1024)) {
+          rec.autoTried = true;
+          await downloadResult(rec.key, { auto: true }).catch(() => null);
+        }
+      }
+    }
+    return accepted;
+  }
+
+  async function runTask(task) {
+    const { plan, strategy, provider } = task;
+    const tkey = `${plan.carId}|${strategy.id}`;
+    running.set(tkey, { carId: plan.carId, make: plan.make, model: plan.model, strategy: strategy.id, query: strategy.query, provider, startedAt: Date.now() });
+    try {
+      const res = await runProvider(provider, strategy.query);
+      const p = prov(provider);
+      if (!res.ok) {
+        p.errors++;
+        p.fails++;
+        p.lastError = res.error || "ошибка";
+        if (provider !== "github") p.failUntil = Date.now() + core.backoffMs(p.fails, 30_000, 30 * 60_000);
+        plan.attempts[strategy.id] = (plan.attempts[strategy.id] || 0) + 1;
+        const n = plan.attempts[strategy.id];
+        if (n >= 5) plan.done[strategy.id] = { at: Date.now(), failed: true, error: res.error || "ошибка", provider };
+        else plan.nextAt[strategy.id] = Date.now() + core.backoffMs(n);
+        pushHistory({ carId: plan.carId, make: plan.make, model: plan.model, strategy: strategy.id, provider, ok: false, error: res.error || "ошибка", attempt: n });
+        log("warn", `${provider}: ${res.error || "ошибка"} (${plan.make} ${plan.model}, ${strategy.id}, попытка ${n})`);
+        return;
+      }
+      p.ok++;
+      p.fails = 0;
+      p.lastOkAt = Date.now();
+      p.lastError = null;
+      const accepted = await processHits(plan, strategy, provider, res.results || []);
+      plan.done[strategy.id] = { at: Date.now(), found: accepted, total: (res.results || []).length, provider };
+      pushHistory({ carId: plan.carId, make: plan.make, model: plan.model, strategy: strategy.id, provider, ok: true, found: accepted, total: (res.results || []).length });
+      log("info", `${plan.make} ${plan.model} · ${strategy.id}: результатов ${(res.results || []).length}, относится к машине ${accepted}`);
+    } catch (err) {
+      plan.attempts[strategy.id] = (plan.attempts[strategy.id] || 0) + 1;
+      plan.nextAt[strategy.id] = Date.now() + core.backoffMs(plan.attempts[strategy.id]);
+      log("error", `Задача ${tkey}: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      running.delete(tkey);
+      checkExhausted(plan);
+      save();
+    }
+  }
+
+  function checkExhausted(plan) {
+    const ids = strategiesOf(plan).map((s) => s.id);
+    if (ids.length && ids.every((id) => plan.done[id])) {
+      if (plan.status !== "exhausted") {
+        plan.status = "exhausted";
+        plan.lastExhaustedAt = Date.now();
+        plan.recheckAt = Date.now() + core.recheckDelayMs(plan.round);
+        const st = core.modelState(plan, ids, Object.values(state.results));
+        plan.noPublicFile = st.status === STATUS.NO_PUBLIC_FILE_FOUND;
+        log("info", `${plan.make} ${plan.model}: стратегии исчерпаны, ${plan.noPublicFile ? STATUS.NO_PUBLIC_FILE_FOUND : "файлы-кандидаты найдены"}; повторная проверка ${new Date(plan.recheckAt).toLocaleDateString("ru-RU")}`);
+      }
+    } else if (plan.status === "exhausted" && ids.some((id) => !plan.done[id])) {
+      plan.status = "active"; // появились новые стратегии (новые продуктивные источники)
+    }
+  }
+
+  let maintenanceAt = 0;
+  async function maintenance() {
+    if (Date.now() - maintenanceAt < 60_000) return;
+    maintenanceAt = Date.now();
+    // Проверка доступности источников: не чаще раза в сутки
+    let n = 0;
+    for (const s of Object.values(state.sources)) {
+      if (n >= 3) break;
+      if (s.hits > 0 && Date.now() - s.checks.lastChecked > 86400_000) {
+        n++;
+        try {
+          const u = new URL(`https://${s.domain}/`);
+          await polite(u.hostname);
+          const r = await net.fetch(u.toString(), { method: "HEAD", redirect: "follow", signal: AbortSignal.timeout(10000) });
+          s.checks.lastStatus = r.status;
+          r.status < 500 ? s.checks.ok++ : s.checks.fail++;
+        } catch {
+          s.checks.lastStatus = 0;
+          s.checks.fail++;
+        }
+        s.checks.lastChecked = Date.now();
+      }
+    }
+    save();
+  }
+
+  let timer = null;
+  async function tick() {
+    if (!state.enabled || state.paused || !isOnline()) return;
+    for (let i = running.size; i < MAX_PARALLEL; i++) {
+      const t = nextTask();
+      if (!t) {
+        if (!running.size) void maintenance();
+        return;
+      }
+      void runTask(t);
+    }
+  }
+  function startWorker() {
+    if (timer) return;
+    timer = setInterval(() => void tick(), SELFTEST ? 200 : 1500);
+  }
+
+  // ───────────── скачивание и анализ ─────────────
+  async function downloadResult(key, opts = {}) {
+    const rec = state.results[key];
+    if (!rec || rec.kind !== "file" || !rec.directUrl) return { ok: false, error: "Запись не является файлом" };
+    if (rec.downloaded) return { ok: false, error: "Файл уже скачан" };
+    let u;
+    try {
+      u = new URL(rec.directUrl);
+    } catch {
+      return { ok: false, error: "Некорректный адрес" };
+    }
+    if (!allowedUrl(u)) return { ok: false, error: "Скачивать можно только по https" };
+    if (core.BLOCKED_EXT.includes(core.extOf(rec.directUrl))) return { ok: false, error: "Исполняемые файлы не скачиваются" };
+    const tmp = path.join(quarantineDir(), `disc-${Date.now().toString(36)}.part`);
+    try {
+      await polite(u.hostname);
+      const res = await net.fetch(u.toString(), { redirect: "follow" });
+      if (!res.ok || !res.body) throw new Error(`сервер ответил ${res.status}`);
+      const final = res.url ? new URL(res.url) : u;
+      if (!allowedUrl(final)) throw new Error("перенаправление на небезопасный адрес");
+      const ctype = String(res.headers.get("content-type") || "").toLowerCase();
+      if (ctype.includes("text/html")) throw new Error("вместо файла отдаётся веб-страница");
+      const len = Number(res.headers.get("content-length") || 0);
+      if (len > MAX_DOWNLOAD) throw new Error("файл больше 600 МБ");
+      let bytes = 0;
+      const src = Readable.fromWeb(res.body);
+      src.on("data", (c) => {
+        bytes += c.length;
+        if (bytes > MAX_DOWNLOAD) src.destroy(new Error("файл больше 600 МБ"));
+      });
+      await pipeline(src, fs.createWriteStream(tmp));
+      const name = rec.fileName || path.basename(final.pathname) || "file.bin";
+      const meta = await saveQuarantined(tmp, name, final.toString());
+      const deep = await analyzeDeep(meta.stored, name);
+      rec.downloaded = true;
+      rec.downloadedAt = Date.now();
+      rec.autoTried = true;
+      rec.fileSize = deep.size;
+      rec.sha256 = deep.sha256;
+      rec.fileFormat = deep.format;
+      rec.report = deep;
+      rec.flags = deep.flags.filter((f) => f !== "CORRUPTED_OR_UNSAFE");
+      rec.signatureStatus = deep.signature.status;
+      rec.archiveValidation = deep.archive.checked ? (deep.archive.valid === true && !deep.archive.problems.length ? "valid" : deep.archive.valid === false || deep.archive.problems.length ? "invalid" : "not-verified") : "not-applicable";
+      const m = deep.metadata || {};
+      rec.softwareVersion = m.buildId || m.versionFromName || rec.softwareVersion;
+      rec.headUnitModel = m.productModel || rec.headUnitModel;
+      rec.chipset = m.chipset || rec.chipset;
+      rec.infotainmentManufacturer = m.manufacturer || rec.infotainmentManufacturer;
+      if (m.dateFromName && !rec.publicationDate) rec.publicationDate = m.dateFromName;
+      if (deep.flags.includes("CORRUPTED_OR_UNSAFE") || meta.damaged) rec.corrupted = true;
+      if (meta.blocked || deep.executableFound || deep.format === "html" || deep.format === "pe" || deep.format === "elf") rec.rejected = true;
+      if (meta.duplicate) {
+        const other = Object.values(state.results).find((r) => r.key !== key && r.sha256 === deep.sha256 && r.downloaded);
+        if (other) rec.duplicateOf = other.key;
+      } else {
+        const other = Object.values(state.results).find((r) => r.key !== key && r.sha256 === deep.sha256 && r.downloaded);
+        if (other) {
+          rec.duplicateOf = other.key;
+          fs.rmSync(meta.stored, { force: true });
+          fs.rmSync(path.join(quarantineDir(), `${meta.id}.json`), { force: true });
+        }
+      }
+      if (!rec.rejected && !rec.corrupted && !rec.duplicateOf) {
+        const car = findCar(rec.carId);
+        if (car) {
+          try {
+            const kind = rec.firmwareType === "Language Package" ? "russify" : rec.firmwareType === "Application Package" ? "apps" : "firmware";
+            lib.addToLibrary({ make: car.make, model: car.car.model, kind, title: rec.firmwareName || rec.fileName, url: rec.directUrl, page: rec.sourceUrl, srcFile: meta.stored, name: name, sha256: deep.sha256, size: deep.size, check: `найдено поиском (${rec.trust}); SHA-256 вычислен; ${rec.archiveValidation === "valid" ? "архив цел" : "архив не проверен"}; совместимость не подтверждена`, move: false });
+          } catch {
+            // раскладка по папкам не должна ломать скачивание
+          }
+        }
+      }
+      rec.status = core.deriveStatus(rec);
+      log("info", `${opts.auto ? "Автоскачивание" : "Скачано"}: ${rec.fileName} (${deep.size} байт) → ${rec.status}`);
+      save();
+      return { ok: true, status: rec.status };
+    } catch (err) {
+      fs.rmSync(tmp, { force: true });
+      rec.lastDownloadError = err instanceof Error ? err.message : String(err);
+      log("warn", `Не удалось скачать ${rec.fileName}: ${rec.lastDownloadError}`);
+      save();
+      return { ok: false, error: rec.lastDownloadError };
+    }
+  }
+
+  // ───────────── начальные данные из прежних находок ─────────────
+  function seedKnown() {
+    if (state.seeded) return;
+    state.seeded = true;
+    const makeNames = new Set(allMakes().map((m) => m.make));
+    for (const s of registry.updateSources) {
+      const tokens = s.make.split("(")[0].split(/[/,]/).map((x) => x.trim()).filter(Boolean);
+      const brand = tokens.find((t) => makeNames.has(t)) || tokens[0] || s.make;
+      const kind = s.status === "file" ? "file" : s.status === "doc" ? "doc" : "page";
+      const t = core.trustOf(s.url, registry.trust);
+      const key = `known|${core.normalizeUrl(s.url)}`;
+      state.results[key] = {
+        key, carId: null, brand, model: s.models, generation: null, year: null, market: s.region || null, region: s.region || null, platform: null, infotainmentManufacturer: null,
+        headUnitModel: null, chipset: null, hardwareVersion: null, softwareVersion: null, firmwareType: core.firmwareTypeGuess(`${s.what} ${s.title}`), firmwareName: s.title,
+        fileName: kind === "file" ? s.url.split("/").pop() : null, fileFormat: kind === "file" ? core.extOf(s.url) : null, fileSize: null, directUrl: kind === "file" ? s.url : null, sourceUrl: s.url,
+        sourceDomain: t.host, trust: t.level, publicationDate: null, discoveredAt: Date.now(), downloadedAt: null, sha256: null, signatureStatus: null, archiveValidation: null,
+        compatibilityStatus: "COMPATIBILITY_UNKNOWN", description: `${s.what}. ${s.note}`, languages: null, releaseNotes: null, kind, probe: null, downloaded: false, flags: [], status: STATUS.DISCOVERED, searchHistory: [{ at: Date.now(), provider: "registry", strategy: "known-sources", query: "найдено вручную" }], report: null, known: true,
+      };
+      state.results[key].status = core.deriveStatus(state.results[key]);
+      noteSource(s.url, kind === "file" ? "fileHits" : kind === "doc" ? "docHits" : "pageHits");
+    }
+    log("info", `Перенесено прежних находок: ${registry.updateSources.length}`);
+    save();
+  }
+  seedKnown();
+
+  // ───────────── интерфейс для окна ─────────────
+  const results = () => Object.values(state.results);
+
+  function dashboard() {
+    const rs = results();
+    const files = rs.filter((r) => r.kind === "file");
+    const plans = Object.values(state.plans);
+    const stat = (s) => rs.filter((r) => r.status === s).length;
+    const pendingTasks = plans.reduce((a, p) => a + Math.max(0, strategiesOf(p).filter((s) => !p.done[s.id]).length), 0);
+    const doneTasks = plans.reduce((a, p) => a + Object.keys(p.done).length, 0);
+    return {
+      enabled: state.enabled,
+      paused: state.paused,
+      online: isOnline(),
+      makesInRegistry: allMakes().length,
+      modelsInRegistry: allMakes().reduce((a, m) => a + m.cars.length, 0),
+      makesEnrolled: state.enrolled.length,
+      modelsEnrolled: plans.length,
+      filesFound: files.length,
+      filesDownloaded: files.filter((r) => r.downloaded).length,
+      filesVerified: files.filter((r) => r.downloaded && r.flags.includes("HASH_VERIFIED") && !r.rejected && !r.corrupted).length,
+      filesAwaiting: files.filter((r) => !r.downloaded && r.probe?.available).length,
+      docsOnly: stat(STATUS.DOCUMENTATION_ONLY),
+      sourcesOnly: stat(STATUS.SOURCE_ONLY),
+      tasksRunning: running.size,
+      tasksPending: pendingTasks,
+      tasksDone: doneTasks,
+      tasksFailed: state.history.filter((h) => !h.ok).length,
+      modelsExhausted: plans.filter((p) => p.status === "exhausted").length,
+      modelsNoPublicFile: plans.filter((p) => p.status === "exhausted" && p.noPublicFile).length,
+      modelsAwaitingRecheck: plans.filter((p) => p.status === "exhausted" && p.recheckAt > Date.now()).length,
+      providers: ["ddg", "brave", "github"].map((id) => {
+        const p = prov(id);
+        return { id, ok: p.ok, errors: p.errors, lastError: p.lastError, backoffUntil: p.failUntil > Date.now() ? p.failUntil : 0, needs: providerNeeds(id), configured: id === "ddg" || (id === "brave" ? !!state.settings.braveKey : true), authorized: id === "github" ? !!state.settings.githubToken : undefined };
+      }),
+      settings: { ...state.settings, githubToken: state.settings.githubToken ? "задан" : "", braveKey: state.settings.braveKey ? "задан" : "" },
+    };
+  }
+
+  function queue() {
+    const plans = Object.values(state.plans);
+    const pending = [];
+    for (const p of plans) {
+      if (pending.length >= 40) break;
+      const s = strategiesOf(p).find((x) => !p.done[x.id] && !running.has(`${p.carId}|${x.id}`));
+      if (s) pending.push({ carId: p.carId, make: p.make, model: p.model, strategy: s.id, query: s.query, nextAt: p.nextAt[s.id] || 0, attempts: p.attempts[s.id] || 0 });
+    }
+    const exhausted = plans.filter((p) => p.status === "exhausted").slice(0, 60).map((p) => ({ carId: p.carId, make: p.make, model: p.model, noPublicFile: !!p.noPublicFile, recheckAt: p.recheckAt, round: p.round }));
+    return {
+      running: [...running.values()],
+      pending,
+      done: state.history.filter((h) => h.ok).slice(-40).reverse(),
+      errors: state.history.filter((h) => !h.ok).slice(-40).reverse(),
+      retries: plans.flatMap((p) => Object.entries(p.attempts).filter(([id]) => !p.done[id]).map(([strategy, n]) => ({ carId: p.carId, make: p.make, model: p.model, strategy, attempts: n, nextAt: p.nextAt[strategy] || 0 }))).slice(0, 40),
+      exhausted,
+      log: state.log.slice(-60).reverse(),
+    };
+  }
+
+  const view = (r) => ({ key: r.key, carId: r.carId, brand: r.brand, model: r.model, year: r.year, firmwareType: r.firmwareType, firmwareName: r.firmwareName, fileName: r.fileName, fileFormat: r.fileFormat, fileSize: r.fileSize, directUrl: r.directUrl, sourceUrl: r.sourceUrl, sourceDomain: r.sourceDomain, trust: r.trust, softwareVersion: r.softwareVersion, status: r.status, flags: core.extraFlags(r), kind: r.kind, downloaded: r.downloaded, available: !!r.probe?.available, discoveredAt: r.discoveredAt, region: r.region });
+
+  function list(filters = {}) {
+    let rs = results();
+    if (filters.kind !== "all") rs = rs.filter((r) => (filters.kind === "doc" ? r.kind !== "file" : r.kind === "file"));
+    const eq = (a, b) => String(a || "").toLowerCase() === String(b || "").toLowerCase();
+    if (filters.make) rs = rs.filter((r) => eq(r.brand, filters.make));
+    if (filters.model) rs = rs.filter((r) => String(r.model || "").toLowerCase().includes(String(filters.model).toLowerCase()));
+    if (filters.year) rs = rs.filter((r) => String(r.year || "").includes(String(filters.year)));
+    if (filters.region) rs = rs.filter((r) => String(r.region || "").toLowerCase().includes(String(filters.region).toLowerCase()));
+    if (filters.type) rs = rs.filter((r) => eq(r.firmwareType, filters.type));
+    if (filters.version) rs = rs.filter((r) => String(r.softwareVersion || "").toLowerCase().includes(String(filters.version).toLowerCase()));
+    if (filters.format) rs = rs.filter((r) => eq(r.fileFormat, filters.format));
+    if (filters.status) rs = rs.filter((r) => r.status === filters.status || (r.flags || []).includes(filters.status));
+    if (filters.available === true) rs = rs.filter((r) => r.probe?.available && !r.downloaded);
+    rs.sort((a, b) => b.discoveredAt - a.discoveredAt);
+    return { total: rs.length, items: rs.slice(0, Number(filters.limit) || 200).map(view) };
+  }
+
+  function exportRecords(scope = {}) {
+    let rs = results().filter((r) => scope.kind === "all" || r.kind === "file");
+    if (scope.make) rs = rs.filter((r) => String(r.brand).toLowerCase() === String(scope.make).toLowerCase());
+    if (scope.model) rs = rs.filter((r) => String(r.model || "").toLowerCase().includes(String(scope.model).toLowerCase()));
+    return rs.map((r) => ({ ...r, flags: core.extraFlags(r) }));
+  }
+
+  function doExport(format, scope) {
+    const recs = exportRecords(scope);
+    const dir = lib.dirFor("exports");
+    const stamp = new Date().toISOString().slice(0, 10);
+    const base = `каталог-прошивок${scope?.make ? `-${scope.make}` : ""}${scope?.model ? `-${scope.model}` : ""}-${stamp}`.replace(/[<>:"/\\|?*]+/g, "_");
+    let file;
+    if (format === "csv") {
+      file = path.join(dir, `${base}.csv`);
+      fs.writeFileSync(file, exporter.toCsv(recs), "utf8");
+    } else if (format === "json") {
+      file = path.join(dir, `${base}.json`);
+      fs.writeFileSync(file, exporter.toJson(recs), "utf8");
+    } else if (format === "xlsx") {
+      file = path.join(dir, `${base}.xlsx`);
+      fs.writeFileSync(file, exporter.toXlsx(recs));
+    } else if (format === "reports") {
+      const sub = path.join(dir, `${base}-отчёты`);
+      fs.mkdirSync(sub, { recursive: true });
+      for (const r of recs.filter((x) => x.kind === "file")) fs.writeFileSync(path.join(sub, `${(r.fileName || r.key).replace(/[<>:"/\\|?*]+/g, "_").slice(0, 80)}.md`), exporter.reportText(r), "utf8");
+      file = sub;
+    } else return { ok: false, error: "Неизвестный формат" };
+    return { ok: true, file, count: recs.length };
+  }
+
+  function importRegistry(json) {
+    let data;
+    try {
+      data = typeof json === "string" ? JSON.parse(json) : json;
+    } catch {
+      return { ok: false, error: "Файл не читается как JSON" };
+    }
+    const makes = Array.isArray(data) ? data : data && data.makes;
+    if (!Array.isArray(makes)) return { ok: false, error: "Ожидается список марок: { makes: [{ make, cars: [{ model, from, to }] }] }" };
+    let addedMakes = 0;
+    let addedCars = 0;
+    for (const m of makes) {
+      if (!m || typeof m.make !== "string" || !Array.isArray(m.cars)) continue;
+      let target = allMakes().find((x) => x.make === m.make);
+      if (!target) {
+        target = { make: m.make, origin: m.origin || null, zh: m.zh, group: m.group, platforms: Array.isArray(m.platforms) ? m.platforms : [], cars: [] };
+        state.custom.makes.push(target);
+        addedMakes++;
+      }
+      for (const c of m.cars) {
+        if (!c || typeof c.model !== "string") continue;
+        if (target.cars.some((x) => x.model.toLowerCase() === c.model.toLowerCase())) continue;
+        target.cars.push({ id: `custom-${m.make}-${target.cars.length + 1}-${Date.now().toString(36)}`, model: c.model, from: Number(c.from) || 0, to: c.to ? Number(c.to) : null, aliases: Array.isArray(c.aliases) ? c.aliases : [] });
+        addedCars++;
+      }
+    }
+    save();
+    return { ok: true, addedMakes, addedCars };
+  }
+
+  // ───────────── IPC ─────────────
+  const H = (name, fn) => ipcMain.handle(`discovery:${name}`, (_e, arg) => fn(arg || {}));
+
+  H("status", () => ({ ok: true, ...dashboard() }));
+  H("queue", () => ({ ok: true, ...queue() }));
+  H("enroll", ({ scope }) => {
+    const n = enrollScope(String(scope || ""));
+    if (n === 0 && !state.plans[String(scope)] && !makeInfo(String(scope))) return { ok: false, error: "Марка или модель не найдена в реестре" };
+    return { ok: true, added: n, ...dashboard() };
+  });
+  H("set-enabled", ({ enabled }) => {
+    state.enabled = !!enabled;
+    if (state.enabled) {
+      state.paused = false;
+      if (!Object.keys(state.plans).length) enrollScope("china");
+    }
+    log("info", state.enabled ? "Поиск запущен" : "Поиск остановлен");
+    save();
+    return { ok: true, ...dashboard() };
+  });
+  H("pause", ({ paused }) => {
+    state.paused = !!paused;
+    log("info", state.paused ? "Поиск приостановлен" : "Поиск возобновлён");
+    save();
+    return { ok: true, ...dashboard() };
+  });
+  H("retry", ({ carId, strategy, errors }) => {
+    let n = 0;
+    for (const p of Object.values(state.plans)) {
+      if (carId && p.carId !== carId) continue;
+      for (const id of Object.keys(p.done)) {
+        if ((strategy && id !== strategy) || (!strategy && errors && !p.done[id].failed)) continue;
+        delete p.done[id];
+        n++;
+      }
+      for (const id of Object.keys(p.attempts)) if (!strategy || id === strategy) {
+        delete p.attempts[id];
+        delete p.nextAt[id];
+      }
+      if (n) p.status = "active";
+    }
+    for (const id of Object.keys(state.providers)) {
+      state.providers[id].failUntil = 0;
+      state.providers[id].fails = 0;
+    }
+    save();
+    return { ok: true, retried: n };
+  });
+  H("list", (f) => ({ ok: true, ...list(f) }));
+  H("detail", ({ key }) => {
+    const r = state.results[key];
+    return r ? { ok: true, record: { ...r, flags: core.extraFlags(r), statusText: core.STATUS_RU[r.status] } } : { ok: false, error: "Запись не найдена" };
+  });
+  H("download", async ({ key }) => downloadResult(key));
+  H("sources", () => ({ ok: true, items: Object.values(state.sources).sort((a, b) => b.fileHits - a.fileHits || b.hits - a.hits) }));
+  H("export", ({ format, make, model, kind }) => doExport(format, { make, model, kind }));
+  H("open-exports", () => shell.openPath(lib.dirFor("exports")).then((r) => r === ""));
+  H("registry", () => ({ ok: true, makes: allMakes().map((m) => ({ make: m.make, origin: m.origin, platforms: m.platforms, group: m.group, models: m.cars.length, enrolled: state.enrolled.includes(m.make) })) }));
+  H("import-registry", ({ json }) => importRegistry(json));
+  H("settings", ({ githubToken, braveKey, autoDownloadOfficial, maxAutoMb, openAtLogin }) => {
+    const s = state.settings;
+    if (typeof githubToken === "string") s.githubToken = githubToken.trim().slice(0, 200);
+    if (typeof braveKey === "string") s.braveKey = braveKey.trim().slice(0, 200);
+    if (typeof autoDownloadOfficial === "boolean") s.autoDownloadOfficial = autoDownloadOfficial;
+    if (Number(maxAutoMb) > 0) s.maxAutoMb = Math.min(600, Number(maxAutoMb));
+    if (typeof openAtLogin === "boolean") {
+      s.openAtLogin = openAtLogin;
+      if (!SELFTEST) {
+        try {
+          app.setLoginItemSettings({ openAtLogin });
+        } catch {
+          // система не разрешила
+        }
+      }
+    }
+    save();
+    return { ok: true, ...dashboard() };
+  });
+  // Только для самопроверки: поставщик с заранее заданными ответами (в работе не используется)
+  ipcMain.handle("discovery:test-provider", (_e, { results: list }) => {
+    if (!SELFTEST) return false;
+    fakeProvider = list ? async (query, id) => ({ ok: true, results: typeof list === "function" ? list(query, id) : list }) : null;
+    return true;
+  });
+  ipcMain.handle("discovery:test-reset", () => {
+    if (!SELFTEST) return false;
+    const keepSeeded = state.seeded;
+    state = fresh();
+    state.seeded = false;
+    seedKnown();
+    state.seeded = keepSeeded || true;
+    strategyCache.clear();
+    return true;
+  });
+
+  startWorker();
+  app.on("before-quit", () => {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveNow();
+  });
+  return { state: () => state, saveNow, tick };
+}
+
+module.exports = { create };

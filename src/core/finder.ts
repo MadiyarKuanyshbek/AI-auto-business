@@ -5,7 +5,7 @@ export type Trust = "official" | "store" | "community" | "filehost" | "unknown";
 
 export type UrlAssessment = { host: string; trust: Trust; label: string; advice: string };
 
-const OFFICIAL = [
+export const OFFICIAL = [
   "chery.cn", "cheryinternational.com", "chery.ru", "exeedcars.com", "omodaauto.com", "jaecoo.com",
   "geely.com", "geely.cn", "geelyauto.com", "zeekrlife.com", "lynkco.com",
   "haval.ru", "haval-global.com", "gwm-global.com", "gwm.ru", "tank.com.cn",
@@ -16,9 +16,9 @@ const OFFICIAL = [
   "subaru.com", "suzuki.com", "volvocars.com", "renault.com", "peugeot.com", "citroen.com", "opel.com", "stellantis.com",
   "tesla.com", "lada.ru", "avtovaz.ru", "uaz.ru", "gaz.ru", "kamaz.ru",
 ];
-const STORES = ["rustore.ru", "apps.rustore.ru", "play.google.com", "f-droid.org", "apps.apple.com", "apps.microsoft.com", "videolan.org", "yandex.ru", "2gis.ru", "2gis.com"];
-const COMMUNITY = ["github.com", "gitlab.com", "xda-developers.com", "4pda.to", "4pda.ru", "drive2.ru", "drive2.com", "reddit.com", "youtube.com", "habr.com", "wikipedia.org", "forum.ru"];
-const FILEHOSTS = ["mega.nz", "mediafire.com", "drive.google.com", "docs.google.com", "dropbox.com", "yadi.sk", "disk.yandex.ru", "disk.yandex.com", "1drv.ms", "onedrive.live.com", "sendspace.com", "gofile.io", "pixeldrain.com", "anonfiles.com", "t.me", "telegram.me", "cdn.discordapp.com", "discord.com", "zippyshare.com", "uploaded.net", "turbobit.net", "depositfiles.com"];
+export const STORES = ["rustore.ru", "apps.rustore.ru", "play.google.com", "f-droid.org", "apps.apple.com", "apps.microsoft.com", "videolan.org", "yandex.ru", "2gis.ru", "2gis.com"];
+export const COMMUNITY = ["github.com", "gitlab.com", "xda-developers.com", "4pda.to", "4pda.ru", "drive2.ru", "drive2.com", "reddit.com", "youtube.com", "habr.com", "wikipedia.org", "forum.ru"];
+export const FILEHOSTS = ["mega.nz", "mediafire.com", "drive.google.com", "docs.google.com", "dropbox.com", "yadi.sk", "disk.yandex.ru", "disk.yandex.com", "1drv.ms", "onedrive.live.com", "sendspace.com", "gofile.io", "pixeldrain.com", "anonfiles.com", "t.me", "telegram.me", "cdn.discordapp.com", "discord.com", "zippyshare.com", "uploaded.net", "turbobit.net", "depositfiles.com"];
 
 const matches = (host: string, list: string[]) => list.some((d) => host === d || host.endsWith(`.${d}`));
 

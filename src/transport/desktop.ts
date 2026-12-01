@@ -1,5 +1,29 @@
 // Мост настольного приложения (desktop/preload.cjs). В браузере и на телефоне его нет.
 export type MediaItem = { url: string; title: string; source: string; license: string; author: string; page: string; via: "commons" | "brave" | "store" };
+export type DiscoveryStatus = {
+  ok: boolean; enabled: boolean; paused: boolean; online: boolean; makesInRegistry: number; modelsInRegistry: number; makesEnrolled: number; modelsEnrolled: number;
+  filesFound: number; filesDownloaded: number; filesVerified: number; filesAwaiting: number; docsOnly: number; sourcesOnly: number; tasksRunning: number; tasksPending: number; tasksDone: number; tasksFailed: number;
+  modelsExhausted: number; modelsNoPublicFile: number; modelsAwaitingRecheck: number;
+  providers: { id: string; ok: number; errors: number; lastError: string | null; backoffUntil: number; needs: string | null; configured: boolean; authorized?: boolean }[];
+  settings: { githubToken: string; braveKey: string; autoDownloadOfficial: boolean; maxAutoMb: number; openAtLogin: boolean };
+};
+export type DiscoveryQueue = {
+  ok: boolean;
+  running: { carId: string; make: string; model: string; strategy: string; query: string; provider: string; startedAt: number }[];
+  pending: { carId: string; make: string; model: string; strategy: string; query: string; nextAt: number; attempts: number }[];
+  done: { at: number; make: string; model: string; strategy: string; provider: string; found?: number; total?: number }[];
+  errors: { at: number; make: string; model: string; strategy: string; provider: string; error?: string; attempt?: number }[];
+  retries: { carId: string; make: string; model: string; strategy: string; attempts: number; nextAt: number }[];
+  exhausted: { carId: string; make: string; model: string; noPublicFile: boolean; recheckAt: number; round: number }[];
+  log: { at: number; level: string; text: string }[];
+};
+export type DiscoveryFilters = { kind?: "file" | "all" | "doc"; make?: string; model?: string; year?: string; region?: string; type?: string; version?: string; format?: string; status?: string; available?: boolean; limit?: number };
+export type DiscoveryItem = {
+  key: string; carId: string | null; brand: string; model: string; year: string | null; firmwareType: string; firmwareName: string; fileName: string | null; fileFormat: string | null; fileSize: number | null;
+  directUrl: string | null; sourceUrl: string; sourceDomain: string; trust: string; softwareVersion: string | null; status: string; flags: string[]; kind: string; downloaded: boolean; available: boolean; discoveredAt: number; region: string | null;
+};
+export type DiscoveryRecord = DiscoveryItem & Record<string, unknown> & { statusText?: string; searchHistory: { at: number; provider: string; strategy: string; query: string }[]; report: Record<string, unknown> | null };
+export type DiscoverySource = { domain: string; type: string; firstSeen: number; lastSeen: number; hits: number; fileHits: number; docHits: number; pageHits: number; checks: { ok: number; fail: number; lastChecked: number; lastStatus: number | null } };
 export type ChooserKind = "bluetooth" | "serial";
 export type ChooserDevice = { id: string; name: string };
 export type FirmwareBackupMeta = { id: string; vin: string; ecuName: string; txId: string; software: string; pkgId: string; pkgVersion: string; at: number; size: number; sha256: string; file: string };
@@ -85,6 +109,25 @@ export type DesktopBridge = {
     setPickForTest(file: string): Promise<boolean>;
   };
   clipboard: { write(text: string): Promise<boolean> };
+  discovery: {
+    status(): Promise<DiscoveryStatus>;
+    queue(): Promise<DiscoveryQueue>;
+    enroll(scope: string): Promise<{ ok: boolean; added?: number; error?: string }>;
+    setEnabled(enabled: boolean): Promise<DiscoveryStatus>;
+    pause(paused: boolean): Promise<DiscoveryStatus>;
+    retry(opts: { carId?: string; strategy?: string; errors?: boolean }): Promise<{ ok: boolean; retried: number }>;
+    list(filters: DiscoveryFilters): Promise<{ ok: boolean; total: number; items: DiscoveryItem[] }>;
+    detail(key: string): Promise<{ ok: boolean; error?: string; record?: DiscoveryRecord }>;
+    download(key: string): Promise<{ ok: boolean; error?: string; status?: string }>;
+    sources(): Promise<{ ok: boolean; items: DiscoverySource[] }>;
+    export(opts: { format: "csv" | "json" | "xlsx" | "reports"; make?: string; model?: string; kind?: "all" | "file" }): Promise<{ ok: boolean; file?: string; count?: number; error?: string }>;
+    openExports(): Promise<boolean>;
+    registry(): Promise<{ ok: boolean; makes: { make: string; origin: string | null; platforms: string[]; group?: string; models: number; enrolled: boolean }[] }>;
+    importRegistry(json: string): Promise<{ ok: boolean; addedMakes?: number; addedCars?: number; error?: string }>;
+    settings(s: { githubToken?: string; braveKey?: string; autoDownloadOfficial?: boolean; maxAutoMb?: number; openAtLogin?: boolean }): Promise<DiscoveryStatus>;
+    testProvider(results: unknown): Promise<boolean>;
+    testReset(): Promise<boolean>;
+  };
   library: {
     catalog(make?: string): Promise<{ total: number; have: number; bytes: number; makes: string[] }>;
     fetchOfficial(make?: string, maxMb?: number): Promise<{ ok: boolean; error?: string; total: number; downloaded: number; skipped: number; failed: string[]; bytes: number }>;

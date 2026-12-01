@@ -136,6 +136,13 @@ export default function FilesSearch() {
           ))}
         </>
       ) : null}
+      {!query.trim() ? <Pressable testID="discovery-link" onPress={() => router.push("/files/discovery")} style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.accent, borderRadius: 12, padding: 14, flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <Text style={{ fontSize: 22 }}>🛰️</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: colors.text, fontWeight: "800", fontSize: 16 }}>Firmware Discovery</Text>
+            <Muted>Постоянный поиск файлов по всем маркам: очередь, каталог найденного, источники, экспорт</Muted>
+          </View>
+        </Pressable> : null}
       {!query.trim() ? <OriginPicker onPickMake={(m) => { setQuery(m); setShowAll(false); }} /> : null}
       {!query.trim() ? <LibraryCard /> : null}
       {!query.trim() ? <UpdateSourcesCard /> : null}

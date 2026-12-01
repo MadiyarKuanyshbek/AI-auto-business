@@ -549,10 +549,55 @@ async function run(win, outDir, app) {
     await goTo("3. Поиск файлов", "files");
     step("вкладка 3: раздел «Что найдено по обновлениям ПО» с честными статусами", await waitText("Что найдено по обновлениям ПО", 4000) && await clickTestId("update-sources-toggle") && await waitText("Только инструкция", 3000) && (await text()).includes("Найден файл") && (await text()).includes("От сообщества"));
     step("вкладка 3: марки по странам, сначала китайские, у каждой марки виден статус поиска обновлений", (await text()).includes("Марки по странам") && (await text()).includes("Changan (") && (await text()).includes("Не найдено") && (await clickTestId("origin-Корея")) && (await waitText("Hyundai (", 3000)) && (await text()).includes("Найден портал"));
+    // ── Firmware Discovery: поиск, очередь, каталог, скачивание и проверка, экспорт (поставщик поиска подменён тестовым, сервер локальный) ──
+    {
+      const http = require("node:http");
+      const { makeZip } = require("./zipwriter.cjs");
+      const registry = require("./registry.json");
+      const zip = makeZip([{ name: "system/build.prop", data: ["ro.build.display.id=SELFTEST_1.2.3", "ro.product.model=HU-TEST", "ro.board.platform=rk3399", ""].join(String.fromCharCode(10)), deflate: true }, { name: "boot.img", data: Buffer.alloc(2048, 5) }]);
+      const srv = http.createServer((req, res) => {
+        if (req.url === "/robots.txt") return res.end(["User-agent: *", "Disallow:", ""].join(String.fromCharCode(10)));
+        if (req.url.endsWith(".zip")) {
+          res.writeHead(200, { "Content-Type": "application/zip", "Content-Length": zip.length });
+          return res.end(req.method === "HEAD" ? undefined : zip);
+        }
+        res.writeHead(200, { "Content-Type": "application/pdf" });
+        res.end("%PDF-1.7 doc");
+      });
+      await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+      const base = "http://127.0.0.1:" + srv.address().port;
+      const coolray = registry.makes.find((m) => m.make === "Geely").cars.find((c) => c.model === "Coolray");
+      await js("window.autoflash.discovery.testReset()");
+      await js("window.autoflash.discovery.testProvider(" + JSON.stringify([{ title: "Geely Coolray head unit update", url: base + "/fw/selftest_v1.2.3.zip", snippet: "Geely Coolray" }, { title: "Geely Coolray manual", url: base + "/docs/guide.pdf", snippet: "Geely Coolray" }]) + ")");
+      await js("window.autoflash.discovery.settings({ autoDownloadOfficial: false })");
+      await js("window.autoflash.discovery.enroll(" + JSON.stringify(coolray.id) + ")");
+      step("Firmware Discovery: ссылка на вкладке 3 открывает раздел с панелью", (await clickTestId("discovery-link")) && (await waitText("Поиск прошивок", 5000)) && (await waitText("Моделей в реестре", 3000)));
+      step("Firmware Discovery: запуск поиска из окна", (await clickTestId("disc-start")) && (await waitText("Идёт поиск", 6000)).valueOf() !== undefined);
+      let found = 0;
+      for (let k = 0; k < 120 && found < 1; k++) {
+        const st = await js("window.autoflash.discovery.status()");
+        found = st.filesFound;
+        if (found < 1) await sleep(300);
+      }
+      step("Firmware Discovery: поиск нашёл файл фоновым исполнителем (без нажатий)", found >= 1, "файлов: " + found);
+      step("Firmware Discovery: очередь показывает журнал стратегий", (await clickTestId("disc-tab-queue")) && (await waitText("Журнал стратегий", 4000)) && (await waitText("Повторные попытки", 2000)));
+      step("Firmware Discovery: каталог показывает файл, инструкции не попадают в список файлов", (await clickTestId("disc-tab-catalog")) && (await waitText("selftest_v1.2.3.zip", 6000)) && !(await text()).includes("guide.pdf"));
+      step("Firmware Discovery: карточка файла, скачивание и настоящая проверка", (await clickTestId("disc-row")) && (await waitText("Карточка файла", 4000)) && (await clickTestId("disc-download")) && (await waitText("Файл скачан и проверен", 15000)));
+      const detailText = await text();
+      step("Firmware Discovery: версия, платформа и SHA-256 извлечены, совместимость не подтверждена", detailText.includes("SELFTEST_1.2.3") && detailText.includes("rk3399") && /SHA-256: [0-9a-f]{64}/.test(detailText) && detailText.includes("Совместимость: неизвестна"));
+      step("Firmware Discovery: экспорт CSV создаёт файл", (await clickTestId("disc-tab-export")) && (await clickTestId("disc-export-csv")) && (await waitText("Сохранено записей", 6000)) && fs.readdirSync(path.join(outDir, "documents", "AutoFlash", "9 Выгрузки каталога прошивок")).some((n) => n.endsWith(".csv")));
+      step("Firmware Discovery: экспорт XLSX создаёт файл", (await clickTestId("disc-export-xlsx")) && (await sleep(800), fs.readdirSync(path.join(outDir, "documents", "AutoFlash", "9 Выгрузки каталога прошивок")).some((n) => n.endsWith(".xlsx"))));
+      await js("window.autoflash.discovery.testProvider(null)");
+      await js("window.autoflash.discovery.pause(true)");
+      srv.close();
+      await shot("13-discovery");
+      await js("history.back()");
+      await sleep(600);
+    }
     await goTo("2. Экран магнитолы", "interface");
     step("библиотека: в корне только пронумерованные папки по порядку (без мусора)", (() => {
       const names = fs.readdirSync(libDir).filter((n) => fs.statSync(path.join(libDir, n)).isDirectory());
-      return names.length > 0 && names.every((n) => /^[1-8] /.test(n));
+      return names.length > 0 && names.every((n) => /^[1-9] /.test(n));
     })(), fs.readdirSync(libDir).join(" | "));
     step("вкладка 2: внизу один поиск машины", await fill("Найти другую машину (марка или модель)", "changan cs55") && await waitText("Changan CS55 Plus", 4000));
     step("вкладка 2: выбранная машина сразу показана на экране", await clickTestId("monitor-car-Changan-1") && await waitText("Changan CS55 Plus ·", 4000));

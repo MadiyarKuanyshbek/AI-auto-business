@@ -16,6 +16,7 @@ export default function FilesLayout() {
       <Stack.Screen name="log" options={{ title: "Журнал и источники" }} />
       <Stack.Screen name="review" options={{ title: "Центр проверки" }} />
       <Stack.Screen name="sync" options={{ title: "Синхронизация" }} />
+      <Stack.Screen name="discovery" options={{ title: "Firmware Discovery" }} />
       <Stack.Screen name="item" options={{ title: "Что это за файл" }} />
     </Stack>
   );

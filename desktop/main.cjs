@@ -10,6 +10,8 @@ const netSocket = require("node:net");
 const os = require("node:os");
 const crypto = require("node:crypto");
 const libraryModule = require("./library.cjs");
+const discoveryModule = require("./discovery.cjs");
+const analyzerModule = require("./analyzer.cjs");
 const { Readable } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 
@@ -114,6 +116,22 @@ ipcMain.on("tcp:close", (_e, { id }) => sockets.get(id)?.destroy());
 // ───────────── Резервные копии ─────────────
 // Папки в «Документы\AutoFlash» (по порядку 1–6) задаёт library.cjs; при самопроверке всё пишется во временную папку.
 const lib = libraryModule.create({ ipcMain, app, net, shell, SELFTEST, analyzeFile: (...a) => analyzeFile(...a), getWin: () => win });
+
+// Firmware Discovery: постоянная очередь поиска файлов в главном процессе (не зависит от окна).
+const discovery = discoveryModule.create({
+  app,
+  ipcMain,
+  net,
+  shell,
+  SELFTEST,
+  lib,
+  getWin: () => win,
+  isOnline: () => net.isOnline(),
+  webSearch: (query, key, braveOnly) => (braveOnly ? apiSearch(query, key) : duckSearch(query)),
+  saveQuarantined: (...a) => saveQuarantined(...a),
+  quarantineDir: () => quarantineDir(),
+  analyzeDeep: (...a) => analyzerModule.analyzeDeep(...a),
+});
 
 function backupDir() {
   return lib.dirFor("backups");

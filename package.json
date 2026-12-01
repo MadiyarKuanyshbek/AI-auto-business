@@ -1,6 +1,6 @@
 {
   "name": "autoflash",
-  "version": "0.2.10",
+  "version": "0.3.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/metro-runtime": "~58.0.17",
@@ -42,6 +42,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
+    "registry": "esbuild tools/registry.ts --bundle --platform=node --outfile=desktop/registry-gen.cjs --log-level=error && node desktop/registry-gen.cjs",
     "sweep-data": "esbuild tools/sweep-data.ts --bundle --platform=node --outfile=desktop/sweep-data.cjs --log-level=error",
     "sim-server": "esbuild tools/sim-server.ts --bundle --platform=node --outfile=desktop/sim-server.cjs --log-level=error && node desktop/sim-server.cjs",
     "desktop:build": "node desktop/build.mjs",

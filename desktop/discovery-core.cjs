@@ -1,0 +1,240 @@
+// Ядро поискового движка Firmware Discovery: чистая логика без доступа к сети и диску (поэтому её можно тестировать).
+
+const FILE_EXT = ["zip", "7z", "rar", "tar", "gz", "tgz", "xz", "img", "bin", "iso", "ota", "apk", "mcg", "pkg", "upd", "rom", "fw", "hex", "s19", "mot", "cab"];
+const DOC_EXT = ["pdf", "doc", "docx", "txt", "md", "rtf"];
+const BLOCKED_EXT = ["exe", "msi", "bat", "cmd", "ps1", "vbs", "js", "jse", "scr", "dll", "com", "lnk", "jar", "sh", "reg", "hta"];
+
+/** Статусы результата (отдельные, не смешиваются). */
+const STATUS = {
+  DISCOVERED: "DISCOVERED",
+  SOURCE_ONLY: "SOURCE_ONLY",
+  DOWNLOAD_AVAILABLE: "DOWNLOAD_AVAILABLE",
+  DOWNLOADED: "DOWNLOADED",
+  HASH_VERIFIED: "HASH_VERIFIED",
+  ARCHIVE_VALID: "ARCHIVE_VALID",
+  METADATA_VERIFIED: "METADATA_VERIFIED",
+  OFFICIAL_SOURCE: "OFFICIAL_SOURCE",
+  COMPATIBILITY_UNKNOWN: "COMPATIBILITY_UNKNOWN",
+  COMPATIBILITY_CONFIRMED: "COMPATIBILITY_CONFIRMED",
+  UNVERIFIED: "UNVERIFIED",
+  CORRUPTED: "CORRUPTED",
+  DUPLICATE: "DUPLICATE",
+  REJECTED: "REJECTED",
+  DOCUMENTATION_ONLY: "DOCUMENTATION_ONLY",
+  NO_PUBLIC_FILE_FOUND: "NO_PUBLIC_FILE_FOUND",
+};
+
+const STATUS_RU = {
+  DISCOVERED: "Найдено упоминание файла",
+  SOURCE_ONLY: "Найден только источник",
+  DOWNLOAD_AVAILABLE: "Загрузка доступна",
+  DOWNLOADED: "Файл скачан",
+  HASH_VERIFIED: "Получен SHA-256",
+  ARCHIVE_VALID: "Архив цел",
+  METADATA_VERIFIED: "Метаданные извлечены",
+  OFFICIAL_SOURCE: "Официальный источник",
+  COMPATIBILITY_UNKNOWN: "Совместимость неизвестна",
+  COMPATIBILITY_CONFIRMED: "Совместимость подтверждена документально",
+  UNVERIFIED: "Недостаточно сведений",
+  CORRUPTED: "Файл повреждён",
+  DUPLICATE: "Дубликат",
+  REJECTED: "Отклонён проверкой",
+  DOCUMENTATION_ONLY: "Найдена только инструкция",
+  NO_PUBLIC_FILE_FOUND: "Публичный файл пока не найден",
+};
+
+/** Порядок стадий проверки: итоговый статус записи берётся по самой дальней достигнутой стадии. */
+const STAGE_ORDER = ["DISCOVERED", "DOWNLOAD_AVAILABLE", "DOWNLOADED", "HASH_VERIFIED", "ARCHIVE_VALID", "METADATA_VERIFIED"];
+
+function extOf(url) {
+  try {
+    const p = decodeURIComponent(new URL(url).pathname);
+    const last = p.split("/").pop() || "";
+    return last.includes(".") ? last.split(".").pop().toLowerCase() : "";
+  } catch {
+    return "";
+  }
+}
+
+/** Что за ссылка: файл, документ или страница. */
+function kindOfUrl(url) {
+  const ext = extOf(url);
+  if (BLOCKED_EXT.includes(ext)) return "blocked";
+  if (FILE_EXT.includes(ext)) return "file";
+  if (DOC_EXT.includes(ext)) return "doc";
+  return "page";
+}
+
+const hostMatches = (host, list) => list.some((d) => host === d || host.endsWith(`.${d}`));
+
+function trustOf(url, trust) {
+  let host = "";
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "https:") return { host: u.hostname, level: "unknown" };
+    host = u.hostname.toLowerCase();
+  } catch {
+    return { host: "", level: "unknown" };
+  }
+  if (hostMatches(host, trust.official)) return { host, level: "official" };
+  if (hostMatches(host, trust.stores)) return { host, level: "store" };
+  if (hostMatches(host, trust.filehosts)) return { host, level: "filehost" };
+  if (hostMatches(host, trust.community)) return { host, level: "community" };
+  return { host, level: "unknown" };
+}
+
+const NOISE_QUERY = (s) => String(s).replace(/\s+/g, " ").trim();
+
+/**
+ * Поисковые стратегии для модели: разные формулировки и языки. Каждая имеет стабильный id.
+ * info: { zh, platforms[] }, car: { make, model, aliases[] }.
+ */
+function strategiesFor(info, car, opts = {}) {
+  const make = car.make;
+  const model = car.model;
+  const mm = `${make} ${model}`;
+  const list = [];
+  const add = (id, lang, provider, text) => list.push({ id, lang, provider, query: NOISE_QUERY(text) });
+  // Английские запросы из ТЗ
+  add("en:firmware", "en", "web", `${mm} firmware`);
+  add("en:head-unit", "en", "web", `${mm} head unit firmware`);
+  add("en:infotainment", "en", "web", `${mm} infotainment update`);
+  add("en:multimedia", "en", "web", `${mm} multimedia software`);
+  add("en:full", "en", "web", `${mm} full firmware`);
+  add("en:factory", "en", "web", `${mm} factory firmware`);
+  add("en:package", "en", "web", `${mm} update package`);
+  add("en:ota", "en", "web", `${mm} OTA firmware`);
+  add("en:image", "en", "web", `${mm} system image`);
+  add("en:language", "en", "web", `${mm} language package`);
+  add("en:navigation", "en", "web", `${mm} navigation update`);
+  add("en:update-zip", "en", "web", `${mm} update.zip`);
+  add("en:hw-sw", "en", "web", `${mm} head unit hardware version software version`);
+  for (const p of info.platforms || []) add(`en:platform:${p}`, "en", "web", `${mm} ${p} firmware`);
+  // Русские
+  add("ru:firmware", "ru", "web", `${mm} прошивка магнитолы скачать`);
+  add("ru:update", "ru", "web", `${mm} обновление мультимедиа файл`);
+  add("ru:russify", "ru", "web", `${mm} русификация прошивка`);
+  // Китайские: для китайских марок
+  if (info.zh) {
+    add("zh:firmware", "zh", "web", `${info.zh} ${model} 车机 固件 升级包 下载`);
+    add("zh:usb", "zh", "web", `${info.zh} ${model} 车机系统 升级包 U盘升级`);
+    add("zh:official", "zh", "web", `${info.zh} ${model} 官方 固件 OTA 升级包`);
+    add("zh:navigation", "zh", "web", `${info.zh} ${model} 导航 地图 升级包`);
+    add("zh:language", "zh", "web", `${info.zh} ${model} 语言包 俄语 车机`);
+  }
+  // Альтернативные названия модели
+  for (const alias of (car.aliases || []).filter((a) => a && a.toLowerCase() !== model.toLowerCase()).slice(0, 2)) {
+    add(`en:alias:${alias}`, "en", "web", `${make} ${alias} head unit firmware update`);
+  }
+  // GitHub: релизы с файлами
+  add("gh:firmware", "en", "github", `${mm} firmware`);
+  add("gh:head-unit", "en", "github", `${mm} head unit`);
+  // Продуктивные домены: поиск по ним для других моделей
+  for (const d of opts.productiveDomains || []) add(`site:${d}`, "en", "web", `site:${d} ${mm} firmware OR update OR прошивка`);
+  return list;
+}
+
+/** Экспоненциальная задержка повторов: 1 мин, 2, 4 … не больше 6 часов. */
+function backoffMs(attempts, base = 60_000, max = 6 * 3600_000) {
+  return Math.min(base * 2 ** Math.max(0, attempts - 1), max);
+}
+
+/** Через сколько повторять исчерпанную модель: 7, 14, 30 дней. */
+function recheckDelayMs(round) {
+  return [7, 14, 30][Math.min(round, 2)] * 86400_000;
+}
+
+/** Нормализация адреса для дедупликации: без якоря и без UTM. */
+function normalizeUrl(url) {
+  try {
+    const u = new URL(url);
+    u.hash = "";
+    for (const k of [...u.searchParams.keys()]) if (/^utm_|^ref$|^fbclid$/.test(k)) u.searchParams.delete(k);
+    u.hostname = u.hostname.toLowerCase();
+    return u.toString();
+  } catch {
+    return String(url);
+  }
+}
+
+/** Относится ли результат поиска к машине: упоминание марки или модели. */
+function isRelevant(hit, info, car) {
+  const text = `${hit.title || ""} ${hit.url || ""} ${hit.snippet || ""}`.toLowerCase();
+  const make = car.make.toLowerCase();
+  const model = car.model.toLowerCase().replace(/\s+/g, "");
+  const flat = text.replace(/\s+/g, "");
+  return text.includes(make) || (info.zh && text.includes(info.zh)) || flat.includes(model) || (car.aliases || []).some((a) => a && flat.includes(a.toLowerCase().replace(/\s+/g, "")));
+}
+
+/** Догадка о виде файла по названию (подсказка, не доказательство). */
+function firmwareTypeGuess(text) {
+  const t = String(text).toLowerCase();
+  if (/map|карт|地图/.test(t)) return "Maps";
+  if (/navi|навигац|导航/.test(t)) return "Navigation";
+  if (/voice|голос|语音/.test(t)) return "Voice Package";
+  if (/lang|язык|русиф|语言/.test(t)) return "Language Package";
+  if (/\bmcu\b/.test(t)) return "MCU";
+  if (/\bota\b/.test(t)) return "OTA Package";
+  if (/\.apk\b|app(?:lication)?[ _-]?pack/.test(t)) return "Application Package";
+  if (/head ?unit|ivi|infotainment|multimedia|мультимед|магнитол|车机|firmware|прошивк|固件/.test(t)) return "Head Unit / IVI OS";
+  return "Unknown";
+}
+
+/**
+ * Итоговый статус записи по самой дальней достигнутой стадии и отдельные флаги.
+ * rec: { kind, probe: {available}, downloaded, duplicateOf, rejected, corrupted, flags[] , trust }
+ */
+function deriveStatus(rec) {
+  if (rec.duplicateOf) return STATUS.DUPLICATE;
+  if (rec.rejected) return STATUS.REJECTED;
+  if (rec.corrupted) return STATUS.CORRUPTED;
+  if (rec.kind === "doc") return STATUS.DOCUMENTATION_ONLY;
+  if (rec.kind === "page") return STATUS.SOURCE_ONLY;
+  const flags = new Set(rec.flags || []);
+  if (rec.downloaded) {
+    let best = STATUS.DOWNLOADED;
+    for (const s of ["HASH_VERIFIED", "ARCHIVE_VALID", "METADATA_VERIFIED"]) if (flags.has(s)) best = s;
+    return best;
+  }
+  if (rec.probe && rec.probe.available) return STATUS.DOWNLOAD_AVAILABLE;
+  return STATUS.DISCOVERED;
+}
+
+/** Дополнительные флаги: что подтверждено отдельно от основного статуса. */
+function extraFlags(rec) {
+  const out = new Set(rec.flags || []);
+  if (rec.trust === "official" || rec.trust === "store") out.add("OFFICIAL_SOURCE");
+  if (rec.downloaded && !out.has("COMPATIBILITY_CONFIRMED")) out.add("COMPATIBILITY_UNKNOWN");
+  return [...out];
+}
+
+/** Состояние модели: исчерпаны ли стратегии и найдены ли файлы. */
+function modelState(plan, strategyIds, results) {
+  const doneCount = strategyIds.filter((id) => plan.done[id]).length;
+  const hasBinary = results.some((r) => r.carId === plan.carId && r.kind === "file");
+  const exhausted = doneCount >= strategyIds.length;
+  if (hasBinary) return { state: exhausted ? "searched" : "searching", status: null, doneCount };
+  if (exhausted) return { state: "exhausted", status: STATUS.NO_PUBLIC_FILE_FOUND, doneCount };
+  return { state: doneCount ? "searching" : "pending", status: null, doneCount };
+}
+
+/** Правило robots.txt: запрещён ли путь для всех роботов (простой разбор Disallow для User-agent: *). */
+function robotsDisallows(text, pathname) {
+  let applies = false;
+  for (const raw of String(text).split(/\r?\n/)) {
+    const line = raw.replace(/#.*/, "").trim();
+    const m = /^([a-z-]+)\s*:\s*(.*)$/i.exec(line);
+    if (!m) continue;
+    const key = m[1].toLowerCase();
+    if (key === "user-agent") {
+      applies = m[2].trim() === "*";
+      continue;
+    }
+    if (applies && key === "disallow" && m[2].trim()) {
+      if (pathname.startsWith(m[2].trim())) return true;
+    }
+  }
+  return false;
+}
+
+module.exports = { FILE_EXT, DOC_EXT, BLOCKED_EXT, STATUS, STATUS_RU, STAGE_ORDER, extOf, kindOfUrl, trustOf, strategiesFor, backoffMs, recheckDelayMs, normalizeUrl, isRelevant, firmwareTypeGuess, deriveStatus, extraFlags, modelState, robotsDisallows };

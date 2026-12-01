@@ -263,11 +263,11 @@ describe("движок поиска", () => {
   it("импорт новых марок и моделей в реестр", async () => {
     const dir = mkdtempSync(join(tmpdir(), "af-disc-"));
     const { call } = makeEngine(dir, () => ({ ok: true, results: [] }));
-    const r = await call("import-registry", { json: JSON.stringify({ makes: [{ make: "Lynk & Co", zh: "领克", cars: [{ model: "01", from: 2018 }, { model: "05", from: 2021 }] }] }) });
+    const r = await call("import-registry", { json: JSON.stringify({ makes: [{ make: "TestBrand", zh: "测试", cars: [{ model: "01", from: 2018 }, { model: "05", from: 2021 }] }] }) });
     expect(r.ok).toBe(true);
     expect(r.addedMakes).toBe(1);
     expect(r.addedCars).toBe(2);
-    expect((await call("enroll", { scope: "Lynk & Co" })).added).toBe(2);
+    expect((await call("enroll", { scope: "TestBrand" })).added).toBe(2);
     expect((await call("import-registry", { json: "не json" })).ok).toBe(false);
   });
 });

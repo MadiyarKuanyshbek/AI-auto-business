@@ -4,6 +4,7 @@ import { ALL_CARS } from "../src/core/cars";
 import { COMMUNITY, FILEHOSTS, OFFICIAL, STORES } from "../src/core/finder";
 import { ORIGIN_OF } from "../src/core/origin";
 import { MAKE_INFO } from "../src/core/registryData";
+import { EXTRA_CHINA } from "../src/core/registryExtra";
 import { UPDATE_SOURCES } from "../src/core/updateSources";
 
 const makes = [...new Set(ALL_CARS.map((c) => c.make))].map((make) => ({
@@ -12,6 +13,18 @@ const makes = [...new Set(ALL_CARS.map((c) => c.make))].map((make) => ({
   ...(MAKE_INFO[make] ?? { platforms: [] }),
   cars: ALL_CARS.filter((c) => c.make === make).map((c) => ({ id: c.id, model: c.model, from: c.from, to: c.to, aliases: c.aliases })),
 }));
+// Китайские марки и модели, которых нет в базе диагностики: только для поиска прошивок.
+const have = new Set(makes.map((m) => m.make.toLowerCase()));
+for (const [make, e] of Object.entries(EXTRA_CHINA)) {
+  if (have.has(make.toLowerCase())) continue;
+  const slug = make.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  makes.push({
+    make,
+    origin: "Китай",
+    ...{ platforms: e.platforms ?? [], zh: e.zh },
+    cars: e.models.map((model) => ({ id: `x-${slug}-${model.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, model, from: undefined, to: undefined, aliases: undefined })),
+  } as unknown as (typeof makes)[number]);
+}
 const out = { version: 1, makes, trust: { official: OFFICIAL, stores: STORES, community: COMMUNITY, filehosts: FILEHOSTS }, updateSources: UPDATE_SOURCES };
 writeFileSync("desktop/registry.json", JSON.stringify(out), "utf8");
 console.log("марок", makes.length, "моделей", ALL_CARS.length, "источников", UPDATE_SOURCES.length);

@@ -353,7 +353,7 @@ export function DiscoveryPanel() {
             </Card>
             <Card>
               <H2>Импорт моделей в реестр</H2>
-              <Muted>Вставьте JSON вида {"{ \"makes\": [{ \"make\": \"Lynk & Co\", \"zh\": \"领克\", \"cars\": [{ \"model\": \"01\", \"from\": 2018 }] }] }"}: новые марки и модели появятся в реестре и смогут быть добавлены в поиск.</Muted>
+              <Muted>Вставьте JSON вида {"{ \"makes\": [{ \"make\": \"Новая Марка\", \"zh\": \"名称\", \"cars\": [{ \"model\": \"01\", \"from\": 2018 }] }] }"}: новые марки и модели появятся в реестре и смогут быть добавлены в поиск.</Muted>
               <Field label="JSON реестра" value={importText} onChangeText={setImportText} autoCapitalize="none" multiline testID="disc-import-text" />
               <Button testID="disc-import" title="Импортировать" kind="ghost" disabled={!importText.trim()} onPress={() => void act("imp", async () => {
                 const r = await bridge.discovery.importRegistry(importText);

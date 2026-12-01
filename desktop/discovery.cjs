@@ -141,12 +141,16 @@ function create(deps) {
     save();
     return t;
   }
-  const productiveDomains = () =>
-    Object.values(state.sources)
-      .filter((s) => s.fileHits > 0 && s.domain !== "github.com" && s.type !== "filehost")
-      .sort((a, b) => b.fileHits - a.fileHits)
-      .slice(0, 5)
-      .map((s) => s.domain);
+  // Продуктивный источник: сайт, на котором найден файл, прошедший фильтр релевантности для конкретной модели
+  // (счётчики источников для этого не годятся: туда попадали посторонние сайты, например сетевое оборудование).
+  const productiveDomains = () => {
+    const n = {};
+    for (const r of Object.values(state.results)) {
+      if (r.kind !== "file" || !r.carId || r.known || !r.sourceDomain || r.sourceDomain === "github.com" || r.trust === "filehost") continue;
+      n[r.sourceDomain] = (n[r.sourceDomain] || 0) + 1;
+    }
+    return Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([d]) => d);
+  };
 
   // ───────────── результаты ─────────────
   const keyOf = (carId, url) => `${carId}|${core.normalizeUrl(url)}`;
@@ -376,7 +380,15 @@ function create(deps) {
   const running = new Map();
 
   function nextTask() {
-    const ids = Object.keys(state.plans);
+    const all = Object.keys(state.plans);
+    if (!all.length) return null;
+    // Сначала китайские марки (по порядку работы пользователя), остальные берутся, когда у китайских нет доступных задач.
+    const tier = (id) => (makeInfo(state.plans[id].make)?.origin === "Китай" ? 0 : 1);
+    const chinese = all.filter((id) => tier(id) === 0);
+    return pickFrom(chinese) || pickFrom(all.filter((id) => tier(id) === 1));
+  }
+
+  function pickFrom(ids) {
     if (!ids.length) return null;
     const now = Date.now();
     for (let i = 0; i < ids.length; i++) {

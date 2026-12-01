@@ -13,6 +13,7 @@ import { desktopBridge, type QuarantineItem } from "../../../transport/desktop";
 import { loadAppLibrary } from "../../../ui/appLibrary";
 import { CarCard } from "../../../ui/CarCard";
 import { CarConfigCard } from "../../../ui/CarConfigCard";
+import { FirmwareRouteCard } from "../../../ui/FirmwareRouteCard";
 import { KnowledgeSection } from "../../../ui/KnowledgeSection";
 import { StatusBadge, StatusLegend } from "../../../ui/StatusBadge";
 import { deriveStatus, type FileStatus } from "../../../core/fileStatus";
@@ -29,7 +30,7 @@ const LOG_KIND = { firmware: "firmware", coding: "coding", interface: "firmware"
 
 /** Страница машины: все файлы для неё разложены по полкам, у каждого своё название под эту машину. */
 export default function CarFiles() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, vin: vinParam } = useLocalSearchParams<{ id: string; vin?: string }>();
   const car = ALL_CARS.find((c) => c.id === id);
   const bridge = desktopBridge();
   const { packages, codingPackages, liveScan, connection } = useSession();
@@ -163,7 +164,7 @@ export default function CarFiles() {
   async function addFromDisk() {
     if (!bridge) return;
     setMessage(null);
-    const r = await bridge.finder.addFromDisk();
+    const r = await bridge.finder.addFromDisk(car ? { make: car.make, model: car.model, kind: "other" } : undefined);
     if (!r.ok || !r.item) return setMessage({ ok: false, text: r.error ?? "Файл не добавлен" });
     noteDownloaded(r.item);
     setMessage({ ok: !r.item.blocked, text: r.item.blocked ? `Файл ${r.item.name} не принят: ${r.item.warnings[0] ?? "заблокирован проверкой"}` : `Файл ${r.item.name} проверен и добавлен в раздел «Скачано и проверено».` });
@@ -175,6 +176,7 @@ export default function CarFiles() {
   return (
     <Screen>
       <OfflineNote here="car" />
+      <FirmwareRouteCard car={car} vin={(connectedEcus ? liveScan?.vin : undefined) || vinParam || undefined} />
       <CarCard car={car} config={config} shelves={shelves} connection={connectedEcus && connection.status === "ready" ? { kind: connection.kind, label: connection.label } : null} vin={connectedEcus ? liveScan?.vin : undefined} ecus={connectedEcus} headUnit={connectedEcus ? headUnits.find((h) => h.vin === (liveScan?.vin ?? "")) : undefined} issues={knowledgeFor(car, knowledge).length} lastAction={fileLog.find((f) => f.carId === car.id) ? `${fileLog.find((f) => f.carId === car.id)!.name} (${new Date(fileLog.find((f) => f.carId === car.id)!.at).toLocaleDateString("ru-RU")})` : undefined} />
       <Muted>Всё для этой машины разложено по полкам. Нажмите на пункт, чтобы увидеть, для чего он, как будет выглядеть в машине и как ставится.</Muted>
 

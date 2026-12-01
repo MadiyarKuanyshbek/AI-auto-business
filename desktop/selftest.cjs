@@ -736,6 +736,16 @@ async function run(win, outDir, app) {
     step("вкладка 4: по VIN честно сказано, что прошивку читает адаптер", (await text()).includes("Какая прошивка стоит сейчас?") && (await text()).includes("По одному VIN этого узнать нельзя"));
     const vinOpen = await clickCarCard("Volkswagen Golf Mk6") && await waitText("Найти новые файлы для этой машины", 6000);
     step("вкладка 4: по VIN предложены подходящие машины, открытие страницы", vinOpen, await js("location.pathname + ' | ' + [...document.querySelectorAll('[role=heading]')].filter((e) => e.offsetParent !== null).map((e) => e.innerText).join(' / ')"));
+    {
+      const hasCard = await waitText("Как получить прошивку для этой машины", 4000);
+      const t0 = await text();
+      const hasVin = t0.includes("WVWZZZ1KZBW123456");
+      const hasReq = t0.includes("Запрос дилеру или поддержке") && t0.includes("Скопировать запрос (русский)");
+      const clicked = await clickTestId("route-copy-ru");
+      const copied = clicked && (await waitText("Скопировано", 3000));
+      step("страница машины: «Как получить прошивку» с VIN, маршрутами и запросом дилеру", hasCard && hasVin && hasReq && clicked && copied, JSON.stringify({ hasCard, hasVin, hasReq, clicked, copied }));
+    }
+    await shot("12-firmware-route");
     step("вкладка 4: у подключённой машины показано, что стоит в блоках (номер ПО)", await waitText("Что стоит сейчас", 4000) && (await text()).includes("Номер ПО блока"));
     await js("history.back()");
     await sleep(700);

@@ -1,7 +1,7 @@
 // Главный процесс настольного AutoFlash (Electron).
 // Приложение — это тот же интерфейс, что и в браузере, но с настоящими возможностями ПК:
 // Bluetooth LE, COM-порты (USB-кабели и спаренные Bluetooth-адаптеры) и TCP для Wi-Fi адаптеров.
-const { app, BrowserWindow, ipcMain, protocol, net, shell, session, dialog } = require("electron");
+const { app, BrowserWindow, ipcMain, protocol, net, shell, session, dialog, clipboard } = require("electron");
 const { execFile } = require("node:child_process");
 const path = require("node:path");
 const fs = require("node:fs");
@@ -1177,6 +1177,13 @@ ipcMain.handle("screenphoto:remove", (_e, { carId, id }) => {
   }
 });
 
+// Копирование текста в буфер обмена средствами Electron: работает без разрешений браузера и без фокуса окна.
+ipcMain.handle("clipboard:write", (_e, { text }) => {
+  if (typeof text !== "string" || text.length > 20000) return false;
+  clipboard.writeText(text);
+  return true;
+});
+
 ipcMain.handle("web:open", (_e, { url }) => {
   if (typeof url !== "string" || !/^https:\/\/[^\s]+$/.test(url)) return false;
   void shell.openExternal(url);
@@ -1246,7 +1253,8 @@ ipcMain.handle("quarantine:set-pick-for-test", (_e, file) => {
   pickForTest = String(file);
   return true;
 });
-ipcMain.handle("quarantine:add-from-disk", async () => {
+ipcMain.handle("quarantine:add-from-disk", async (_e, arg) => {
+  const car = arg && arg.car;
   let file = null;
   if (SELFTEST && pickForTest) {
     file = pickForTest;
@@ -1261,7 +1269,17 @@ ipcMain.handle("quarantine:add-from-disk", async () => {
   if (fs.statSync(file).size > MAX_DOWNLOAD) return { ok: false, error: "Файл больше 600 МБ" };
   const tmp = path.join(quarantineDir(), `local-${Date.now().toString(36)}.part`);
   fs.copyFileSync(file, tmp);
-  return { ok: true, item: await saveQuarantined(tmp, path.basename(file), "local") };
+  const meta = await saveQuarantined(tmp, path.basename(file), "local");
+  // Файл, добавленный со страницы машины, сразу ложится и в папку этой машины (без второй копии на диске).
+  if (car && typeof car.make === "string" && typeof car.model === "string" && fs.existsSync(meta.stored)) {
+    try {
+      const kind = ["firmware", "coding", "russify", "apps", "other"].includes(car.kind) ? car.kind : "other";
+      lib.addToLibrary({ make: car.make, model: car.model, kind, title: path.basename(file), url: "local", page: "добавлен вами с компьютера", srcFile: meta.stored, name: path.basename(file), sha256: meta.sha256, size: meta.size, check: "добавлен вами, решение в «Центре проверки»", move: false });
+    } catch {
+      // раскладка по папкам не должна ломать добавление
+    }
+  }
+  return { ok: true, item: meta };
 });
 
 ipcMain.handle("quarantine:list", () => {

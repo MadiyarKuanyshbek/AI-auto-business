@@ -101,7 +101,7 @@ export default function FilesSearch() {
           </Card>
           {vinCars.length ? <Muted>Подходящие машины в каталоге:</Muted> : null}
           {vinCars.map((c) => (
-            <Pressable key={c.id} testID={`car-${c.id}`} onPress={() => router.push({ pathname: "/files/car", params: { id: c.id } })} style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, gap: 2 }}>
+            <Pressable key={c.id} testID={`car-${c.id}`} onPress={() => router.push({ pathname: "/files/car", params: isVin ? { id: c.id, vin } : { id: c.id } })} style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, gap: 2 }}>
               <Text style={{ color: colors.text, fontWeight: "800", fontSize: 16 }}>{carLabel(c)}</Text>
               <Muted>{`Годы выпуска: ${carYears(c)}`}</Muted>
             </Pressable>

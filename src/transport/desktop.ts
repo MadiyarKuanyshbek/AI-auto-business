@@ -69,7 +69,7 @@ export type DesktopBridge = {
     accept(id: string): Promise<{ ok: true; kind: "apk"; dest: string } | { ok: true; kind: "package"; text: string; id: string } | { ok: false; error: string }>;
     setPickForTest(file: string): Promise<boolean>;
     setSearchForTest(mode: "fail-primary" | "fake-api" | null): Promise<boolean>;
-    addFromDisk(): Promise<{ ok: boolean; item?: QuarantineItem; error?: string }>;
+    addFromDisk(car?: { make: string; model: string; kind?: "firmware" | "coding" | "russify" | "apps" | "other"; title?: string }): Promise<{ ok: boolean; item?: QuarantineItem; error?: string }>;
     addLocalForTest(file: string): Promise<{ ok: boolean; item?: QuarantineItem; error?: string }>;
   };
   media: {
@@ -84,6 +84,7 @@ export type DesktopBridge = {
     remove(carId: string, id: string): Promise<boolean>;
     setPickForTest(file: string): Promise<boolean>;
   };
+  clipboard: { write(text: string): Promise<boolean> };
   library: {
     catalog(make?: string): Promise<{ total: number; have: number; bytes: number; makes: string[] }>;
     fetchOfficial(make?: string, maxMb?: number): Promise<{ ok: boolean; error?: string; total: number; downloaded: number; skipped: number; failed: string[]; bytes: number }>;

@@ -59,9 +59,10 @@ contextBridge.exposeInMainWorld("autoflash", {
     accept: (id) => ipcRenderer.invoke("quarantine:accept", { id }),
     setPickForTest: (file) => ipcRenderer.invoke("quarantine:set-pick-for-test", file),
     setSearchForTest: (mode) => ipcRenderer.invoke("web:set-search-for-test", mode),
-    addFromDisk: () => ipcRenderer.invoke("quarantine:add-from-disk"),
+    addFromDisk: (car) => ipcRenderer.invoke("quarantine:add-from-disk", { car }),
     addLocalForTest: (file) => ipcRenderer.invoke("quarantine:add-local-for-test", { file }),
   },
+  clipboard: { write: (text) => ipcRenderer.invoke("clipboard:write", { text }) },
   library: {
     catalog: (make) => ipcRenderer.invoke("library:catalog", { make }),
     fetchOfficial: (make, maxMb) => ipcRenderer.invoke("library:fetch-official", { make, maxMb }),

@@ -104,7 +104,7 @@ export function MonitorGallery({ car, kind, items, loading, onRemoved }: { car: 
           {item ? (
             <View style={{ gap: 4 }}>
               <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
-                <Badge tone={item.own ? "good" : item.via === "commons" ? "accent" : "warn"} text={item.own ? "Ваше фото" : item.via === "commons" ? "Свободное фото (Wikimedia Commons)" : `Из интернета: ${item.source}`} />
+                <Badge tone={item.own ? "good" : item.via === "commons" || item.via === "store" ? "accent" : "warn"} text={item.own ? "Ваше фото" : item.via === "commons" ? "Свободное фото (Wikimedia Commons)" : `Из интернета: ${item.source}`} />
               </View>
               <Muted>{`${item.title}${item.own ? "" : `. Источник: ${item.source}. Права: ${item.license}${item.author ? `, автор: ${item.author}` : ""}.`}`}</Muted>
               <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>

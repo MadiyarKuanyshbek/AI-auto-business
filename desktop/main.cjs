@@ -928,7 +928,7 @@ ipcMain.handle("photos:find", async (_e, { make, model, topic }) => {
 // Три источника: ваши собственные фото экрана (до и после), свободные изображения Wikimedia Commons и картинки из интернета
 // через официальный поиск Brave по вашему ключу. Скачанное кэшируется на диск и потом показывается без сети.
 const mediaCache = new Map();
-const IMG_HOSTS = ["upload.wikimedia.org", "imgs.search.brave.com"];
+const IMG_HOSTS = ["upload.wikimedia.org", "imgs.search.brave.com", "static.rustore.ru"];
 const MEDIA_MAX = 6 * 1024 * 1024;
 
 function cleanName(t) {
@@ -1013,6 +1013,41 @@ ipcMain.handle("media:set-test", (_e, mode) => {
   return true;
 });
 
+// Скриншоты приложений из RuStore (магазин приложений): Яндекс Навигатор, 2ГИС, Яндекс Музыка, VLC. Ключ не нужен.
+const STORE_APPS = [
+  { pkg: "ru.yandex.yandexnavi", name: "Яндекс Навигатор" },
+  { pkg: "ru.dublgis.dgismobile", name: "2ГИС" },
+  { pkg: "ru.yandex.music", name: "Яндекс Музыка" },
+  { pkg: "org.videolan.vlc", name: "VLC" },
+];
+async function rustoreShots(limitPerApp) {
+  const out = await Promise.all(
+    STORE_APPS.map(async (a) => {
+      try {
+        const page = `https://www.rustore.ru/catalog/app/${a.pkg}`;
+        const res = await net.fetch(page, { signal: AbortSignal.timeout(8000) });
+        if (!res.ok) return [];
+        const html = await res.text();
+        const urls = [...html.matchAll(/https:\/\/static\.rustore\.ru\/(\d{4}\/\d+\/\d+\/[0-9a-f]+\/apk\/(\d+)\/content\/SCREENSHOT\/[\w.-]+\.(?:png|jpe?g))/g)];
+        if (!urls.length) return [];
+        const apk = urls[0][2]; // первое приложение на странице - само приложение, остальные - рекомендации
+        const seen = new Set();
+        const items = [];
+        for (const m of urls) {
+          if (m[2] !== apk || seen.has(m[0])) continue;
+          seen.add(m[0]);
+          items.push({ url: m[0], title: `${a.name}: скриншот приложения`, source: "RuStore (магазин приложений)", license: "изображение из карточки приложения, права у разработчика", author: a.name, page, via: "store" });
+          if (items.length >= limitPerApp) break;
+        }
+        return items;
+      } catch {
+        return [];
+      }
+    }),
+  );
+  return out.flat();
+}
+
 ipcMain.handle("media:search", async (_e, { make, model, kind, apiKey }) => {
   const mk = cleanName(make);
   const md = cleanName(model);
@@ -1031,6 +1066,7 @@ ipcMain.handle("media:search", async (_e, { make, model, kind, apiKey }) => {
     braveError = b.error;
   } else {
     items = await commonsImages(["Screenshot VLC for Android", "VLC for Android screenshot"], { words: null, pattern: /vlc/, limit: 4 });
+    items = items.concat(await rustoreShots(3));
     const b = await braveImages(["Яндекс Навигатор на экране автомобиля магнитола", "2ГИС на магнитоле Android автомобиль", "Яндекс Музыка на экране магнитолы", `${mk} ${base} русский язык магнитола экран`], apiKey, 8);
     items = items.concat(b.items);
     braveError = b.error;
@@ -1286,11 +1322,26 @@ ipcMain.handle("net:set-status-for-test", (_e, st) => {
   return true;
 });
 
+/** Wi-Fi по сетевым адаптерам: работает и тогда, когда Windows 11 не отдаёт netsh данные без разрешения на геопозицию. */
+function wifiFromInterfaces() {
+  try {
+    const wifiName = /wi-?fi|wireless|wlan|беспровод/i;
+    const virtual = /virtual|vmware|vethernet|hyper-v|bluetooth|loopback|tap|tun|vpn|wsl|docker/i;
+    for (const [name, list] of Object.entries(os.networkInterfaces())) {
+      if (!wifiName.test(name) || virtual.test(name)) continue;
+      if ((list || []).some((x) => x.family === "IPv4" && !x.internal && !x.address.startsWith("169.254."))) return true;
+    }
+  } catch {
+    // нет данных об адаптерах
+  }
+  return false;
+}
+
 function wifiState() {
   return new Promise((resolve) => {
     if (process.platform !== "win32") return resolve({ wifi: true });
     execFile("netsh", ["wlan", "show", "interfaces"], { windowsHide: true, timeout: 5000, encoding: "buffer" }, (err, out) => {
-      if (err || !out) return resolve({ wifi: false });
+      if (err || !out) return resolve({ wifi: wifiFromInterfaces() });
       let text = "";
       try {
         text = new TextDecoder("ibm866").decode(out);
@@ -1298,6 +1349,8 @@ function wifiState() {
         text = out.toString("latin1");
       }
       const state = /^\s*(?:State|Состояние)\s*:\s*(.+)$/im.exec(text);
+      // Нет строки «Состояние» (например, Windows требует разрешение на геопозицию): смотрим на сетевые адаптеры.
+      if (!state) return resolve({ wifi: wifiFromInterfaces() });
       const value = state ? state[1].trim().toLowerCase() : "";
       const connected = (value.includes("connected") && !value.includes("disconnected")) || (value.includes("подключено") && !value.includes("отключено"));
       const ssid = /^\s*SSID\s*:\s*(.+)$/im.exec(text);

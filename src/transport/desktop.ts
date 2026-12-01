@@ -1,5 +1,5 @@
 // Мост настольного приложения (desktop/preload.cjs). В браузере и на телефоне его нет.
-export type MediaItem = { url: string; title: string; source: string; license: string; author: string; page: string; via: "commons" | "brave" };
+export type MediaItem = { url: string; title: string; source: string; license: string; author: string; page: string; via: "commons" | "brave" | "store" };
 export type ChooserKind = "bluetooth" | "serial";
 export type ChooserDevice = { id: string; name: string };
 export type FirmwareBackupMeta = { id: string; vin: string; ecuName: string; txId: string; software: string; pkgId: string; pkgVersion: string; at: number; size: number; sha256: string; file: string };

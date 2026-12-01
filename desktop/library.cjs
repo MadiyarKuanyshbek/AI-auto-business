@@ -36,7 +36,14 @@ const KINDS = {
 
 const OFFICIAL_HOSTS = ["changan-auto.kz", "www.changan.com.cn", "cdn.perxis.ru", "1.cdn.perxis.ru", "files.jaecoo.ru", "files.omoda.ru"];
 
-const safeName = (s, max = 80) => String(s || "").replace(/[<>:"/\\|?*\x00-\x1f]+/g, " ").replace(/\s+/g, " ").replace(/[. ]+$/, "").trim().slice(0, max) || "без названия";
+/** Имя для файла и папки: без запрещённых символов; слишком длинное обрезается по границе слова с многоточием (а не на полуслове). */
+function safeName(s, max = 80) {
+  const clean = String(s || "").replace(/[<>:"/\\|?*\x00-\x1f]+/g, " ").replace(/\s+/g, " ").replace(/[. ]+$/, "").trim();
+  if (clean.length <= max) return clean || "без названия";
+  const cut = clean.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max * 0.5 ? cut.slice(0, space) : cut).replace(/[ ,;:(\-–]+$/, "")}…`;
+}
 
 function mb(n) {
   return n >= 1e6 ? `${(n / 1e6).toFixed(1)} МБ` : `${Math.max(1, Math.round(n / 1e3))} КБ`;

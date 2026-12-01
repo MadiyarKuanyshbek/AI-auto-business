@@ -44,6 +44,11 @@ const result = await packager({
   prune: false,
   appCopyright: "AutoFlash",
 });
+// Из встроенного Chromium оставляем только русский и английский язык интерфейса: остальные ~45 МБ приложению не нужны.
+const localesDir = path.join(result[0], "locales");
+if (fs.existsSync(localesDir)) {
+  for (const f of fs.readdirSync(localesDir)) if (!["ru.pak", "en-US.pak"].includes(f)) fs.rmSync(path.join(localesDir, f), { force: true });
+}
 console.log("Готово:", result.join(", "));
 
 // Подпись приложения (необязательно). Нужен купленный сертификат подписи кода (OV или EV): без него Windows

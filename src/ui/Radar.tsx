@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Animated, Easing, Pressable, Text, View, useWindowDimensions } from "react-native";
+import { Animated, Easing, Platform, Pressable, Text, View, useWindowDimensions } from "react-native";
 import Svg, { Circle, Line, Path } from "react-native-svg";
 import { colors } from "./kit";
 
@@ -16,12 +16,16 @@ export function Radar({ blips, scanning, onPick, paused = false, size: maxSize =
   const size = Math.max(260, Math.min(maxSize, room));
   const [spin] = useState(() => new Animated.Value(0));
 
+  // На компьютере вращение делает сам браузер (CSS-анимация без работы JavaScript) и только пока идёт поиск: в покое радар стоит и ничего не потребляет.
+  const web = Platform.OS === "web";
+  const animate = scanning && !paused;
+
   useEffect(() => {
-    if (paused) return;
+    if (web || paused) return;
     const loop = Animated.loop(Animated.timing(spin, { toValue: 1, duration: scanning ? 2200 : 6000, easing: Easing.linear, useNativeDriver: false }));
     loop.start();
     return () => loop.stop();
-  }, [spin, scanning, paused]);
+  }, [spin, scanning, paused, web]);
 
   const rotate = spin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] });
   const c = size / 2;
@@ -37,7 +41,15 @@ export function Radar({ blips, scanning, onPick, paused = false, size: maxSize =
         <Line x1={4} y1={c} x2={size - 4} y2={c} stroke="#1F3B5C" strokeWidth={1} />
       </Svg>
 
-      <Animated.View style={{ position: "absolute", width: size, height: size, transform: [{ rotate }] }} pointerEvents="none">
+      <Animated.View
+        style={[
+          { position: "absolute", width: size, height: size },
+          web
+            ? ({ animationKeyframes: [{ from: { transform: [{ rotate: "0deg" }] }, to: { transform: [{ rotate: "360deg" }] } }], animationDuration: "2.2s", animationIterationCount: "infinite", animationTimingFunction: "linear", animationPlayState: animate ? "running" : "paused" } as object)
+            : { transform: [{ rotate }] },
+        ]}
+        pointerEvents="none"
+      >
         <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
           <Path d={`M ${c} ${c} L ${c} 6 A ${c - 6} ${c - 6} 0 0 1 ${c + (c - 6) * Math.sin(0.9)} ${c - (c - 6) * Math.cos(0.9)} Z`} fill="#3DDC97" fillOpacity={scanning ? 0.28 : 0.12} />
           <Line x1={c} y1={c} x2={c} y2={6} stroke="#3DDC97" strokeWidth={2} strokeOpacity={0.9} />

@@ -1,9 +1,9 @@
 {
  "id": "community-yadisk",
  "type": "yadisk",
- "version": 1796386516775,
+ "version": 1796386697647,
  "sourcePage": "drive2.ru и другие сообщества",
- "generatedAt": "2026-12-04T12:15:16.775Z",
+ "generatedAt": "2026-12-04T12:18:17.647Z",
  "packages": [
   {
    "brand": "Haval",
@@ -692,6 +692,70 @@
    "firmwareType": "Language Package",
    "description": "Файл из публичной ссылки в посте https://www.drive2.ru/l/702488425420299774/. Источник — сообщество, не производитель. Опубликованный SHA-256 выдан API Яндекс Диска.",
    "sourcePage": "https://www.drive2.ru/l/702488425420299774/"
+  },
+  {
+   "brand": "Geely",
+   "model": "Emgrand",
+   "title": "mtk client 2.0 fast mod.rar (из поста: Прошивка мультимедиа Geely Emgrand SS11. Часть 4. Работа над ошибками, общее итоговое впечатление, технические уточнения)",
+   "url": "https://disk.yandex.ru/d/ZfuZhVDAYLid7Q",
+   "path": null,
+   "name": "mtk client 2.0 fast mod.rar",
+   "size": 167051006,
+   "sha256": "0ac50ff61f69d6240be8b2d2b7e6a9278e6ac9f71543a595c7ef0a458898dfac",
+   "md5": "6e91aeb2368f1ac182ffef52a4b43451",
+   "policy": "free",
+   "region": "Россия (посты владельцев)",
+   "firmwareType": "Head Unit / IVI OS",
+   "description": "Файл из публичной ссылки в посте https://www.drive2.ru/l/704922194408387168/. Источник — сообщество, не производитель. Опубликованный SHA-256 выдан API Яндекс Диска.",
+   "sourcePage": "https://www.drive2.ru/l/704922194408387168/"
+  },
+  {
+   "brand": "Geely",
+   "model": "Emgrand",
+   "title": "Equalizer+FX+v3.8.9.1+(905).apk (из поста: Прошивка мультимедиа Geely Emgrand SS11. Часть 4. Работа над ошибками, общее итоговое впечатление, технические уточнения)",
+   "url": "https://disk.yandex.ru/d/eVMHxK825FAeTg",
+   "path": null,
+   "name": "Equalizer+FX+v3.8.9.1+(905).apk",
+   "size": 13490654,
+   "sha256": "b600a28d1d35226c822a30b52b1778c6397bb0b6acddca0f5a80ec496ba887ee",
+   "md5": "9cbaeabc81297d1654672d8236647e35",
+   "policy": "free",
+   "region": "Россия (посты владельцев)",
+   "firmwareType": "Application Package",
+   "description": "Файл из публичной ссылки в посте https://www.drive2.ru/l/704922194408387168/. Источник — сообщество, не производитель. Опубликованный SHA-256 выдан API Яндекс Диска.",
+   "sourcePage": "https://www.drive2.ru/l/704922194408387168/"
+  },
+  {
+   "brand": "Geely",
+   "model": "Emgrand",
+   "title": "NSSystemUIplugin.apk (из поста: Прошивка мультимедиа Geely Emgrand SS11. Часть 4. Работа над ошибками, общее итоговое впечатление, технические уточнения)",
+   "url": "https://disk.yandex.ru/d/2gh630xqvtTRuw",
+   "path": null,
+   "name": "NSSystemUIplugin.apk",
+   "size": 3585562,
+   "sha256": "ce5bffb0548f390850faa69aac21772e9717df56743a1f7b107ee3c476599e0a",
+   "md5": "8ffd4018001f3ea521027dafc6054614",
+   "policy": "free",
+   "region": "Россия (посты владельцев)",
+   "firmwareType": "Application Package",
+   "description": "Файл из публичной ссылки в посте https://www.drive2.ru/l/704922194408387168/. Источник — сообщество, не производитель. Опубликованный SHA-256 выдан API Яндекс Диска.",
+   "sourcePage": "https://www.drive2.ru/l/704922194408387168/"
+  },
+  {
+   "brand": "Geely",
+   "model": "Emgrand",
+   "title": "NSInputService.apk (из поста: Прошивка мультимедиа Geely Emgrand SS11. Часть 4. Работа над ошибками, общее итоговое впечатление, технические уточнения)",
+   "url": "https://disk.yandex.ru/d/L2Hz_3WeDx7ULg",
+   "path": null,
+   "name": "NSInputService.apk",
+   "size": 5938595,
+   "sha256": "481baa9a04af339addfd2bf4c13bc03d26c39b1eeda81498fe0d2a7ed51cf40e",
+   "md5": "fa065ade3b7635dc235f9834e4f52553",
+   "policy": "free",
+   "region": "Россия (посты владельцев)",
+   "firmwareType": "Application Package",
+   "description": "Файл из публичной ссылки в посте https://www.drive2.ru/l/704922194408387168/. Источник — сообщество, не производитель. Опубликованный SHA-256 выдан API Яндекс Диска.",
+   "sourcePage": "https://www.drive2.ru/l/704922194408387168/"
   }
  ]
 }

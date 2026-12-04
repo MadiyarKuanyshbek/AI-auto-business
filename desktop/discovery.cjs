@@ -754,6 +754,10 @@ function create(deps) {
   seedKnown();
   const collections = collectionsModule.create({ state: new Proxy({}, { get: (_, k) => state[k], set: (_, k, v) => ((state[k] = v), true) }), save, log, core, analyzeDeep, quarantineDir });
   collections.seed();
+  // RAR/7z, скачанные до проверки через 7-Zip: проверяем один раз в фоне
+  setTimeout(async () => {
+    for (const r of Object.values(state.results)) if (r.package && r.downloaded && ["rar", "7z"].includes(r.fileFormat) && r.archiveValidation !== "valid") await collections.reverifyArchive(r).catch(() => null);
+  }, SELFTEST ? 60_000 : 20_000).unref?.();
   // Однократная очистка: записи, найденные до ужесточения фильтра релевантности (посторонние сайты и приложения)
   if ((state.relevanceVersion || 0) < 2) {
     let dropped = 0;

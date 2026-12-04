@@ -127,7 +127,7 @@ function create({ state, save, log, core, analyzeDeep, quarantineDir, root = __d
       prog.stage = "analyze";
       const deep = await analyzeDeep(zipPath, rec.fileName);
       // RAR и 7z: целостность и оглавление через 7-Zip (без распаковки на диск)
-      if (["rar", "7z"].includes(deep.format) && !deep.archive.checked) {
+      if (["rar", "7z"].includes(deep.format) && (deep.archive.valid !== true || !deep.archive.entries)) {
         prog.stage = "test";
         const v = await a7z.verify(zipPath);
         if (v.checked) {
@@ -175,7 +175,32 @@ function create({ state, save, log, core, analyzeDeep, quarantineDir, root = __d
   }
 
   const progressOf = (key) => active.get(key) || null;
-  return { seed, download, progressOf, collections };
+
+  /** Повторная проверка RAR/7z уже скачанного файла (например, после обновления программы). */
+  async function reverifyArchive(rec) {
+    if (!rec.downloaded || !rec.storedPath || !fs.existsSync(rec.storedPath) || active.has(rec.key)) return false;
+    if (!["rar", "7z"].includes(rec.fileFormat) || rec.archiveValidation === "valid") return false;
+    active.set(rec.key, { stage: "test", done: 0, total: rec.fileSize || 0 });
+    try {
+      const v = await a7z.verify(rec.storedPath);
+      if (!v.checked) return false;
+      rec.report = rec.report || {};
+      rec.report.archive = { checked: true, valid: v.valid, entries: v.entries, listing: v.listing, problems: v.problems, totalUncompressed: v.totalUncompressed, encrypted: v.encrypted, via: "7-Zip" };
+      rec.archiveValidation = v.valid ? "valid" : "invalid";
+      rec.metadataExtracted = !!v.entries;
+      const flags = new Set(rec.flags || []);
+      if (v.valid) flags.add("ARCHIVE_VALID");
+      rec.flags = [...flags];
+      rec.corrupted = !v.valid && v.problems.length > 0 ? true : rec.hashMismatch || false;
+      rec.status = core.deriveStatus(rec);
+      log("info", `Проверка архива ${rec.fileName}: ${v.valid ? "цел" : v.problems.join("; ") || (v.encrypted ? "зашифрован" : "не проверен")}, записей ${v.entries}`);
+      save();
+      return true;
+    } finally {
+      active.delete(rec.key);
+    }
+  }
+  return { seed, download, progressOf, reverifyArchive, collections };
 }
 
 module.exports = { create };

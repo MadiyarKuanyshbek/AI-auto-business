@@ -227,17 +227,22 @@ function extraFlags(rec) {
  * Никогда не содержат слова VERIFIED: «проверено» значит только перечисленное ниже.
  */
 function strictLabels(rec) {
-  if (rec.kind === "page") return ["SOURCE_ONLY"];
-  if (rec.kind === "doc") return ["DOCUMENTATION_ONLY"];
+  const src = rec.trust === "official" || rec.trust === "store" ? "OFFICIAL_SOURCE" : "COMMUNITY_SOURCE";
+  if (rec.kind === "page") return ["SOURCE_ONLY", src];
+  if (rec.kind === "doc") return ["DOCUMENTATION_ONLY", src];
   const out = [];
-  if (!rec.downloaded) out.push("FILE_LINK_FOUND");
+  if (!rec.downloaded) out.push(rec.directUrl ? "FILE_LINK_FOUND" : "DISCOVERED");
   else {
     out.push("BINARY_DOWNLOADED");
+    if (rec.sha256) out.push("HASH_CALCULATED");
     if (rec.hashMatched) out.push("HASH_MATCHED");
     if (rec.archiveValidation === "valid") out.push("ARCHIVE_VALID");
     if ((rec.flags || []).includes("METADATA_VERIFIED") || rec.metadataExtracted) out.push("METADATA_EXTRACTED");
   }
-  out.push(rec.compatibilityStatus === "INCOMPATIBLE" || rec.incompatible ? "INCOMPATIBLE" : "UNKNOWN_COMPATIBILITY");
+  if (rec.corrupted) out.push("CORRUPTED");
+  if (rec.duplicateOf) out.push("DUPLICATE");
+  out.push(src);
+  out.push(rec.compatibilityStatus === "INCOMPATIBLE" || rec.incompatible ? "INCOMPATIBLE" : rec.compatibilityStatus === "COMPATIBILITY_CONFIRMED" ? "COMPATIBILITY_CONFIRMED" : "COMPATIBILITY_UNKNOWN");
   return out;
 }
 

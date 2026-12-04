@@ -24,6 +24,8 @@ export type DiscoveryItem = {
   labels?: string[]; publishedSha256?: string[]; sha256?: string | null; hashMatched?: boolean; progress?: { stage: string; done: number; total: number } | null; policy?: string | null; lastError?: string | null;
 };
 export type DiscoveryRecord = DiscoveryItem & Record<string, unknown> & { statusText?: string; searchHistory: { at: number; provider: string; strategy: string; query: string }[]; report: Record<string, unknown> | null };
+export type DiscoveryBrandRow = { brand: string; zh: string | null; modelsInRegistry: number; modelsWithResults: number; sources: number; filesFound: number; downloaded: number; hashMatched: number; archiveValid: number; docs: number; pending: number; exhaustedModels: number };
+export type DiscoveryDownloads = { ok: boolean; queued: number; active: { key: string; fileName?: string; brand?: string; progress: { stage: string; done: number; total: number } | null }[]; waiting: { key: string; fileName?: string; brand?: string; size?: number; attempts: number; lastError: string | null }[]; failed: { key: string; fileName?: string; lastError?: string }[] };
 export type DiscoverySource = { domain: string; type: string; firstSeen: number; lastSeen: number; hits: number; fileHits: number; docHits: number; pageHits: number; checks: { ok: number; fail: number; lastChecked: number; lastStatus: number | null } };
 export type ChooserKind = "bluetooth" | "serial";
 export type ChooserDevice = { id: string; name: string };
@@ -121,6 +123,10 @@ export type DesktopBridge = {
     detail(key: string): Promise<{ ok: boolean; error?: string; record?: DiscoveryRecord }>;
     download(key: string): Promise<{ ok: boolean; error?: string; status?: string }>;
     sources(): Promise<{ ok: boolean; items: DiscoverySource[] }>;
+    brands(): Promise<{ ok: boolean; rows: DiscoveryBrandRow[] }>;
+    downloads(): Promise<DiscoveryDownloads>;
+    enqueueDownloads(opts: { scope?: "free"; keys?: string[]; brand?: string; includeAllByd?: boolean }): Promise<DiscoveryDownloads & { added: number }>;
+    clearDownloads(): Promise<DiscoveryDownloads>;
     export(opts: { format: "csv" | "json" | "xlsx" | "reports"; make?: string; model?: string; kind?: "all" | "file" }): Promise<{ ok: boolean; file?: string; count?: number; error?: string }>;
     openExports(): Promise<boolean>;
     registry(): Promise<{ ok: boolean; makes: { make: string; origin: string | null; platforms: string[]; group?: string; models: number; enrolled: boolean }[] }>;

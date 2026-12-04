@@ -35,6 +35,7 @@ function create(deps) {
     log: [],
     custom: { makes: [] },
     seeded: false,
+    downloads: { queue: [], meta: {} },
     settings: { githubToken: "", braveKey: "", autoDownloadOfficial: true, maxAutoMb: 300, openAtLogin: false },
   });
 
@@ -562,6 +563,82 @@ function create(deps) {
     timer = setInterval(() => void tick(), SELFTEST ? 200 : 1500);
   }
 
+  // ───────────── менеджер загрузок: очередь сохраняется, после перезапуска продолжается с места обрыва ─────────────
+  const MAX_DOWNLOADS = 3;
+  const dlActive = new Set();
+  const DL_TYPES = /Head Unit|Voice|Navigation|Maps|MCU|Language|DSP/i;
+  const dl = () => (state.downloads = state.downloads || { queue: [], meta: {} });
+  function dlRemove(key) {
+    const d = dl();
+    d.queue = d.queue.filter((k) => k !== key);
+  }
+  function enqueueDownloads(opts = {}) {
+    const d = dl();
+    let keys = opts.keys || [];
+    if (opts.scope === "free") {
+      keys = results()
+        .filter((r) => r.package && !r.downloaded && r.downloadPolicy !== "paid" && r.downloadPolicy !== "unavailable" && DL_TYPES.test(r.firmwareType || "") && (r.package.type !== "github" || (opts.includeAllByd && r.brand === "BYD")))
+        .filter((r) => !opts.brand || String(r.brand).toLowerCase() === String(opts.brand).toLowerCase())
+        .sort((a, b) => (a.fileSize || 0) - (b.fileSize || 0))
+        .map((r) => r.key);
+    }
+    let added = 0;
+    for (const k of keys) {
+      if (!state.results[k] || state.results[k].downloaded || d.queue.includes(k)) continue;
+      d.queue.push(k);
+      d.meta[k] = { attempts: 0, nextAt: 0, addedAt: Date.now() };
+      added++;
+    }
+    save();
+    return added;
+  }
+  function dlTick() {
+    if (!isOnline()) return;
+    const d = dl();
+    for (const key of [...d.queue]) {
+      if (dlActive.size >= MAX_DOWNLOADS) break;
+      if (dlActive.has(key)) continue;
+      const m = d.meta[key] || (d.meta[key] = { attempts: 0, nextAt: 0 });
+      if (m.nextAt > Date.now()) continue;
+      const rec = state.results[key];
+      if (!rec || rec.downloaded) {
+        dlRemove(key);
+        continue;
+      }
+      dlActive.add(key);
+      downloadResult(key)
+        .then((r) => {
+          if (r.ok || /уже скачан|Платная|не является|не из коллекции/i.test(r.error || "")) {
+            dlRemove(key);
+            m.doneAt = Date.now();
+          } else {
+            m.attempts++;
+            m.lastError = r.error;
+            m.nextAt = Date.now() + core.backoffMs(Math.min(m.attempts, 6), 30_000, 30 * 60_000);
+            if (m.attempts >= 12) {
+              dlRemove(key);
+              m.failed = true;
+              log("warn", `Загрузка ${rec.fileName} снята с очереди после ${m.attempts} попыток: ${r.error}`);
+            }
+          }
+          save();
+        })
+        .catch(() => null)
+        .finally(() => dlActive.delete(key));
+    }
+  }
+  const dlTimer = setInterval(dlTick, SELFTEST ? 500 : 5000);
+  if (dlTimer.unref) dlTimer.unref();
+  function downloadsView() {
+    const d = dl();
+    return {
+      queued: d.queue.length,
+      active: [...dlActive].map((k) => ({ key: k, fileName: state.results[k]?.fileName, brand: state.results[k]?.brand, progress: collections.progressOf(k) })),
+      waiting: d.queue.filter((k) => !dlActive.has(k)).slice(0, 50).map((k) => ({ key: k, fileName: state.results[k]?.fileName, brand: state.results[k]?.brand, size: state.results[k]?.fileSize, attempts: d.meta[k]?.attempts || 0, lastError: d.meta[k]?.lastError || null })),
+      failed: Object.entries(d.meta).filter(([, m]) => m.failed).map(([k, m]) => ({ key: k, fileName: state.results[k]?.fileName, lastError: m.lastError })),
+    };
+  }
+
   // ───────────── скачивание и анализ ─────────────
   async function downloadResult(key, opts = {}) {
     const rec = state.results[key];
@@ -888,6 +965,41 @@ function create(deps) {
     return r ? { ok: true, record: { ...r, flags: core.extraFlags(r), labels: core.strictLabels(r), progress: collections.progressOf(r.key), statusText: core.STATUS_RU[r.status] } } : { ok: false, error: "Запись не найдена" };
   });
   H("download", async ({ key }) => downloadResult(key));
+  H("downloads", () => ({ ok: true, ...downloadsView() }));
+  H("enqueue-downloads", (opts) => ({ ok: true, added: enqueueDownloads(opts), ...downloadsView() }));
+  H("clear-downloads", () => {
+    dl().queue = dl().queue.filter((k) => dlActive.has(k));
+    save();
+    return { ok: true, ...downloadsView() };
+  });
+  // Сводка по маркам: только реальные числа из каталога и очереди
+  const TARGET_BRANDS = ["BYD", "Changan", "Chery", "DongFeng", "Exeed", "FAW", "Foton", "GAC", "Geely", "Great Wall", "Haval", "Hongqi", "JAC", "Jetour", "Kaiyi", "Li", "Lifan", "Omoda", "Tank", "Zeekr"];
+  H("brands", () => {
+    const rs = results();
+    const low = (s) => String(s || "").toLowerCase();
+    const plans = Object.values(state.plans);
+    const rows = TARGET_BRANDS.map((b) => {
+      const mine = rs.filter((r) => low(r.brand) === low(b) || (b === "Li" && /^li( auto)?$/i.test(r.brand || "")));
+      const files = mine.filter((r) => r.kind === "file");
+      const info = makeInfo(b);
+      const bp = plans.filter((p) => p.make === b);
+      return {
+        brand: b,
+        zh: info?.zh || null,
+        modelsInRegistry: info ? info.cars.length : 0,
+        modelsWithResults: new Set(mine.map((r) => r.model)).size,
+        sources: new Set(mine.map((r) => r.sourceDomain).filter(Boolean)).size,
+        filesFound: files.length,
+        downloaded: files.filter((r) => r.downloaded).length,
+        hashMatched: files.filter((r) => r.hashMatched).length,
+        archiveValid: files.filter((r) => r.archiveValidation === "valid").length,
+        docs: mine.filter((r) => r.kind === "doc").length,
+        pending: bp.reduce((a, p) => a + strategiesOf(p).filter((s) => !p.done[s.id]).length, 0),
+        exhaustedModels: bp.filter((p) => p.status === "exhausted").length,
+      };
+    });
+    return { ok: true, rows };
+  });
   H("sources", () => ({ ok: true, items: Object.values(state.sources).sort((a, b) => b.fileHits - a.fileHits || b.hits - a.hits) }));
   H("export", ({ format, make, model, kind }) => doExport(format, { make, model, kind }));
   H("open-exports", () => shell.openPath(lib.dirFor("exports")).then((r) => r === ""));

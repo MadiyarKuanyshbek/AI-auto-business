@@ -248,7 +248,7 @@ describe("движок поиска", () => {
     const none = await call("export", { format: "csv", make: "Lada" });
     expect(none.count).toBe(0);
     // колонки по ТЗ
-    expect(exporter.COLUMNS.length).toBe(35);
+    expect(exporter.COLUMNS.length).toBe(36);
   });
 
   it("модель добавляется по названию «Марка Модель»", async () => {

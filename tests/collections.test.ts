@@ -8,19 +8,19 @@ const byd = require("../desktop/collections/byd.json");
 const gwm = require("../desktop/collections/gwm.json");
 
 describe("строгие метки проверки", () => {
-  it("ссылка без файла: FILE_LINK_FOUND и UNKNOWN_COMPATIBILITY, слова VERIFIED нет", () => {
-    const l = core.strictLabels({ kind: "file", downloaded: false });
-    expect(l).toEqual(["FILE_LINK_FOUND", "UNKNOWN_COMPATIBILITY"]);
+  it("ссылка без файла: FILE_LINK_FOUND и COMPATIBILITY_UNKNOWN, слова VERIFIED нет", () => {
+    const l = core.strictLabels({ kind: "file", downloaded: false, directUrl: "https://x/y.zip" });
+    expect(l).toEqual(["FILE_LINK_FOUND", "COMMUNITY_SOURCE", "COMPATIBILITY_UNKNOWN"]);
     expect(l.join(" ")).not.toMatch(/VERIFIED/);
   });
   it("скачанный файл: HASH_MATCHED только при совпадении с опубликованным значением", () => {
     const base = { kind: "file", downloaded: true, archiveValidation: "valid", flags: ["METADATA_VERIFIED"] };
-    expect(core.strictLabels({ ...base, hashMatched: false })).toEqual(["BINARY_DOWNLOADED", "ARCHIVE_VALID", "METADATA_EXTRACTED", "UNKNOWN_COMPATIBILITY"]);
+    expect(core.strictLabels({ ...base, sha256: "ab", hashMatched: false })).toEqual(["BINARY_DOWNLOADED", "HASH_CALCULATED", "ARCHIVE_VALID", "METADATA_EXTRACTED", "COMMUNITY_SOURCE", "COMPATIBILITY_UNKNOWN"]);
     expect(core.strictLabels({ ...base, hashMatched: true })).toContain("HASH_MATCHED");
   });
   it("страницы и документы не называются файлами", () => {
-    expect(core.strictLabels({ kind: "page" })).toEqual(["SOURCE_ONLY"]);
-    expect(core.strictLabels({ kind: "doc" })).toEqual(["DOCUMENTATION_ONLY"]);
+    expect(core.strictLabels({ kind: "page", trust: "official" })).toEqual(["SOURCE_ONLY", "OFFICIAL_SOURCE"]);
+    expect(core.strictLabels({ kind: "doc" })).toEqual(["DOCUMENTATION_ONLY", "COMMUNITY_SOURCE"]);
   });
   it("доказанная несовместимость выводится отдельно", () => {
     expect(core.strictLabels({ kind: "file", downloaded: true, incompatible: true })).toContain("INCOMPATIBLE");
@@ -73,5 +73,30 @@ describe("коллекции", () => {
     const paid = gwm.packages.filter((p: { policy: string }) => p.policy === "paid");
     expect(paid.length).toBeGreaterThan(0);
     expect(gwm.packages.filter((p: { policy: string; name: string }) => p.policy === "free" && /stock|4013|4006|20240805/.test(p.name)).length).toBeGreaterThan(0);
+  });
+});
+
+describe("проверка RAR/7z через 7-Zip (без распаковки на диск)", () => {
+  const a7z = require("../desktop/archive7z.cjs");
+  const sevenZ = gp.find7z();
+  it.skipIf(!sevenZ)("целый архив проходит тест, повреждённый — нет", async () => {
+    const { mkdtempSync, writeFileSync, readFileSync } = require("node:fs");
+    const { join } = require("node:path");
+    const { tmpdir } = require("node:os");
+    const { execFileSync } = require("node:child_process");
+    const dir = mkdtempSync(join(tmpdir(), "af-7z-"));
+    writeFileSync(join(dir, "update.img"), Buffer.alloc(200_000, 7));
+    const arc = join(dir, "pkg.7z");
+    execFileSync(sevenZ, ["a", arc, join(dir, "update.img")], { stdio: "ignore" });
+    const ok = await a7z.verify(arc);
+    expect(ok.checked).toBe(true);
+    expect(ok.valid).toBe(true);
+    expect(ok.listing).toContain("update.img");
+    const buf = readFileSync(arc);
+    for (let i = 40; i < buf.length - 40; i += 7) buf[i] ^= 0xff;
+    const bad = join(dir, "bad.7z");
+    writeFileSync(bad, buf);
+    const r = await a7z.verify(bad);
+    expect(r.valid).toBe(false);
   });
 });

@@ -175,4 +175,4 @@ async function fetchPackage(opts) {
   }
 }
 
-module.exports = { decodeText, fetchText, repoTree, partsOf, find7z, parseManifest, hashesFor, fetchPackage };
+module.exports = { run, decodeText, fetchText, repoTree, partsOf, find7z, parseManifest, hashesFor, fetchPackage };

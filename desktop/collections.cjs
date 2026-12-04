@@ -7,6 +7,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const gp = require("./ghpackage.cjs");
 const yd = require("./yadisk.cjs");
+const a7z = require("./archive7z.cjs");
 
 function create({ state, save, log, core, analyzeDeep, quarantineDir, root = __dirname }) {
   const dir = path.join(root, "collections");
@@ -48,7 +49,7 @@ function create({ state, save, log, core, analyzeDeep, quarantineDir, root = __d
           if (state.results[key]) continue;
           o = {
             key, brand: p.brand, model: p.model, platform: p.platform ?? null, region: p.region, softwareVersion: p.softwareVersion ?? null, fileName: p.name, bytes: p.size ?? null,
-            firmwareName: p.title, directUrl: p.url, sourceUrl: c.sourcePage, sourceDomain: "disk.yandex.ru", publishedSha256: p.sha256 ? [p.sha256] : [], hashSource: p.sha256 ? "API публичных ссылок Яндекс Диска (disk.yandex.ru)" : null,
+            firmwareName: p.title, directUrl: p.url, sourceUrl: p.sourcePage || c.sourcePage, sourceDomain: "disk.yandex.ru", publishedSha256: p.sha256 ? [p.sha256] : [], hashSource: p.sha256 ? "API публичных ссылок Яндекс Диска (disk.yandex.ru)" : null,
             description: p.description, collection: c.id, via: "yadisk", downloadPolicy: p.policy, firmwareType: p.firmwareType,
             package: { type: "yadisk", url: p.url, path: p.path ?? null, name: p.name, size: p.size ?? null },
           };
@@ -101,8 +102,17 @@ function create({ state, save, log, core, analyzeDeep, quarantineDir, root = __d
         published = r.published.length ? r.published : published;
         volumes = { count: r.parts, bytes: r.partsBytes };
       } else {
-        const files = await yd.listFiles(rec.package.url);
-        const f = files.find((x) => x.name === rec.package.name);
+        // файл может лежать во вложенной папке публичной ссылки: тогда берём его по пути
+        let f = null;
+        if (rec.package.path) {
+          try {
+            const j = await yd.meta(rec.package.url, rec.package.path);
+            if (j.type === "file") f = { name: j.name, path: j.path, size: j.size, sha256: j.sha256 || null, md5: j.md5 || null };
+          } catch {
+            f = null;
+          }
+        }
+        if (!f) f = (await yd.listFiles(rec.package.url)).find((x) => x.name === rec.package.name) || null;
         if (!f) throw new Error("файл не найден по публичной ссылке (возможно, удалён)");
         published = [f.sha256].filter(Boolean);
         if (f.md5) rec.publishedMd5 = f.md5;
@@ -116,6 +126,16 @@ function create({ state, save, log, core, analyzeDeep, quarantineDir, root = __d
       }
       prog.stage = "analyze";
       const deep = await analyzeDeep(zipPath, rec.fileName);
+      // RAR и 7z: целостность и оглавление через 7-Zip (без распаковки на диск)
+      if (["rar", "7z"].includes(deep.format) && !deep.archive.checked) {
+        prog.stage = "test";
+        const v = await a7z.verify(zipPath);
+        if (v.checked) {
+          deep.archive = { checked: true, valid: v.valid, entries: v.entries, listing: v.listing, problems: v.problems, totalUncompressed: v.totalUncompressed, encrypted: v.encrypted, via: "7-Zip" };
+          if (v.valid) deep.flags = [...new Set([...deep.flags, "ARCHIVE_VALID"])];
+          else if (v.problems.length) deep.flags = [...new Set([...deep.flags, "CORRUPTED_OR_UNSAFE"])];
+        }
+      }
       rec.downloaded = true;
       rec.downloadedAt = Date.now();
       rec.storedPath = zipPath;

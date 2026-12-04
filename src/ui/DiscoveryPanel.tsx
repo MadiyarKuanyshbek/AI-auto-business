@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { STATUS_RU, STATUS_TONE } from "../core/discoveryStatus";
 import { useStore } from "../storage/store";
-import { desktopBridge, type DiscoveryFilters, type DiscoveryItem, type DiscoveryQueue, type DiscoveryRecord, type DiscoverySource, type DiscoveryStatus } from "../transport/desktop";
+import { desktopBridge, type DiscoveryFilters, type DiscoveryItem, type DiscoveryQueue, type DiscoveryRecord, type DiscoverySource, type DiscoveryBrandRow, type DiscoveryDownloads, type DiscoveryStatus } from "../transport/desktop";
 import { Badge, Body, Button, Card, Field, H2, Muted, Screen, colors } from "./kit";
 
 type Tab = "dash" | "queue" | "catalog" | "sources" | "export";
@@ -15,7 +15,7 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 const when = (t: number) => (t ? new Date(t).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
-const LABEL_TONE: Record<string, "good" | "warn" | "bad" | "muted"> = { BINARY_DOWNLOADED: "good", HASH_MATCHED: "good", ARCHIVE_VALID: "good", METADATA_EXTRACTED: "good", FILE_LINK_FOUND: "warn", SOURCE_ONLY: "muted", DOCUMENTATION_ONLY: "muted", INCOMPATIBLE: "bad", UNKNOWN_COMPATIBILITY: "warn" };
+const LABEL_TONE: Record<string, "good" | "warn" | "bad" | "muted"> = { BINARY_DOWNLOADED: "good", HASH_MATCHED: "good", ARCHIVE_VALID: "good", METADATA_EXTRACTED: "good", FILE_LINK_FOUND: "warn", SOURCE_ONLY: "muted", DOCUMENTATION_ONLY: "muted", INCOMPATIBLE: "bad", COMPATIBILITY_UNKNOWN: "warn", COMPATIBILITY_CONFIRMED: "good", HASH_CALCULATED: "good", OFFICIAL_SOURCE: "good", COMMUNITY_SOURCE: "muted", CORRUPTED: "bad", DUPLICATE: "muted", DISCOVERED: "muted" };
 const size = (n: number | null) => (n ? (n >= 1e9 ? `${(n / 1e9).toFixed(2)} ГБ` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} МБ` : `${Math.max(1, Math.round(n / 1e3))} КБ`) : "размер неизвестен");
 
 function Stat({ label, value, tone }: { label: string; value: number | string; tone?: string }) {
@@ -37,6 +37,8 @@ export function DiscoveryPanel() {
   const [queue, setQueue] = useState<DiscoveryQueue | null>(null);
   const [items, setItems] = useState<{ total: number; items: DiscoveryItem[] } | null>(null);
   const [sources, setSources] = useState<DiscoverySource[]>([]);
+  const [brands, setBrands] = useState<DiscoveryBrandRow[]>([]);
+  const [dls, setDls] = useState<DiscoveryDownloads | null>(null);
   const [filters, setFilters] = useState<DiscoveryFilters>({ kind: "file" });
   const [open, setOpen] = useState<DiscoveryRecord | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -51,6 +53,10 @@ export function DiscoveryPanel() {
     if (!bridge) return;
     setNow(Date.now());
     setSt(await bridge.discovery.status());
+    if (tab === "dash") {
+      setBrands((await bridge.discovery.brands()).rows);
+      setDls(await bridge.discovery.downloads());
+    }
     if (tab === "queue") setQueue(await bridge.discovery.queue());
     if (tab === "catalog") setItems(await bridge.discovery.list(filters));
     if (tab === "sources") setSources((await bridge.discovery.sources()).items);
@@ -111,6 +117,41 @@ export function DiscoveryPanel() {
 
         {tab === "dash" && st ? (
           <>
+            <Card>
+              <H2>Загрузки прошивок</H2>
+              <Muted>Очередь сохраняется: после закрытия программы или выключения компьютера загрузка продолжится с места обрыва. Скачиваются только бесплатные публичные файлы; платные сторонние прошивки остаются ссылками.</Muted>
+              <Muted>{`В очереди: ${dls?.queued ?? 0} · качается сейчас: ${dls?.active.length ?? 0} · не удалось: ${dls?.failed.length ?? 0}`}</Muted>
+              {(dls?.active ?? []).map((a) => <Muted key={a.key}>{`↓ ${a.brand ?? ""} ${a.fileName ?? ""}: ${a.progress ? (a.progress.stage === "analyze" ? "анализ" : a.progress.stage === "test" ? "проверка архива" : a.progress.stage === "extract" ? "сборка томов" : `${a.progress.total ? Math.round((a.progress.done / a.progress.total) * 100) : 0}%`) : "подготовка"}`}</Muted>)}
+              {(dls?.waiting ?? []).slice(0, 8).map((w) => <Muted key={w.key}>{`· ${w.brand ?? ""} ${w.fileName ?? ""} (${size(w.size ?? null)})${w.lastError ? ` — повтор: ${w.lastError}` : ""}`}</Muted>)}
+              <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+                <View style={{ flexGrow: 1 }}>
+                  <Button testID="disc-dl-free" title="Скачать все бесплатные прошивки из каталога" loading={busy === "dlq"} onPress={() => void act("dlq", async () => {
+                    const r = await bridge.discovery.enqueueDownloads({ scope: "free" });
+                    setMsg({ ok: true, text: `В очередь добавлено файлов: ${r.added}. Загрузка идёт в фоне.` });
+                  })} />
+                </View>
+                {dls?.queued ? (
+                  <View style={{ flexGrow: 1 }}>
+                    <Button title="Очистить очередь (текущие загрузки докачаются)" kind="ghost" onPress={() => void act("dlc", async () => void (await bridge.discovery.clearDownloads()))} />
+                  </View>
+                ) : null}
+              </View>
+            </Card>
+            <Card>
+              <H2>Марки: что найдено и скачано</H2>
+              <Muted>Реальные числа из каталога. «SHA-256 совпал» — собственная контрольная сумма совпала с независимо опубликованной. Совместимость с машиной не подтверждается автоматически.</Muted>
+              <View testID="disc-brands" style={{ gap: 2 }}>
+                <View style={{ flexDirection: "row", gap: 6 }}>
+                  {["Марка", "Моделей", "Источников", "Файлов", "Скачано", "SHA-256 совпал", "Архив цел", "Задач в очереди"].map((h, i) => <Text key={h} style={{ flex: i === 0 ? 2 : 1, color: colors.muted, fontWeight: "700", fontSize: 12 }}>{h}</Text>)}
+                </View>
+                {brands.map((b) => (
+                  <View key={b.brand} style={{ flexDirection: "row", gap: 6, paddingVertical: 4, borderTopWidth: 1, borderColor: colors.border }}>
+                    <Text style={{ flex: 2, color: colors.text, fontWeight: "700" }}>{`${b.brand}${b.zh ? ` ${b.zh}` : ""}`}</Text>
+                    {[b.modelsInRegistry, b.sources, b.filesFound, b.downloaded, b.hashMatched, b.archiveValid, b.pending].map((v, i) => <Text key={i} style={{ flex: 1, color: i >= 3 && i <= 5 && v > 0 ? colors.good ?? colors.text : colors.text }}>{String(v)}</Text>)}
+                  </View>
+                ))}
+              </View>
+            </Card>
             <Card>
               <H2>Поиск прошивок</H2>
               <Muted>Поиск идёт в фоне постоянно: неудачные запросы повторяются с задержкой, исчерпанные модели перепроверяются через 7, 14 и 30 дней. После перезапуска программы очередь продолжается. «Не найдено» означает только то, что публичного файла пока не нашли, а не что его нигде нет.</Muted>

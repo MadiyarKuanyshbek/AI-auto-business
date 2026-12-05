@@ -11,7 +11,7 @@ const a7z = require("./archive7z.cjs");
 const malware = require("./malware.cjs");
 const disinfect = require("./disinfect.cjs");
 
-function create({ state, save, log, core, analyzeDeep, quarantineDir, root = __dirname }) {
+function create({ state, save, log, core, analyzeDeep, quarantineDir, trash, root = __dirname }) {
   // quarantineDir — папка «3 Проверка (карантин)»
   const dir = path.join(root, "collections");
   const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".json")) : [];
@@ -196,6 +196,7 @@ function create({ state, save, log, core, analyzeDeep, quarantineDir, root = __d
       }
       prog.stage = "antivirus";
       await applyMalwareScan(rec);
+      if (!rec.excluded) await excludeIfNotNeeded(rec);
       rec.status = core.deriveStatus(rec);
       log("info", `Пакет ${rec.fileName}: ${rec.hashMatched ? "SHA-256 совпал с опубликованным" : rec.hashMismatch ? "SHA-256 НЕ совпал с опубликованным" : "опубликованного SHA-256 нет"}; антивирус: ${rec.malware?.verdict}`);
       save();
@@ -232,13 +233,46 @@ function create({ state, save, log, core, analyzeDeep, quarantineDir, root = __d
     return keys;
   }
 
+  /** В Корзину Windows (можно восстановить), запасной вариант — удаление. */
+  async function toTrash(p) {
+    if (!p || !fs.existsSync(p)) return;
+    try {
+      if (trash) await trash(p);
+      else fs.rmSync(p, { recursive: true, force: true });
+    } catch {
+      fs.rmSync(p, { recursive: true, force: true });
+    }
+    const dir = path.dirname(p);
+    try {
+      if (fs.existsSync(dir) && !fs.readdirSync(dir).length) fs.rmdirSync(dir);
+    } catch {
+      // папка занята
+    }
+  }
+
+  /** Файл не нужен для работы с прошивками: убрать с диска (в Корзину), запись пометить и скрыть из каталога. */
+  async function excludeIfNotNeeded(rec, forcedReason) {
+    const need = core.firmwareNeed(rec);
+    rec.need = need;
+    if (need.keep && !forcedReason) return false;
+    await toTrash(rec.storedPath);
+    rec.excluded = { reason: forcedReason || need.reason || "не прошивка", category: need.category, at: Date.now() };
+    rec.storedPath = null;
+    log("info", `Убран (не нужен для прошивок): ${rec.fileName} — ${rec.excluded.reason}`);
+    save();
+    return true;
+  }
+
   /** Антивирус и разбор содержимого. Заражённый файл удаляется с диска, запись остаётся с отметкой. */
   async function applyMalwareScan(rec) {
     if (!rec.storedPath || !fs.existsSync(rec.storedPath)) return null;
     const res = await malware.scan(rec.storedPath, rec.report?.archive?.listing || []);
     rec.malware = res;
-    if (res.verdict === "malware") {
-      // Не удаляем: изолируем оригинал, находим заражённые компоненты, собираем исправленную копию
+    if (res.verdict === "malware" && !core.firmwareNeed(rec).keep) {
+      // заражённый файл, который не является прошивкой: в Корзину
+      await excludeIfNotNeeded(rec, `заражён (${res.threats.join(", ")}) и не является прошивкой`);
+    } else if (res.verdict === "malware") {
+      // Прошивка: не удаляем, изолируем оригинал, находим заражённые компоненты, собираем исправленную копию
       log("warn", `Найдена угроза в ${rec.fileName}: ${res.threats.join(", ")}. Изоляция и исправление…`);
       const stage = active.get(rec.key);
       const t = await disinfect.treat(rec.storedPath, {
@@ -299,7 +333,7 @@ function create({ state, save, log, core, analyzeDeep, quarantineDir, root = __d
       active.delete(rec.key);
     }
   }
-  return { seed, download, progressOf, reverifyArchive, rescanMalware, addYadiskFiles, collections };
+  return { seed, download, progressOf, reverifyArchive, rescanMalware, addYadiskFiles, excludeIfNotNeeded, collections };
 }
 
 module.exports = { create };

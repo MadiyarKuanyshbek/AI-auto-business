@@ -127,3 +127,21 @@ describe("проверка на вирусы и сбор ссылок", () => {
     expect(harvest.policy("4013_stock.zip")).toBe("free");
   });
 });
+
+describe("что оставляем для работы с прошивками", () => {
+  const need = (o: Record<string, unknown>) => core.firmwareNeed(o).keep;
+  it("прошивки, голос, карты, русификация и программы прошивки остаются", () => {
+    expect(need({ fileName: "v5.9.zip", firmwareType: "Head Unit / IVI OS", report: { archive: { listing: ["IncallUpgrade/HuOS/update.zip"] } } })).toBe(true);
+    expect(need({ fileName: "Cerence.rar", firmwareType: "Voice Package" })).toBe(true);
+    expect(need({ fileName: "TurboDog.rar", firmwareType: "Navigation / Maps" })).toBe(true);
+    expect(need({ fileName: "WwR_2.51_Rus.zip", firmwareType: "Language Package" })).toBe(true);
+    expect(need({ fileName: "SP_Flash_Tool_2228.zip", firmwareType: "Head Unit / IVI OS" })).toBe(true);
+  });
+  it("приложения, сборники APK, анимации, пресс-архивы и утилиты взлома убираются", () => {
+    expect(need({ fileName: "RuStore.apk", firmwareType: "Application Package" })).toBe(false);
+    expect(need({ fileName: "Джо.zip", firmwareType: "Head Unit / IVI OS", report: { archive: { listing: ["a/x.apk", "a/y.apk"] } } })).toBe(false);
+    expect(need({ fileName: "bootanimation.zip", firmwareType: "Head Unit / IVI OS", report: { archive: { listing: ["part0/1.png", "desc.txt"] } } })).toBe(false);
+    expect(need({ fileName: "hack_cs75p.rar", firmwareType: "Service tool (не прошивка)" })).toBe(false);
+    expect(need({ fileName: "press.zip", kind: "doc" })).toBe(false);
+  });
+});

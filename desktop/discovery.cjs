@@ -585,7 +585,8 @@ function create(deps) {
     }
     let added = 0;
     for (const k of keys) {
-      if (!state.results[k] || state.results[k].downloaded || d.queue.includes(k)) continue;
+      if (!state.results[k] || state.results[k].downloaded || state.results[k].excluded || d.queue.includes(k)) continue;
+      if (!core.firmwareNeed(state.results[k]).keep) continue;
       d.queue.push(k);
       d.meta[k] = { attempts: 0, nextAt: 0, addedAt: Date.now() };
       added++;
@@ -719,6 +720,8 @@ function create(deps) {
       const name = rec.fileName || path.basename(final.pathname) || "file.bin";
       const meta = await saveQuarantined(tmp, name, final.toString());
       const deep = await analyzeDeep(meta.stored, name);
+      rec.storedPath = meta.stored;
+      rec.quarantineMeta = path.join(quarantineDir(), `${meta.id}.json`);
       // Архив только с картинками, таблицами и документами (например, пресс-материалы) — не прошивка
       if (core.isMediaOnly(deep.archive?.listing || [])) {
         rec.kind = "doc";
@@ -803,11 +806,39 @@ function create(deps) {
     save();
   }
   seedKnown();
-  const collections = collectionsModule.create({ state: new Proxy({}, { get: (_, k) => state[k], set: (_, k, v) => ((state[k] = v), true) }), save, log, core, analyzeDeep, quarantineDir });
+  const collections = collectionsModule.create({ state: new Proxy({}, { get: (_, k) => state[k], set: (_, k, v) => ((state[k] = v), true) }), save, log, core, analyzeDeep, quarantineDir, trash: shell && shell.trashItem ? (p) => shell.trashItem(p) : null });
   collections.seed();
   // RAR/7z, скачанные до проверки через 7-Zip: проверяем один раз в фоне
   setTimeout(async () => {
     for (const r of Object.values(state.results)) if (r.package && r.downloaded && ["rar", "7z"].includes(r.fileFormat) && r.archiveValidation !== "valid") await collections.reverifyArchive(r).catch(() => null);
+    // уборка: всё скачанное, что не нужно для работы с прошивками, — в Корзину; из очереди убираем ненужное
+    dl().queue = dl().queue.filter((k) => state.results[k] && core.firmwareNeed(state.results[k]).keep);
+    for (const r of Object.values(state.results)) if (r.package && r.downloaded && !r.excluded) await collections.excludeIfNotNeeded(r).catch(() => null);
+    // файлы, скачанные поиском напрямую (не из коллекций), которые не являются прошивками: убрать из «Центра проверки»
+    for (const r of Object.values(state.results)) {
+      if (r.package || !r.downloaded || r.excluded) continue;
+      if (r.kind === "file" && core.isMediaOnly(r.report?.archive?.listing || [])) r.kind = "doc";
+      if (core.firmwareNeed(r).keep) continue;
+      try {
+        let stored = r.storedPath;
+        let metaFile = r.quarantineMeta;
+        if (!stored) {
+          for (const f of fs.readdirSync(quarantineDir()).filter((x) => /^[a-z0-9]+\.json$/.test(x))) {
+            const m = JSON.parse(fs.readFileSync(path.join(quarantineDir(), f), "utf8"));
+            if (m.name === r.fileName && (!r.sha256 || m.sha256 === r.sha256)) {
+              stored = m.stored;
+              metaFile = path.join(quarantineDir(), f);
+              break;
+            }
+          }
+        }
+        for (const p of [stored, metaFile]) if (p && fs.existsSync(p)) await (shell && shell.trashItem ? shell.trashItem(p) : fs.promises.rm(p, { force: true }));
+        r.excluded = { reason: r.notFirmware || "не прошивка", at: Date.now() };
+        log("info", `Убран из карантина (не прошивка): ${r.fileName}`);
+      } catch {
+        // файл занят
+      }
+    }
     // скачанные ранее архивы только с картинками и документами — не прошивки
     for (const r of Object.values(state.results)) {
       if (r.kind === "file" && r.downloaded && core.isMediaOnly(r.report?.archive?.listing || [])) {
@@ -914,7 +945,7 @@ function create(deps) {
   const view = (r) => ({ key: r.key, carId: r.carId, brand: r.brand, model: r.model, year: r.year, firmwareType: r.firmwareType, firmwareName: r.firmwareName, fileName: r.fileName, fileFormat: r.fileFormat, fileSize: r.fileSize, directUrl: r.directUrl, sourceUrl: r.sourceUrl, sourceDomain: r.sourceDomain, trust: r.trust, softwareVersion: r.softwareVersion, status: r.status, flags: core.extraFlags(r), kind: r.kind, downloaded: r.downloaded, available: !!r.probe?.available, discoveredAt: r.discoveredAt, region: r.region, labels: core.strictLabels(r), publishedSha256: r.publishedSha256 || [], sha256: r.sha256 || null, hashMatched: !!r.hashMatched, progress: collections.progressOf(r.key), policy: r.downloadPolicy || null, lastError: r.lastDownloadError || null });
 
   function list(filters = {}) {
-    let rs = results();
+    let rs = results().filter((r) => filters.showExcluded || !r.excluded);
     if (filters.kind !== "all") rs = rs.filter((r) => (filters.kind === "doc" ? r.kind !== "file" : r.kind === "file"));
     const eq = (a, b) => String(a || "").toLowerCase() === String(b || "").toLowerCase();
     if (filters.make) rs = rs.filter((r) => eq(r.brand, filters.make));

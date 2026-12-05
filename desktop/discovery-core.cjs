@@ -239,6 +239,7 @@ function strictLabels(rec) {
     if (rec.archiveValidation === "valid") out.push("ARCHIVE_VALID");
     if ((rec.flags || []).includes("METADATA_VERIFIED") || rec.metadataExtracted) out.push("METADATA_EXTRACTED");
   }
+  if (rec.excluded) out.push("EXCLUDED_NOT_FIRMWARE");
   if (rec.malware) out.push(rec.malware.verdict === "clean" ? "MALWARE_SCAN_CLEAN" : rec.malware.verdict === "malware" ? (rec.treatment?.cleanedPath ? "MALWARE_ISOLATED_CLEANED_COPY" : "MALWARE_ISOLATED") : rec.malware.verdict === "suspicious" ? "SUSPICIOUS_CONTENT" : "MALWARE_NOT_SCANNED");
   if (rec.corrupted) out.push("CORRUPTED");
   if (rec.duplicateOf) out.push("DUPLICATE");
@@ -249,8 +250,40 @@ function strictLabels(rec) {
 
 /** Архив без программного содержимого: только картинки, видео, таблицы, документы. */
 function isMediaOnly(listing) {
-  const files = (listing || []).filter((p) => !/[\/]$/.test(p));
-  return files.length > 0 && files.every((p) => /.(jpe?g|png|gif|webp|heic|bmp|tiff?|mp4|mov|avi|xlsx?|docx?|pptx?|pdf|txt|csv)$/i.test(p));
+  const files = (listing || []).filter((p) => !/[\\/]$/.test(p));
+  return files.length > 0 && files.every((p) => /\.(jpe?g|png|gif|webp|heic|bmp|tiff?|mp4|mov|avi|xlsx?|docx?|pptx?|pdf|txt|csv)$/i.test(p));
+}
+
+/** Архив, в котором только приложения APK (и служебные мелочи) — сборник приложений, не прошивка. */
+function isAppsOnly(listing) {
+  const files = (listing || []).filter((p) => !/[\\/]$/.test(p));
+  const apks = files.filter((p) => /\.apk$/i.test(p));
+  return apks.length > 0 && files.every((p) => /\.(apk|txt|md|jpe?g|png|url|ini)$/i.test(p));
+}
+
+const FLASH_TOOLS = /mtk ?client|sp_?flash|flash_?tool|qpst|qfil|upgrade_?tool|rkdevtool|rockchip|android ?tool|odin3?|fastboot|platform-tools/i;
+const NEEDED_TYPES = /Head Unit|MCU|Voice|Navigation|Maps|Language|DSP|Partition image/i;
+
+/**
+ * Нужен ли файл для работы с прошивками.
+ * Оставляем: прошивки ГУ/MCU, голос, навигацию и карты, русификацию, образы разделов, резервные копии систем,
+ * программы для прошивки блоков. Убираем: приложения, сборники приложений, анимации и картинки, пресс-архивы,
+ * утилиты установки приложений и взлома.
+ */
+function firmwareNeed(rec) {
+  const name = String(rec.fileName || "");
+  const listing = rec.report?.archive?.listing || [];
+  if (FLASH_TOOLS.test(name)) return { keep: true, category: "Программа для прошивки блоков" };
+  if (rec.kind === "doc" || rec.notFirmware) return { keep: false, category: "Не прошивка", reason: rec.notFirmware || "документ" };
+  if (/\.apk$/i.test(name) || rec.firmwareType === "Application Package") return { keep: false, category: "Приложение", reason: "приложение APK, не прошивка" };
+  if (/hack|adbappcontrol|adb.?tool/i.test(name) || /Service tool/i.test(rec.firmwareType || "")) return { keep: false, category: "Утилита", reason: "утилита установки приложений/взлома, не прошивка" };
+  if (listing.length && isMediaOnly(listing)) return { keep: false, category: "Картинки/документы", reason: "в архиве только изображения и документы (анимация, пресс-материалы)" };
+  if (/(boot|shutdown)animation/i.test(name)) return { keep: false, category: "Анимация", reason: "анимация загрузки экрана, не прошивка" };
+  if (/rus|modru|русиф|lang|locali/i.test(name) && !/.apk$/i.test(name)) return { keep: true, category: "Language Package" };
+  if (listing.length && isAppsOnly(listing)) return { keep: false, category: "Сборник приложений", reason: "в архиве только приложения APK" };
+  if (NEEDED_TYPES.test(rec.firmwareType || "")) return { keep: true, category: rec.firmwareType };
+  if (listing.some((p) => /(^|[\\/])(payload\.bin|update\.zip|system\.img|boot\.img|.*\.(img|bin|xcd|upd|pkg|ota))$/i.test(p))) return { keep: true, category: "Head Unit / IVI OS" };
+  return { keep: !listing.length, category: rec.firmwareType || "Unknown", reason: listing.length ? "содержимое не похоже на прошивку" : undefined };
 }
 
 /** Состояние модели: исчерпаны ли стратегии и найдены ли файлы. */
@@ -282,4 +315,4 @@ function robotsDisallows(text, pathname) {
   return false;
 }
 
-module.exports = { FILE_EXT, DOC_EXT, BLOCKED_EXT, STATUS, STATUS_RU, STAGE_ORDER, extOf, kindOfUrl, trustOf, strategiesFor, backoffMs, recheckDelayMs, normalizeUrl, isRelevant, firmwareTypeGuess, deriveStatus, extraFlags, strictLabels, isMediaOnly, modelState, robotsDisallows };
+module.exports = { FILE_EXT, DOC_EXT, BLOCKED_EXT, STATUS, STATUS_RU, STAGE_ORDER, extOf, kindOfUrl, trustOf, strategiesFor, backoffMs, recheckDelayMs, normalizeUrl, isRelevant, firmwareTypeGuess, deriveStatus, extraFlags, strictLabels, isMediaOnly, isAppsOnly, firmwareNeed, modelState, robotsDisallows };

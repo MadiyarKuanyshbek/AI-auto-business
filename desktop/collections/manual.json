@@ -1,0 +1,41 @@
+{
+ "id": "manual-downloads",
+ "type": "manual",
+ "version": 1,
+ "packages": [
+  {
+   "brand": "Geely",
+   "model": "Emgrand SS11 (ГУ IHU718P, ПО ...-ALH)",
+   "name": "IHU718P-00-ALH.rar",
+   "url": "https://files.sberdisk.ru/s/IMFSHjp5PeeJVhF",
+   "sourcePage": "https://www.drive2.ru/l/704922194408387168/",
+   "region": "Россия",
+   "title": "Geely Emgrand SS11: модифицированная прошивка ГУ IHU718P для версии ПО IHU718P-00-ALH (boot/system/lk, Magisk, навибар)",
+   "firmwareType": "Head Unit / IVI OS (модифицированная)",
+   "description": "Автор DiTritus799 (drive2). Платформа ECARX02 ≈ MediaTek MT6771 (Helio P60), GalaxyOS 2 (Android 9). Ставится через MTKClient (разблокировка загрузчика) + MTK Auth Bypass + SP Flash Tool (Download Only, без preloader). Изначально без CarPlay."
+  },
+  {
+   "brand": "Geely",
+   "model": "Emgrand SS11 (ГУ IHU718P, ПО ...-ARH)",
+   "name": "IHU718P-00-ARH_modified.rar",
+   "url": "https://files.sberdisk.ru/s/L7uVEkx5BBavxCz",
+   "sourcePage": "https://www.drive2.ru/l/704922194408387168/",
+   "region": "Россия",
+   "title": "Geely Emgrand SS11: модифицированная прошивка ГУ IHU718P для версии ПО IHU718P-00-ARH",
+   "firmwareType": "Head Unit / IVI OS (модифицированная)",
+   "description": "Автор DiTritus799 (drive2). Изначально был CarPlay; после модификации у одного пользователя не подключился (автор добавил компоненты из AYH, не проверено)."
+  },
+  {
+   "brand": "Geely",
+   "model": "Emgrand SS11 (ГУ IHU718P, ПО ...-AYH)",
+   "name": "IHU718P-AYH.rar",
+   "url": "https://files.sberdisk.ru/s/HFcPZ1eQUZr7JLL",
+   "sourcePage": "https://www.drive2.ru/l/704922194408387168/",
+   "region": "Россия",
+   "size": null,
+   "title": "Geely Emgrand SS11: модифицированная прошивка ГУ IHU718P для версии ПО IHU718P-00-AYH (CarPlay работает, проверено автором)",
+   "firmwareType": "Head Unit / IVI OS (модифицированная)",
+   "description": "Автор DiTritus799 (drive2). CarPlay был изначально и работает после модификации (проверено автором)."
+  }
+ ]
+}

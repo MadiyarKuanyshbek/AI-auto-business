@@ -96,4 +96,64 @@ async function downloadFile(publicUrl, file, destDir, onProgress, signal) {
   return { path: dest, size, sha256: sha.digest("hex"), md5: md5.digest("hex") };
 }
 
-module.exports = { meta, listFiles, downloadFile, downloadDirect };
+/**
+ * Оглавление ZIP-архива на сервере без скачивания всего файла: читаются только конец файла (запись EOCD)
+ * и центральный каталог по запросам Range. Нужна поддержка Range у сервера (Яндекс Диск, большинство CDN).
+ * Возвращает список путей или null, если прочитать не удалось.
+ */
+async function remoteZipListing(url, size) {
+  const get = async (start, end) => {
+    const r = await fetch(url, { headers: { "User-Agent": UA, Range: `bytes=${start}-${end}` }, redirect: "follow" });
+    if (r.status !== 206) return null;
+    return Buffer.from(await r.arrayBuffer());
+  };
+  if (!size) {
+    const h = await fetch(url, { method: "HEAD", headers: { "User-Agent": UA }, redirect: "follow" });
+    size = Number(h.headers.get("content-length") || 0);
+  }
+  if (!size) return null;
+  const tailLen = Math.min(size, 66 * 1024);
+  const tail = await get(size - tailLen, size - 1);
+  if (!tail) return null;
+  let eocd = -1;
+  for (let i = tail.length - 22; i >= 0; i--) if (tail.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) return null;
+  let cdSize = tail.readUInt32LE(eocd + 12);
+  let cdOff = tail.readUInt32LE(eocd + 16);
+  let count = tail.readUInt16LE(eocd + 10);
+  // ZIP64: локатор перед EOCD
+  if (cdOff === 0xffffffff || cdSize === 0xffffffff || count === 0xffff) {
+    const loc = eocd - 20;
+    if (loc < 0 || tail.readUInt32LE(loc) !== 0x07064b50) return null;
+    const z64off = Number(tail.readBigUInt64LE(loc + 8));
+    const rec = await get(z64off, z64off + 55);
+    if (!rec || rec.readUInt32LE(0) !== 0x06064b50) return null;
+    count = Number(rec.readBigUInt64LE(32));
+    cdSize = Number(rec.readBigUInt64LE(40));
+    cdOff = Number(rec.readBigUInt64LE(48));
+  }
+  if (cdSize > 32 * 1024 * 1024) return null;
+  const cd = await get(cdOff, cdOff + cdSize - 1);
+  if (!cd) return null;
+  const names = [];
+  let p = 0;
+  while (p + 46 <= cd.length && cd.readUInt32LE(p) === 0x02014b50 && names.length < 20000) {
+    const flags = cd.readUInt16LE(p + 8);
+    const nl = cd.readUInt16LE(p + 28);
+    const el = cd.readUInt16LE(p + 30);
+    const cl = cd.readUInt16LE(p + 32);
+    const raw = cd.subarray(p + 46, p + 46 + nl);
+    names.push(flags & 0x800 ? raw.toString("utf8") : raw.toString("latin1"));
+    p += 46 + nl + el + cl;
+  }
+  return names.length ? names : null;
+}
+
+/** Оглавление ZIP по публичной ссылке Яндекс Диска (без скачивания файла). */
+async function yandexZipListing(publicUrl, file) {
+  if (!/\.zip$/i.test(file.name)) return null;
+  const url = await href(publicUrl, file.path);
+  return remoteZipListing(url, file.size);
+}
+
+module.exports = { meta, listFiles, downloadFile, downloadDirect, remoteZipListing, yandexZipListing };

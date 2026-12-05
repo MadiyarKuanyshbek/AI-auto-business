@@ -407,6 +407,16 @@ export function DiscoveryPanel() {
                   <View style={{ flexGrow: 1 }}>
                     <Button title="Открыть источник" kind="ghost" onPress={() => void bridge.finder.openUrl(open.sourceUrl)} />
                   </View>
+                  {!open.downloaded && (open.package as { type?: string } | undefined)?.type ? (
+                    <View style={{ flexGrow: 1 }}>
+                      {(open.package as { type?: string }).type === "manual" ? <Button title="Открыть страницу скачивания" kind="ghost" onPress={() => void bridge.finder.openUrl(open.directUrl ?? open.sourceUrl)} /> : null}
+                      <Button testID="disc-import-local" title="Добавить скачанный файл (проверка как при загрузке)" kind="ghost" loading={busy === "imp"} onPress={() => void act("imp", async () => {
+                        const r = await bridge.discovery.importLocal(open.key);
+                        setMsg(r.ok ? { ok: true, text: "Файл добавлен и проверен" } : { ok: false, text: r.error ?? "Не удалось" });
+                        await showDetail(open.key);
+                      })} />
+                    </View>
+                  ) : null}
                 </View>
                 {wiz?.platform ? (
                   <View testID="disc-wizard" style={{ gap: 6, paddingTop: 8, borderTopWidth: 1, borderColor: colors.border }}>
@@ -435,9 +445,9 @@ export function DiscoveryPanel() {
                       const r = await bridge.discovery.consent({ key: open.key, dealerCar });
                       setMsg(r.ok ? { ok: true, text: `Согласие сохранено: ${r.file}` } : { ok: false, text: r.error ?? "Не удалось" });
                     })} />
-                    <Button testID="disc-prepare-usb" title="Подготовить флешку" disabled={!drive} loading={busy === "usb"} onPress={() => void act("usb", async () => {
+                    <Button testID="disc-prepare-usb" title={wiz.platform.layout === "pc-folder" ? "Подготовить папку для SP Flash Tool" : "Подготовить флешку"} disabled={!drive && wiz.platform.layout !== "pc-folder"} loading={busy === "usb"} onPress={() => void act("usb", async () => {
                       const r = await bridge.discovery.prepareUsb({ key: open.key, drive, dealerCar, backupConfirmed: backupOk });
-                      setMsg(r.ok ? { ok: true, text: `Флешка ${drive} готова: ${(r.written ?? []).join(", ")}. Дальше — по шагам мастера в машине.` } : { ok: false, text: r.error ?? "Не удалось подготовить флешку" });
+                      setMsg(r.ok && (r as { folder?: string }).folder ? { ok: true, text: `Папка готова: ${(r as { folder?: string }).folder}. В SP Flash Tool выберите scatter-файл из неё, снимите галку preloader, режим Download Only.` } : r.ok ? { ok: true, text: `Флешка ${drive} готова: ${(r.written ?? []).join(", ")}. Дальше — по шагам мастера в машине.` } : { ok: false, text: r.error ?? "Не удалось подготовить флешку" });
                     })} />
                   </View>
                 ) : open.downloaded ? <Muted>Мастер установки для этого вида пакета пока не описан.</Muted> : null}

@@ -202,3 +202,43 @@ describe("мастер установки и гарантия", () => {
     expect(core.warrantyClass({ fileName: "ChanganModRU 2.2.rar" })).toBe("modified");
   });
 });
+
+describe("оглавление ZIP по сети до скачивания", () => {
+  it("читается по запросам Range без загрузки всего файла", async () => {
+    const http = require("node:http");
+    const yd = require("../desktop/yadisk.cjs");
+    const { makeZip } = require("../desktop/zipwriter.cjs");
+    const zip: Buffer = makeZip([{ name: "IncallUpgrade/HuOs/update.zip", data: Buffer.alloc(50000, 1) }, { name: "IncallUpgrade/HuMcu/McuAppUpdate.img", data: Buffer.alloc(1000, 2) }]);
+    let served = 0;
+    const srv = http.createServer((req: { headers: { range?: string } }, res: { writeHead: (c: number, h: Record<string, string | number>) => void; end: (b?: Buffer) => void }) => {
+      const m = /bytes=(\d+)-(\d+)/.exec(req.headers.range || "");
+      if (!m) return res.end(zip);
+      const part = zip.subarray(Number(m[1]), Number(m[2]) + 1);
+      served += part.length;
+      res.writeHead(206, { "Content-Length": part.length });
+      res.end(part);
+    });
+    await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+    const url = `http://127.0.0.1:${srv.address().port}/fw.zip`;
+    const names = await yd.remoteZipListing(url, zip.length);
+    srv.close();
+    expect(names).toEqual(["IncallUpgrade/HuOs/update.zip", "IncallUpgrade/HuMcu/McuAppUpdate.img"]);
+    expect(core.firmwareNeed({ fileName: "fw.zip", firmwareType: "Unknown", report: { archive: { listing: names } } }).keep).toBe(true);
+    expect(core.firmwareNeed({ fileName: "Приложения.rar", firmwareType: "Head Unit / IVI OS" }).keep).toBe(false);
+  });
+});
+
+describe("Geely Emgrand SS11 (IHU718P)", () => {
+  const pf = require("../desktop/platforms.cjs");
+  it("платформа определяется, мастер — прошивка с компьютера через SP Flash Tool", () => {
+    const p = pf.detect({ fileName: "IHU718P-AYH.rar", report: { archive: { listing: ["IHU718P-AYH/MT6771_Android_scatter.txt", "IHU718P-AYH/boot.img", "IHU718P-AYH/system.img"] } } });
+    expect(p.id).toBe("geely-ihu718p-mtk");
+    expect(p.layout).toBe("pc-folder");
+    expect(p.steps.join(" ")).toMatch(/preloader/);
+    expect(core.warrantyClass({ fileName: "IHU718P-AYH.rar", firmwareType: "Head Unit / IVI OS (модифицированная)" })).toBe("modified");
+  });
+  it("инструменты прошивки MediaTek сохраняются", () => {
+    expect(core.firmwareNeed({ fileName: "MTKAuthBypassToolV11.exe", firmwareType: "Flash tool" }).keep).toBe(true);
+    expect(core.firmwareNeed({ fileName: "UsbDk_1.0.22_x64.msi", firmwareType: "Flash tool" }).keep).toBe(true);
+  });
+});

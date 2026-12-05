@@ -261,7 +261,7 @@ function isAppsOnly(listing) {
   return apks.length > 0 && files.every((p) => /\.(apk|txt|md|jpe?g|png|url|ini)$/i.test(p));
 }
 
-const FLASH_TOOLS = /mtk ?client|sp_?flash|flash_?tool|qpst|qfil|upgrade_?tool|rkdevtool|rockchip|android ?tool|odin3?|fastboot|platform-tools/i;
+const FLASH_TOOLS = /mtk ?client|mtk.?auth|mtk.?driver|usbdk|sp_?flash|flash_?tool|qpst|qfil|upgrade_?tool|rkdevtool|rockchip|android ?tool|odin3?|fastboot|platform-tools/i;
 const NEEDED_TYPES = /Head Unit|MCU|Voice|Navigation|Maps|Language|DSP|Partition image/i;
 
 /**
@@ -275,7 +275,7 @@ function firmwareNeed(rec) {
   const listing = rec.report?.archive?.listing || [];
   if (FLASH_TOOLS.test(name)) return { keep: true, category: "Программа для прошивки блоков" };
   if (rec.kind === "doc" || rec.notFirmware) return { keep: false, category: "Не прошивка", reason: rec.notFirmware || "документ" };
-  if (/\.apk$/i.test(name) || rec.firmwareType === "Application Package") return { keep: false, category: "Приложение", reason: "приложение APK, не прошивка" };
+  if (/\.apk$/i.test(name) || /приложени|^apps?[ ._-]/i.test(name) || rec.firmwareType === "Application Package") return { keep: false, category: "Приложение", reason: "приложение APK, не прошивка" };
   if (/hack|adbappcontrol|adb.?tool/i.test(name) || /Service tool/i.test(rec.firmwareType || "")) return { keep: false, category: "Утилита", reason: "утилита установки приложений/взлома, не прошивка" };
   if (listing.length && isMediaOnly(listing)) return { keep: false, category: "Картинки/документы", reason: "в архиве только изображения и документы (анимация, пресс-материалы)" };
   if (/(boot|shutdown)animation/i.test(name)) return { keep: false, category: "Анимация", reason: "анимация загрузки экрана, не прошивка" };

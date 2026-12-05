@@ -77,6 +77,7 @@ contextBridge.exposeInMainWorld("autoflash", {
     platform: (key) => ipcRenderer.invoke("discovery:platform", { key }),
     archiveInfo: () => ipcRenderer.invoke("discovery:archive-info"),
     consent: (opts) => ipcRenderer.invoke("discovery:consent", opts),
+    importLocal: (key) => ipcRenderer.invoke("discovery:import-local", { key }),
     moveArchive: () => ipcRenderer.invoke("discovery:move-archive", {}),
     prepareUsb: (opts) => ipcRenderer.invoke("discovery:prepare-usb", opts),
     downloads: () => ipcRenderer.invoke("discovery:downloads"),

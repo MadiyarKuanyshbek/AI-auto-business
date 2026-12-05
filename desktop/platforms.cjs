@@ -110,6 +110,33 @@ const PLATFORMS = [
   },
 ];
 
+PLATFORMS.push({
+  id: "geely-ihu718p-mtk",
+  name: "Geely Emgrand SS11 / Belgee S50, X50 (ГУ IHU718P, ECARX02 ≈ MediaTek MT6771, GalaxyOS 2 на Android 9)",
+  detect: (l, name) => /IHU718P/i.test(name || "") || has(l, /MT6771_Android_scatter\.txt$/i),
+  fs: [],
+  layout: "pc-folder",
+  engine: "блок ГУ снят или доступен разъём; питание ГУ включается и выключается вручную",
+  duration: "7–10 минут прошивка, плюс подготовка",
+  steps: [
+    "Сначала — полный дамп оригинальной прошивки ГУ (MTKClient → Read flash/Dump) и его нарезка (WwR MTK 2.51 → Scatter файл → «Разрезать ROM»): без него вернуть заводское состояние нельзя.",
+    "Подключение в режиме BROM: ГУ обесточено, ноутбук в USB, на разъёме блока замкнуть контакты 3 и 6 (зелёный и красный) и 1 и 2 (белый и синий) — так проще, чем с передёргиванием питания.",
+    "MTKClient → Flash Tools → Unlock bootloader → дождаться 100% и «Done». Под Windows это получилось только в «mtk client 2.0 fast mod»; иначе — Ubuntu с MTKClient.",
+    "MTK Auth Bypass Tool → Disable Auth → сразу подать питание на ГУ → «now you can use SP Flash Tool».",
+    "SP Flash Tool → Download → Scatter-loading File: MT6771_Android_scatter.txt из папки прошивки (программа готовит её сама). ОБЯЗАТЕЛЬНО снять галку preloader; отмечены boot.img, system.img и lk.bin; режим Download Only → Download.",
+    "После «Download OK»: обесточить ГУ, разомкнуть контакты, подать питание. После старта — сброс к заводским настройкам.",
+    "Чёрный экран больше минуты: повторить шаги с BROM и залить boot.img и system.img из нарезанного оригинального дампа (свой scatter). «Orange state» и задержка 5 с: MTKClient → Lock bootloader на стоковых boot/system.",
+  ],
+  checks: [
+    "Версия ПО блока (Настройки → О системе): прошивка должна быть для той же версии — IHU718P-00-ALH, -ARH или -AYH (автор: при отличии версий высок риск «кирпича»; пишет, что работало и при смене версии, но правильнее свою)",
+    "Есть сохранённый полный дамп оригинала и нарезанный оригинальный boot.img/system.img",
+    "lk.bin автора (убирает задержку 5 с) — только для его версии ПО SWSS11A0824H8ALH.00064 / IHU718P-00-ALH",
+    "GPS-чип в этом ГУ не распаян: для навигации нужен USB-GPS приёмник (или GPS с телефона)",
+  ],
+  warranty: "Модифицированная прошивка с разблокировкой загрузчика: не для машин на гарантии. Возврат — заливка своего оригинального дампа.",
+  source: "серия постов DiTritus799: https://www.drive2.ru/l/702488425420299774/ (дамп), /l/702568140013327850/ (нарезка, модификация), /l/702578860251677580/ (заливка), /l/704922194408387168/ (готовые прошивки)",
+});
+
 function detect(rec) {
   const listing = rec.report?.archive?.listing || [];
   return PLATFORMS.find((p) => p.detect(listing, rec.fileName)) || null;
@@ -148,7 +175,27 @@ function checkDrive(platform, drive, needBytes) {
  * Подготовка флешки: раскладывает файлы пакета так, как требует платформа. Ничего не форматирует.
  * Перед записью проверяет флешку; после — сверяет размеры файлов.
  */
+/** Прошивка с компьютера (SP Flash Tool): распаковать пакет в папку рядом с файлом и проверить состав. */
+async function preparePcFolder(rec) {
+  const sevenZ = gp.find7z();
+  if (!sevenZ) return { ok: false, error: "Нужен 7-Zip" };
+  if (!rec.storedPath || !fs.existsSync(rec.storedPath)) return { ok: false, error: "Файл прошивки не найден на диске" };
+  const out = path.join(path.dirname(rec.storedPath), "Для SP Flash Tool");
+  fs.rmSync(out, { recursive: true, force: true });
+  const r = await gp.run(sevenZ, ["x", "-y", rec.storedPath, `-o${out}`]);
+  if (r.code !== 0) return { ok: false, error: "Распаковка не удалась: " + r.out.slice(-200) };
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+  const files = walk(out);
+  const scatter = files.find((f) => /_Android_scatter\.txt$/i.test(f));
+  const parts = ["boot.img", "system.img", "lk.bin", "preloader"].map((n) => ({ n, f: files.find((f) => path.basename(f).toLowerCase().startsWith(n.replace(".img", "").replace(".bin", "")) && (n === "preloader" || path.basename(f).toLowerCase() === n)) }));
+  const problems = [];
+  if (!scatter) problems.push("в пакете нет scatter-файла (MT6771_Android_scatter.txt)");
+  for (const p of parts.filter((x) => x.n !== "preloader" && x.n !== "lk.bin")) if (!p.f) problems.push(`нет ${p.n}`);
+  return { ok: !problems.length, error: problems.join("; ") || undefined, folder: out, scatter, written: files.map((f) => path.relative(out, f)).slice(0, 40), note: "В SP Flash Tool снимите галку preloader, режим Download Only" };
+}
+
 async function prepareUsb(rec, platform, driveLetter, onStage) {
+  if (platform.layout === "pc-folder") return preparePcFolder(rec);
   const drives = await removableDrives();
   const drive = drives.find((d) => d.letter.toUpperCase() === String(driveLetter).toUpperCase());
   if (!drive) return { ok: false, error: "Флешка не найдена (вставьте её и обновите список)" };

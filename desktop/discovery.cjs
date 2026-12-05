@@ -568,6 +568,21 @@ function create(deps) {
 
   // ───────────── менеджер загрузок: очередь сохраняется, после перезапуска продолжается с места обрыва ─────────────
   const MAX_DOWNLOADS = 3;
+  const RESERVE_GB = 20;
+  const archiveRoot = () => state.settings.archiveRoot || quarantineDir();
+  const freeBytes = () => {
+    try {
+      const s = fs.statfsSync(archiveRoot());
+      return s.bavail * s.bsize;
+    } catch {
+      return null;
+    }
+  };
+  // китайские марки — в приоритете; остальные качаются, только если так настроено
+  const isChineseBrand = (b) => {
+    const info = makeInfo(b);
+    return !info || info.origin === "Китай" || /не определена/i.test(String(b));
+  };
   const dlActive = new Set();
   const DL_TYPES = /Head Unit|Voice|Navigation|Maps|MCU|Language|DSP/i;
   const dl = () => (state.downloads = state.downloads || { queue: [], meta: {} });
@@ -589,6 +604,7 @@ function create(deps) {
     for (const k of keys) {
       if (!state.results[k] || state.results[k].downloaded || state.results[k].excluded || d.queue.includes(k)) continue;
       if (!core.firmwareNeed(state.results[k]).keep) continue;
+      if (!state.settings.downloadAllBrands && !opts.force && !isChineseBrand(state.results[k].brand)) continue;
       d.queue.push(k);
       d.meta[k] = { attempts: 0, nextAt: 0, addedAt: Date.now() };
       added++;
@@ -609,10 +625,17 @@ function create(deps) {
         dlRemove(key);
         continue;
       }
+      // запас места: после загрузки на диске должно остаться не меньше RESERVE_GB
+      const free = freeBytes();
+      if (free != null && free - (rec.fileSize || 0) < RESERVE_GB * 1e9) {
+        m.lastError = `мало места на диске: свободно ${(free / 1e9).toFixed(1)} ГБ, нужно ${(((rec.fileSize || 0) / 1e9) + RESERVE_GB).toFixed(1)} ГБ (перенесите архив на другой диск)`;
+        m.nextAt = Date.now() + 10 * 60_000;
+        continue;
+      }
       dlActive.add(key);
       downloadResult(key)
         .then((r) => {
-          if (r.ok || /уже скачан|Платная|не является|не из коллекции/i.test(r.error || "")) {
+          if (r.ok || /уже скачан|Платная|не является|не из коллекции|Не прошивка/i.test(r.error || "")) {
             dlRemove(key);
             m.doneAt = Date.now();
           } else {
@@ -843,7 +866,7 @@ function create(deps) {
   setTimeout(async () => {
     for (const r of Object.values(state.results)) if (r.package && r.downloaded && ["rar", "7z"].includes(r.fileFormat) && r.archiveValidation !== "valid") await collections.reverifyArchive(r).catch(() => null);
     // уборка: всё скачанное, что не нужно для работы с прошивками, — в Корзину; из очереди убираем ненужное
-    dl().queue = dl().queue.filter((k) => state.results[k] && core.firmwareNeed(state.results[k]).keep);
+    dl().queue = dl().queue.filter((k) => state.results[k] && core.firmwareNeed(state.results[k]).keep && (state.settings.downloadAllBrands || isChineseBrand(state.results[k].brand)));
     for (const r of Object.values(state.results)) if (r.package && r.downloaded && !r.excluded) await collections.excludeIfNotNeeded(r).catch(() => null);
     // файлы, скачанные поиском напрямую (не из коллекций), которые не являются прошивками: убрать из «Центра проверки»
     for (const r of Object.values(state.results)) {
@@ -893,6 +916,8 @@ function create(deps) {
         log("warn", `${r.fileName}: SHA-256 не совпал, файл удалён и поставлен на повторную загрузку`);
       }
     }
+    // дубликаты среди уже скачанных
+    for (const r of Object.values(state.results)) if (r.package && r.downloaded && !r.duplicateOf) collections.dedupe(r);
     // антивирус для всего, что скачано до появления проверки (по одному файлу, в фоне)
     if (!SELFTEST) for (const r of Object.values(state.results)) if (r.package && r.downloaded) await collections.rescanMalware(r).catch(() => null);
   }, SELFTEST ? 60_000 : 20_000).unref?.();
@@ -1107,7 +1132,16 @@ function create(deps) {
     return r ? { ok: true, record: { ...r, flags: core.extraFlags(r), labels: core.strictLabels(r), progress: collections.progressOf(r.key), statusText: core.STATUS_RU[r.status] } } : { ok: false, error: "Запись не найдена" };
   });
   H("download", async ({ key }) => downloadResult(key));
-  H("downloads", () => ({ ok: true, ...downloadsView(), lab: labBusy }));
+  // файл скачан вручную со страницы источника: выбрать его на диске, программа проверит и разложит
+  H("import-local", async ({ key }) => {
+    const r = state.results[key];
+    if (!r || !r.package) return { ok: false, error: "Запись не найдена" };
+    const { dialog, app: eapp } = require("electron");
+    const res = await dialog.showOpenDialog(getWin ? getWin() : null, { title: `Выберите скачанный файл ${r.fileName}`, defaultPath: eapp.getPath("downloads"), properties: ["openFile"], filters: [{ name: "Архивы и образы", extensions: ["rar", "zip", "7z", "img", "bin", "iso", "tar", "gz"] }, { name: "Все файлы", extensions: ["*"] }] });
+    if (res.canceled || !res.filePaths[0]) return { ok: false, error: "Файл не выбран" };
+    return collections.download(r, { localFile: res.filePaths[0] });
+  });
+  H("downloads", () => ({ ok: true, ...downloadsView(), lab: labBusy, freeGb: freeBytes() != null ? Math.round(freeBytes() / 1e8) / 10 : null, reserveGb: RESERVE_GB, archiveRoot: archiveRoot() }));
   // ───────────── архив прошивок на другом диске ─────────────
   // Переносит скачанные прошивки (папки марок, изолированные файлы) в выбранную папку и запоминает её для новых загрузок.
   H("archive-info", () => ({ ok: true, root: state.settings.archiveRoot || quarantineDir(), custom: !!state.settings.archiveRoot }));
@@ -1200,11 +1234,11 @@ function create(deps) {
     if (!p) return { ok: false, error: "Платформа пакета не определена: мастер для неё ещё не описан" };
     const w = core.warrantyClass(r);
     if (dealerCar && w !== "official") return { ok: false, error: "Машина на гарантии у дилера: разрешены только заводские/дилерские прошивки той же ветки. Эта прошивка изменённая или её происхождение неизвестно." };
-    if (!backupConfirmed) return { ok: false, error: "Сначала зафиксируйте текущую версию ПО блока (фото «О системе»/«Version info») и подтвердите это" };
+    if (!backupConfirmed) return { ok: false, error: p.layout === "pc-folder" ? "Сначала сохраните полный дамп оригинальной прошивки блока и подтвердите это" : "Сначала зафиксируйте текущую версию ПО блока (фото «О системе»/«Version info») и подтвердите это" };
     if (usbBusy) return { ok: false, error: "Флешка уже готовится" };
     usbBusy = true;
     try {
-      const res = await platforms.prepareUsb(r, p, drive);
+      const res = await platforms.prepareUsb(r, p, drive || "");
       r.usbPrepared = res.ok ? { at: Date.now(), drive, written: res.written, dealerCar: !!dealerCar } : r.usbPrepared;
       log(res.ok ? "info" : "warn", `Флешка ${drive} для ${r.fileName}: ${res.ok ? "готова (" + (res.written || []).join(", ") + ")" : res.error}`);
       save();

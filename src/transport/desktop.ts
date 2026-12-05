@@ -127,6 +127,7 @@ export type DesktopBridge = {
     brands(): Promise<{ ok: boolean; rows: DiscoveryBrandRow[] }>;
     platform(key: string): Promise<DiscoveryPlatformInfo>;
     archiveInfo(): Promise<{ ok: boolean; root: string; custom: boolean }>;
+    importLocal(key: string): Promise<{ ok: boolean; error?: string; status?: string }>;
     consent(opts: { key: string; client?: string; car?: string; vin?: string; dealerCar?: boolean }): Promise<{ ok: boolean; error?: string; file?: string }>;
     moveArchive(): Promise<{ ok: boolean; error?: string; root?: string; moved?: string[] }>;
     prepareUsb(opts: { key: string; drive: string; dealerCar: boolean; backupConfirmed: boolean }): Promise<{ ok: boolean; error?: string; written?: string[] }>;

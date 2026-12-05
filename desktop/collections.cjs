@@ -57,6 +57,16 @@ function create({ state, save, log, core, analyzeDeep, quarantineDir, trash, arc
             description: p.description, collection: c.id, via: "yadisk", downloadPolicy: p.policy, firmwareType: p.firmwareType,
             package: { type: "yadisk", url: p.url, path: p.path ?? null, name: p.name, size: p.size ?? null },
           };
+        } else if (c.type === "manual") {
+          // файлы на сайтах без прямой ссылки (СберДиск и т.п.): человек скачивает сам, программа проверяет
+          const key = `pkg|manual|${p.url}`;
+          if (state.results[key]) continue;
+          o = {
+            key, brand: p.brand, model: p.model, region: p.region, softwareVersion: p.softwareVersion ?? null, fileName: p.name, bytes: p.size ?? null, firmwareName: p.title,
+            directUrl: p.url, sourceUrl: p.sourcePage, sourceDomain: new URL(p.url).hostname, publishedSha256: [], hashSource: null,
+            description: p.description, collection: c.id, via: "manual", downloadPolicy: p.policy || "free", firmwareType: p.firmwareType,
+            package: { type: "manual", url: p.url, name: p.name, size: p.size ?? null },
+          };
         } else if (c.type === "http") {
           // прямые официальные файлы производителей (докачка по Range)
           const key = `pkg|http|${p.url}`;
@@ -115,8 +125,28 @@ function create({ state, save, log, core, analyzeDeep, quarantineDir, trash, arc
         sha256 = r.sha256;
         published = r.published.length ? r.published : published;
         volumes = { count: r.parts, bytes: r.partsBytes };
+      } else if (rec.package.type === "manual" || opts.localFile) {
+        // Файл скачан человеком вручную со страницы источника (сайт не даёт прямой ссылки): берём его с диска
+        if (!opts.localFile || !fs.existsSync(opts.localFile)) return { ok: false, error: "Скачайте файл на странице источника и добавьте его кнопкой «Добавить скачанный файл»" };
+        const dest = path.join(outBase, rec.fileName.replace(/\.[^.]+$/, ""));
+        fs.mkdirSync(dest, { recursive: true });
+        zipPath = path.join(dest, rec.fileName);
+        prog.stage = "copy";
+        try {
+          fs.renameSync(opts.localFile, zipPath);
+        } catch {
+          await fs.promises.copyFile(opts.localFile, zipPath);
+        }
+        size = fs.statSync(zipPath).size;
+        const h = require("node:crypto").createHash("sha256");
+        const h5 = require("node:crypto").createHash("md5");
+        await new Promise((res, rej) => fs.createReadStream(zipPath).on("data", (c) => (h.update(c), h5.update(c))).on("end", res).on("error", rej));
+        sha256 = h.digest("hex");
+        md5 = h5.digest("hex");
+        rec.importedFrom = path.basename(opts.localFile);
       } else if (rec.package.type === "http") {
-        const dest = path.join(outBase, rec.fileName.replace(/.[^.]+$/, ""));
+        if (await precheckNotFirmware(rec, () => yd.remoteZipListing(rec.package.url, rec.package.size))) return { ok: false, error: "Не прошивка (проверено по оглавлению до скачивания)" };
+        const dest = path.join(outBase, rec.fileName.replace(/\.[^.]+$/, ""));
         const r = await yd.downloadDirect(rec.package.url, { name: rec.package.name, size: rec.package.size }, dest, (e) => Object.assign(prog, { stage: "download" }, e));
         zipPath = r.path;
         size = r.size;
@@ -135,6 +165,7 @@ function create({ state, save, log, core, analyzeDeep, quarantineDir, trash, arc
         }
         if (!f) f = (await yd.listFiles(rec.package.url)).find((x) => x.name === rec.package.name) || null;
         if (!f) throw new Error("файл не найден по публичной ссылке (возможно, удалён)");
+        if (await precheckNotFirmware(rec, () => yd.yandexZipListing(rec.package.url, f))) return { ok: false, error: "Не прошивка (проверено по оглавлению до скачивания)" };
         published = [f.sha256].filter(Boolean);
         if (f.md5) rec.publishedMd5 = f.md5;
         const dest = path.join(outBase, rec.fileName.replace(/\.[^.]+$/, ""));
@@ -198,6 +229,7 @@ function create({ state, save, log, core, analyzeDeep, quarantineDir, trash, arc
       prog.stage = "antivirus";
       await applyMalwareScan(rec);
       if (!rec.excluded) await excludeIfNotNeeded(rec);
+      if (!rec.excluded) dedupe(rec);
       rec.status = core.deriveStatus(rec);
       log("info", `Пакет ${rec.fileName}: ${rec.hashMatched ? "SHA-256 совпал с опубликованным" : rec.hashMismatch ? "SHA-256 НЕ совпал с опубликованным" : "опубликованного SHA-256 нет"}; антивирус: ${rec.malware?.verdict}`);
       save();
@@ -213,6 +245,43 @@ function create({ state, save, log, core, analyzeDeep, quarantineDir, trash, arc
   }
 
   const progressOf = (key) => active.get(key) || null;
+
+  /** До скачивания: оглавление ZIP по сети. Если внутри не прошивка — запись помечается и файл не качается. */
+  async function precheckNotFirmware(rec, getListing) {
+    if (rec.precheck) return false;
+    let listing = null;
+    try {
+      listing = await getListing();
+    } catch {
+      listing = null;
+    }
+    rec.precheck = { at: Date.now(), entries: listing ? listing.length : null };
+    if (!listing) return false;
+    rec.report = rec.report || { archive: { listing: listing.slice(0, 400), entries: listing.length, prelisted: true } };
+    const need = core.firmwareNeed(rec);
+    if (need.keep) return false;
+    rec.excluded = { reason: `${need.reason || "не прошивка"} (по оглавлению до скачивания)`, category: need.category, at: Date.now() };
+    log("info", `Не скачивается (не прошивка): ${rec.fileName} — ${rec.excluded.reason}`);
+    save();
+    return true;
+  }
+
+  /** Тот же файл (по SHA-256) уже есть: вторая копия удаляется, запись ссылается на первую. */
+  function dedupe(rec) {
+    if (!rec.sha256 || !rec.storedPath) return;
+    const other = Object.values(state.results).find((r) => r !== rec && r.downloaded && r.sha256 === rec.sha256 && r.storedPath && r.storedPath !== rec.storedPath && fs.existsSync(r.storedPath));
+    if (!other) return;
+    try {
+      fs.rmSync(rec.storedPath, { force: true });
+      const dir = path.dirname(rec.storedPath);
+      if (fs.existsSync(dir) && !fs.readdirSync(dir).length) fs.rmdirSync(dir);
+    } catch {
+      return;
+    }
+    rec.storedPath = other.storedPath;
+    rec.duplicateOf = other.key;
+    log("info", `Дубликат удалён: ${rec.fileName} — тот же файл, что ${other.fileName}`);
+  }
 
   /** Добавить файлы с публичной ссылки Яндекс Диска, найденные автоматическим сбором. Возвращает новые ключи. */
   function addYadiskFiles(files, meta) {
@@ -334,7 +403,7 @@ function create({ state, save, log, core, analyzeDeep, quarantineDir, trash, arc
       active.delete(rec.key);
     }
   }
-  return { seed, download, progressOf, reverifyArchive, rescanMalware, addYadiskFiles, excludeIfNotNeeded, collections };
+  return { seed, download, progressOf, reverifyArchive, rescanMalware, addYadiskFiles, excludeIfNotNeeded, dedupe, collections };
 }
 
 module.exports = { create };

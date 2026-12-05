@@ -281,6 +281,12 @@ function firmwareNeed(rec) {
   if (/(boot|shutdown)animation/i.test(name)) return { keep: false, category: "Анимация", reason: "анимация загрузки экрана, не прошивка" };
   if (/rus|modru|русиф|lang|locali/i.test(name) && !/.apk$/i.test(name)) return { keep: true, category: "Language Package" };
   if (listing.length && isAppsOnly(listing)) return { keep: false, category: "Сборник приложений", reason: "в архиве только приложения APK" };
+  // «Прошивка ГУ» по имени, но внутри нет ни одного образа/пакета прошивки, а есть приложения и программы для ПК —
+  // это набор для установки приложений/взлома, а не прошивка
+  const FW_MARKERS = /(^|[\\/])(payload\.bin|update\.zip|updatefull\.zip|incallupgrade|chery_update|bydupdatepackage)|\.(img|img\.sparse|bin|xcd|upd|pkg|ota|mbn|elf|iso|sparse)$|_scatter\.txt$|(^|[\\/])(soc|mcu|dsp|vr|gps)\.zip$/i;
+  if (/Head Unit/i.test(rec.firmwareType || "") && listing.length && !listing.some((p) => FW_MARKERS.test(p)) && listing.some((p) => /\.(apk|exe|msi|bat)$/i.test(p))) {
+    return { keep: false, category: "Набор приложений и утилит", reason: "внутри нет образов прошивки — только приложения и программы для ПК" };
+  }
   if (NEEDED_TYPES.test(rec.firmwareType || "")) return { keep: true, category: rec.firmwareType };
   if (listing.some((p) => /(^|[\\/])(payload\.bin|update\.zip|system\.img|boot\.img|.*\.(img|bin|xcd|upd|pkg|ota))$/i.test(p))) return { keep: true, category: "Head Unit / IVI OS" };
   return { keep: !listing.length, category: rec.firmwareType || "Unknown", reason: listing.length ? "содержимое не похоже на прошивку" : undefined };

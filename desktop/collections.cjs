@@ -326,6 +326,7 @@ function create({ state, save, log, core, analyzeDeep, quarantineDir, trash, arc
     rec.need = need;
     if (need.keep && !forcedReason) return false;
     await toTrash(rec.storedPath);
+    if (rec.isolatedPath) await toTrash(rec.isolatedPath);
     rec.excluded = { reason: forcedReason || need.reason || "не прошивка", category: need.category, at: Date.now() };
     rec.storedPath = null;
     log("info", `Убран (не нужен для прошивок): ${rec.fileName} — ${rec.excluded.reason}`);

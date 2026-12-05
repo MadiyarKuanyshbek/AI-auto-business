@@ -145,3 +145,34 @@ describe("что оставляем для работы с прошивками"
     expect(need({ fileName: "press.zip", kind: "doc" })).toBe(false);
   });
 });
+
+describe("лаборатория прошивок", () => {
+  const lab = require("../desktop/fwlab.cjs");
+  it("метки сортировки по паспорту прошивки", () => {
+    const t = core.labTags({ android: "9", signing: "test-keys", apps: 80, features: { carplay: ["CarPlay"], androidAuto: ["AndroidAuto"], installer: ["PackageInstaller"] } });
+    expect(t).toEqual(expect.arrayContaining(["Android 9", "Есть CarPlay", "Есть Android Auto", "Есть установщик приложений", "Подпись test-keys (доработка возможна)"]));
+    expect(core.labTags({ android: "10", signing: "release-keys", apps: 166, features: { hicar: ["HiCar"] }, hasVbmeta: true })).toEqual(expect.arrayContaining(["Есть HiCar", "Нет CarPlay и Android Auto", "Подпись release-keys (заводская)", "Проверка загрузки (vbmeta)"]));
+  });
+  it("разделы из заголовка A/B OTA payload.bin", () => {
+    const { mkdtempSync, writeFileSync } = require("node:fs");
+    const { join } = require("node:path");
+    const { tmpdir } = require("node:os");
+    const str = (no: number, s: string) => Buffer.concat([Buffer.from([(no << 3) | 2, s.length]), Buffer.from(s)]);
+    const msg = (no: number, b: Buffer) => Buffer.concat([Buffer.from([(no << 3) | 2, b.length]), b]);
+    const part = (name: string) => msg(13, Buffer.concat([str(1, name), msg(7, Buffer.from([(1 << 3) | 0, 0x80, 0x20]))]));
+    const manifest = Buffer.concat([part("system"), part("vendor")]);
+    const head = Buffer.alloc(24);
+    head.write("CrAU", 0, "latin1");
+    head.writeBigUInt64BE(2n, 4);
+    head.writeBigUInt64BE(BigInt(manifest.length), 12);
+    head.writeUInt32BE(0, 20);
+    const f = join(mkdtempSync(join(tmpdir(), "af-pl-")), "payload.bin");
+    writeFileSync(f, Buffer.concat([head, manifest]));
+    const r = lab.payloadPartitions(f);
+    expect(r.parts.map((p: { name: string }) => p.name)).toEqual(["system", "vendor"]);
+    expect(r.parts[0].size).toBe(4096);
+  });
+  it("свойства сборки из build.prop", () => {
+    expect(lab.parseProps("ro.build.tags=test-keys\n# comment\nro.product.brand=APTIV")).toEqual({ "ro.build.tags": "test-keys", "ro.product.brand": "APTIV" });
+  });
+});

@@ -121,6 +121,7 @@ export function DiscoveryPanel() {
               <H2>Загрузки прошивок</H2>
               <Muted>Очередь сохраняется: после закрытия программы или выключения компьютера загрузка продолжится с места обрыва. Скачиваются только бесплатные публичные файлы; платные сторонние прошивки остаются ссылками.</Muted>
               <Muted>{`В очереди: ${dls?.queued ?? 0} · качается сейчас: ${dls?.active.length ?? 0} · не удалось: ${dls?.failed.length ?? 0}`}</Muted>
+              {dls?.lab ? <Muted>{`Лаборатория разбирает: ${dls.lab.fileName} (${dls.lab.stage})`}</Muted> : null}
               {(dls?.active ?? []).map((a) => <Muted key={a.key}>{`↓ ${a.brand ?? ""} ${a.fileName ?? ""}: ${a.progress ? (a.progress.stage === "analyze" ? "анализ" : a.progress.stage === "test" ? "проверка архива" : a.progress.stage === "antivirus" ? "проверка антивирусом" : a.progress.stage === "extract" ? "сборка томов" : `${a.progress.total ? Math.round((a.progress.done / a.progress.total) * 100) : 0}%`) : "подготовка"}`}</Muted>)}
               {(dls?.waiting ?? []).slice(0, 8).map((w) => <Muted key={w.key}>{`· ${w.brand ?? ""} ${w.fileName ?? ""} (${size(w.size ?? null)})${w.lastError ? ` — повтор: ${w.lastError}` : ""}`}</Muted>)}
               <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
@@ -331,6 +332,11 @@ export function DiscoveryPanel() {
                 <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
                   {(r.labels ?? []).map((l) => <Badge key={l} tone={LABEL_TONE[l] ?? "muted"} text={l} />)}
                 </View>
+                {r.tags?.length ? (
+                  <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+                    {r.tags.map((t) => <Badge key={t} tone={/Нет CarPlay|vbmeta/.test(t) ? "warn" : /Есть|test-keys/.test(t) ? "good" : "muted"} text={t} />)}
+                  </View>
+                ) : null}
                 {r.progress ? <Muted>{`Загрузка: ${r.progress.stage === "analyze" ? "анализ" : r.progress.stage === "extract" ? "сборка томов" : "скачивание"} ${r.progress.total ? Math.round((r.progress.done / r.progress.total) * 100) : 0}%`}</Muted> : null}
                 {r.policy === "paid" ? <Muted>Платная сторонняя прошивка: только ссылка, программа её не скачивает.</Muted> : null}
                 {r.lastError ? <Muted>{`Последняя ошибка: ${r.lastError}`}</Muted> : null}
@@ -348,6 +354,21 @@ export function DiscoveryPanel() {
                 <Muted>{`SHA-256 (вычислен программой): ${(open.sha256 as string | null) ?? "файл не скачан"}`}</Muted>
                 <Muted>{`SHA-256 (опубликован независимо): ${((open.publishedSha256 as string[] | undefined) ?? []).join(", ") || "нет"}${open.hashMatched ? " · СОВПАЛ" : ((open.publishedSha256 as string[] | undefined) ?? []).length && open.downloaded ? " · НЕ СОВПАЛ" : ""}`}</Muted>
                 <Muted>{`Метки: ${(open.labels ?? []).join(", ")}`}</Muted>
+                {open.lab ? (() => {
+                  const lab = open.lab as { summary: Record<string, unknown>; tags: string[]; apps: string[]; partitions: { name: string; size: number }[] | null; images: { name: string; type: string; files: number; apps: number }[]; notes: string[] };
+                  const s = lab.summary;
+                  return (
+                    <View testID="disc-lab" style={{ gap: 4, paddingTop: 6 }}>
+                      <Body style={{ fontWeight: "800" }}>Паспорт прошивки (лаборатория)</Body>
+                      <Muted>{`Android ${s.android ?? "?"} · поставщик ГУ: ${s.supplier ?? "не указан"} · модель: ${s.model ?? "—"} · платформа: ${s.platform ?? "—"}`}</Muted>
+                      <Muted>{`Сборка: ${s.buildId ?? "—"} · тип: ${s.buildType ?? "—"} · подпись: ${s.signing ?? "—"}`}</Muted>
+                      <Muted>{`Разделы: ${lab.partitions ? lab.partitions.map((x) => x.name).join(", ") : lab.images.map((i) => i.name).join(", ")}`}</Muted>
+                      <Muted>{`Системных приложений: ${lab.apps.length}: ${lab.apps.slice(0, 60).join(", ")}${lab.apps.length > 60 ? "…" : ""}`}</Muted>
+                      <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>{lab.tags.map((t) => <Badge key={t} tone={/Нет CarPlay|vbmeta/.test(t) ? "warn" : /Есть|test-keys/.test(t) ? "good" : "muted"} text={t} />)}</View>
+                      {lab.notes.length ? <Muted>{lab.notes.join("; ")}</Muted> : null}
+                    </View>
+                  );
+                })() : null}
                 <Muted>{`Платформа: ${(open.platform as string | null) ?? "не указана"} · чипсет: ${(open.chipset as string | null) ?? "не определён"} · модель магнитолы: ${(open.headUnitModel as string | null) ?? "не определена"}`}</Muted>
                 <Muted>{`Подпись: ${(open.signatureStatus as string | null) ?? "не проверялась"} · архив: ${(open.archiveValidation as string | null) ?? "не проверялся"}`}</Muted>
                 <Muted>{`Совместимость: ${open.flags.includes("COMPATIBILITY_CONFIRMED") ? "подтверждена документально" : "неизвестна (открывшийся архив не значит, что файл подходит машине)"}`}</Muted>

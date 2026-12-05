@@ -21,11 +21,11 @@ export type DiscoveryFilters = { kind?: "file" | "all" | "doc"; make?: string; m
 export type DiscoveryItem = {
   key: string; carId: string | null; brand: string; model: string; year: string | null; firmwareType: string; firmwareName: string; fileName: string | null; fileFormat: string | null; fileSize: number | null;
   directUrl: string | null; sourceUrl: string; sourceDomain: string; trust: string; softwareVersion: string | null; status: string; flags: string[]; kind: string; downloaded: boolean; available: boolean; discoveredAt: number; region: string | null;
-  labels?: string[]; publishedSha256?: string[]; sha256?: string | null; hashMatched?: boolean; progress?: { stage: string; done: number; total: number } | null; policy?: string | null; lastError?: string | null;
+  labels?: string[]; publishedSha256?: string[]; sha256?: string | null; hashMatched?: boolean; progress?: { stage: string; done: number; total: number } | null; policy?: string | null; lastError?: string | null; tags?: string[];
 };
 export type DiscoveryRecord = DiscoveryItem & Record<string, unknown> & { statusText?: string; searchHistory: { at: number; provider: string; strategy: string; query: string }[]; report: Record<string, unknown> | null };
 export type DiscoveryBrandRow = { brand: string; zh: string | null; modelsInRegistry: number; modelsWithResults: number; sources: number; filesFound: number; downloaded: number; hashMatched: number; archiveValid: number; docs: number; pending: number; exhaustedModels: number };
-export type DiscoveryDownloads = { ok: boolean; queued: number; active: { key: string; fileName?: string; brand?: string; progress: { stage: string; done: number; total: number } | null }[]; waiting: { key: string; fileName?: string; brand?: string; size?: number; attempts: number; lastError: string | null }[]; failed: { key: string; fileName?: string; lastError?: string }[] };
+export type DiscoveryDownloads = { ok: boolean; queued: number; active: { key: string; fileName?: string; brand?: string; progress: { stage: string; done: number; total: number } | null }[]; waiting: { key: string; fileName?: string; brand?: string; size?: number; attempts: number; lastError: string | null }[]; failed: { key: string; fileName?: string; lastError?: string }[]; lab?: { key: string; fileName: string; stage: string; startedAt: number } | null };
 export type DiscoverySource = { domain: string; type: string; firstSeen: number; lastSeen: number; hits: number; fileHits: number; docHits: number; pageHits: number; checks: { ok: number; fail: number; lastChecked: number; lastStatus: number | null } };
 export type ChooserKind = "bluetooth" | "serial";
 export type ChooserDevice = { id: string; name: string };

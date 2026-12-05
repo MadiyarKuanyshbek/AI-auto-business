@@ -286,6 +286,29 @@ function firmwareNeed(rec) {
   return { keep: !listing.length, category: rec.firmwareType || "Unknown", reason: listing.length ? "содержимое не похоже на прошивку" : undefined };
 }
 
+/** Метки для сортировки прошивок по результатам лаборатории (что в прошивке есть и что с ней можно делать). */
+function labTags(s) {
+  if (!s) return [];
+  const f = s.features || {};
+  const t = [];
+  if (s.android) t.push(`Android ${s.android}`);
+  if (f.carplay?.length) t.push("Есть CarPlay");
+  if (f.androidAuto?.length) t.push("Есть Android Auto");
+  if (f.hicar?.length) t.push("Есть HiCar");
+  if (f.carlife?.length) t.push("Есть CarLife");
+  if (f.carbit?.length) t.push("Есть CarbitLink/EasyConnection");
+  if (!f.carplay?.length && !f.androidAuto?.length && s.apps) t.push("Нет CarPlay и Android Auto");
+  if (f.installer?.length) t.push("Есть установщик приложений");
+  if (f.gms?.length) t.push("Есть сервисы Google");
+  if (f.browser?.length) t.push("Есть браузер/WebView");
+  if (f.yandex?.length) t.push("Есть Яндекс");
+  if (s.signing === "test-keys") t.push("Подпись test-keys (доработка возможна)");
+  if (s.signing === "release-keys") t.push("Подпись release-keys (заводская)");
+  if (s.hasVbmeta) t.push("Проверка загрузки (vbmeta)");
+  if (s.russianResources) t.push("Есть русские ресурсы");
+  return t;
+}
+
 /** Состояние модели: исчерпаны ли стратегии и найдены ли файлы. */
 function modelState(plan, strategyIds, results) {
   const doneCount = strategyIds.filter((id) => plan.done[id]).length;
@@ -315,4 +338,4 @@ function robotsDisallows(text, pathname) {
   return false;
 }
 
-module.exports = { FILE_EXT, DOC_EXT, BLOCKED_EXT, STATUS, STATUS_RU, STAGE_ORDER, extOf, kindOfUrl, trustOf, strategiesFor, backoffMs, recheckDelayMs, normalizeUrl, isRelevant, firmwareTypeGuess, deriveStatus, extraFlags, strictLabels, isMediaOnly, isAppsOnly, firmwareNeed, modelState, robotsDisallows };
+module.exports = { FILE_EXT, DOC_EXT, BLOCKED_EXT, STATUS, STATUS_RU, STAGE_ORDER, extOf, kindOfUrl, trustOf, strategiesFor, backoffMs, recheckDelayMs, normalizeUrl, isRelevant, firmwareTypeGuess, deriveStatus, extraFlags, strictLabels, isMediaOnly, isAppsOnly, firmwareNeed, labTags, modelState, robotsDisallows };

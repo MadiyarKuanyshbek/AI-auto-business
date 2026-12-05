@@ -10,6 +10,7 @@ const core = require("./discovery-core.cjs");
 const exporter = require("./discovery-export.cjs");
 const collectionsModule = require("./collections.cjs");
 const harvest = require("./harvest.cjs");
+const fwlab = require("./fwlab.cjs");
 
 const { STATUS } = core;
 const MAX_PARALLEL = 2;
@@ -673,6 +674,34 @@ function create(deps) {
   if (harvestTimer.unref) harvestTimer.unref();
   setTimeout(() => void harvestTick(), 90_000).unref?.();
 
+  // ───────────── лаборатория: разбор каждой скачанной прошивки ГУ (по одной, в фоне) ─────────────
+  let labBusy = null;
+  const LAB_TYPES = /Head Unit|MCU/i;
+  async function labTick() {
+    if (SELFTEST || labBusy) return;
+    const rec = results().find((r) => r.downloaded && !r.excluded && r.storedPath && fs.existsSync(r.storedPath) && LAB_TYPES.test(r.firmwareType || "") && !r.lab && !(r.labError && r.labTries >= 2));
+    if (!rec) return;
+    labBusy = { key: rec.key, fileName: rec.fileName, stage: "start", startedAt: Date.now() };
+    try {
+      const p = await fwlab.analyze(rec.storedPath, { onStage: (s) => (labBusy.stage = s) });
+      const apps = [...new Set(p.images.flatMap((i) => i.apps || []))].sort();
+      rec.lab = { at: Date.now(), summary: p.summary, images: p.images.map((i) => ({ name: i.name, type: i.type, files: i.files, apps: (i.apps || []).length })), apps: apps.slice(0, 400), partitions: p.payload?.parts || null, texts: p.texts, notes: p.notes, tags: core.labTags(p.summary) };
+      if (p.summary.android && !rec.softwareVersion) rec.softwareVersion = p.summary.buildId;
+      if (p.summary.platform) rec.chipset = rec.chipset || p.summary.platform;
+      if (p.summary.supplier) rec.infotainmentManufacturer = p.summary.supplier;
+      if (p.summary.model) rec.headUnitModel = rec.headUnitModel || p.summary.model;
+      log("info", `Лаборатория: ${rec.fileName} — Android ${p.summary.android || "?"}, ${p.summary.supplier || "поставщик ?"}, ${rec.lab.tags.join(", ")}`);
+    } catch (e) {
+      rec.labError = e instanceof Error ? e.message : String(e);
+      rec.labTries = (rec.labTries || 0) + 1;
+    } finally {
+      labBusy = null;
+      save();
+    }
+  }
+  const labTimer = setInterval(() => void labTick(), 60_000);
+  if (labTimer.unref) labTimer.unref();
+
   const dlTimer = setInterval(dlTick, SELFTEST ? 500 : 5000);
   if (dlTimer.unref) dlTimer.unref();
   function downloadsView() {
@@ -942,7 +971,7 @@ function create(deps) {
     };
   }
 
-  const view = (r) => ({ key: r.key, carId: r.carId, brand: r.brand, model: r.model, year: r.year, firmwareType: r.firmwareType, firmwareName: r.firmwareName, fileName: r.fileName, fileFormat: r.fileFormat, fileSize: r.fileSize, directUrl: r.directUrl, sourceUrl: r.sourceUrl, sourceDomain: r.sourceDomain, trust: r.trust, softwareVersion: r.softwareVersion, status: r.status, flags: core.extraFlags(r), kind: r.kind, downloaded: r.downloaded, available: !!r.probe?.available, discoveredAt: r.discoveredAt, region: r.region, labels: core.strictLabels(r), publishedSha256: r.publishedSha256 || [], sha256: r.sha256 || null, hashMatched: !!r.hashMatched, progress: collections.progressOf(r.key), policy: r.downloadPolicy || null, lastError: r.lastDownloadError || null });
+  const view = (r) => ({ key: r.key, carId: r.carId, brand: r.brand, model: r.model, year: r.year, firmwareType: r.firmwareType, firmwareName: r.firmwareName, fileName: r.fileName, fileFormat: r.fileFormat, fileSize: r.fileSize, directUrl: r.directUrl, sourceUrl: r.sourceUrl, sourceDomain: r.sourceDomain, trust: r.trust, softwareVersion: r.softwareVersion, status: r.status, flags: core.extraFlags(r), kind: r.kind, downloaded: r.downloaded, available: !!r.probe?.available, discoveredAt: r.discoveredAt, region: r.region, labels: core.strictLabels(r), publishedSha256: r.publishedSha256 || [], sha256: r.sha256 || null, hashMatched: !!r.hashMatched, progress: collections.progressOf(r.key), policy: r.downloadPolicy || null, lastError: r.lastDownloadError || null, tags: r.lab?.tags || [] });
 
   function list(filters = {}) {
     let rs = results().filter((r) => filters.showExcluded || (!r.excluded && (r.kind !== "file" || core.firmwareNeed(r).keep)));
@@ -1076,7 +1105,7 @@ function create(deps) {
     return r ? { ok: true, record: { ...r, flags: core.extraFlags(r), labels: core.strictLabels(r), progress: collections.progressOf(r.key), statusText: core.STATUS_RU[r.status] } } : { ok: false, error: "Запись не найдена" };
   });
   H("download", async ({ key }) => downloadResult(key));
-  H("downloads", () => ({ ok: true, ...downloadsView() }));
+  H("downloads", () => ({ ok: true, ...downloadsView(), lab: labBusy }));
   H("enqueue-downloads", (opts) => ({ ok: true, added: enqueueDownloads(opts), ...downloadsView() }));
   H("clear-downloads", () => {
     dl().queue = dl().queue.filter((k) => dlActive.has(k));

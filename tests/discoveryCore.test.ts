@@ -109,3 +109,11 @@ describe("фильтр релевантности (короткие и двус�
     expect(rel("Haval", "Jolion", "Прошивка ГУ Haval Jolion")).toBe(true);
   });
 });
+
+describe("архив без прошивки", () => {
+  it("пресс-архив с картинками и таблицей не считается прошивкой", () => {
+    expect(core.isMediaOnly(["media/", "media/contents.xlsx", "media/Images/img_1.jpg"])).toBe(true);
+    expect(core.isMediaOnly(["update.zip", "readme.txt"])).toBe(false);
+    expect(core.isMediaOnly([])).toBe(false);
+  });
+});

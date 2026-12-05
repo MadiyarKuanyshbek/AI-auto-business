@@ -247,6 +247,12 @@ function strictLabels(rec) {
   return out;
 }
 
+/** Архив без программного содержимого: только картинки, видео, таблицы, документы. */
+function isMediaOnly(listing) {
+  const files = (listing || []).filter((p) => !/[\/]$/.test(p));
+  return files.length > 0 && files.every((p) => /.(jpe?g|png|gif|webp|heic|bmp|tiff?|mp4|mov|avi|xlsx?|docx?|pptx?|pdf|txt|csv)$/i.test(p));
+}
+
 /** Состояние модели: исчерпаны ли стратегии и найдены ли файлы. */
 function modelState(plan, strategyIds, results) {
   const doneCount = strategyIds.filter((id) => plan.done[id]).length;
@@ -276,4 +282,4 @@ function robotsDisallows(text, pathname) {
   return false;
 }
 
-module.exports = { FILE_EXT, DOC_EXT, BLOCKED_EXT, STATUS, STATUS_RU, STAGE_ORDER, extOf, kindOfUrl, trustOf, strategiesFor, backoffMs, recheckDelayMs, normalizeUrl, isRelevant, firmwareTypeGuess, deriveStatus, extraFlags, strictLabels, modelState, robotsDisallows };
+module.exports = { FILE_EXT, DOC_EXT, BLOCKED_EXT, STATUS, STATUS_RU, STAGE_ORDER, extOf, kindOfUrl, trustOf, strategiesFor, backoffMs, recheckDelayMs, normalizeUrl, isRelevant, firmwareTypeGuess, deriveStatus, extraFlags, strictLabels, isMediaOnly, modelState, robotsDisallows };

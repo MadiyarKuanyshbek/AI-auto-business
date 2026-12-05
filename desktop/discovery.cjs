@@ -719,6 +719,12 @@ function create(deps) {
       const name = rec.fileName || path.basename(final.pathname) || "file.bin";
       const meta = await saveQuarantined(tmp, name, final.toString());
       const deep = await analyzeDeep(meta.stored, name);
+      // Архив только с картинками, таблицами и документами (например, пресс-материалы) — не прошивка
+      if (core.isMediaOnly(deep.archive?.listing || [])) {
+        rec.kind = "doc";
+        rec.notFirmware = "в архиве только изображения и документы";
+        log("info", `${rec.fileName}: не прошивка (${rec.notFirmware}), перенесено в документы`);
+      }
       rec.downloaded = true;
       rec.downloadedAt = Date.now();
       rec.autoTried = true;
@@ -802,6 +808,14 @@ function create(deps) {
   // RAR/7z, скачанные до проверки через 7-Zip: проверяем один раз в фоне
   setTimeout(async () => {
     for (const r of Object.values(state.results)) if (r.package && r.downloaded && ["rar", "7z"].includes(r.fileFormat) && r.archiveValidation !== "valid") await collections.reverifyArchive(r).catch(() => null);
+    // скачанные ранее архивы только с картинками и документами — не прошивки
+    for (const r of Object.values(state.results)) {
+      if (r.kind === "file" && r.downloaded && core.isMediaOnly(r.report?.archive?.listing || [])) {
+        r.kind = "doc";
+        r.notFirmware = "в архиве только изображения и документы";
+        r.status = core.deriveStatus(r);
+      }
+    }
     // файлы с несовпавшим SHA-256 (испорчены при докачке): удалить и поставить в очередь заново
     for (const r of Object.values(state.results)) {
       if (r.package?.type === "yadisk" && r.downloaded && r.hashMismatch && !r.refetched) {

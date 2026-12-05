@@ -945,7 +945,7 @@ function create(deps) {
   const view = (r) => ({ key: r.key, carId: r.carId, brand: r.brand, model: r.model, year: r.year, firmwareType: r.firmwareType, firmwareName: r.firmwareName, fileName: r.fileName, fileFormat: r.fileFormat, fileSize: r.fileSize, directUrl: r.directUrl, sourceUrl: r.sourceUrl, sourceDomain: r.sourceDomain, trust: r.trust, softwareVersion: r.softwareVersion, status: r.status, flags: core.extraFlags(r), kind: r.kind, downloaded: r.downloaded, available: !!r.probe?.available, discoveredAt: r.discoveredAt, region: r.region, labels: core.strictLabels(r), publishedSha256: r.publishedSha256 || [], sha256: r.sha256 || null, hashMatched: !!r.hashMatched, progress: collections.progressOf(r.key), policy: r.downloadPolicy || null, lastError: r.lastDownloadError || null });
 
   function list(filters = {}) {
-    let rs = results().filter((r) => filters.showExcluded || !r.excluded);
+    let rs = results().filter((r) => filters.showExcluded || (!r.excluded && (r.kind !== "file" || core.firmwareNeed(r).keep)));
     if (filters.kind !== "all") rs = rs.filter((r) => (filters.kind === "doc" ? r.kind !== "file" : r.kind === "file"));
     const eq = (a, b) => String(a || "").toLowerCase() === String(b || "").toLowerCase();
     if (filters.make) rs = rs.filter((r) => eq(r.brand, filters.make));

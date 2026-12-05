@@ -148,7 +148,15 @@ function create(deps) {
   }
   // Продуктивный источник: сайт, на котором найден файл, прошедший фильтр релевантности для конкретной модели
   // (счётчики источников для этого не годятся: туда попадали посторонние сайты, например сетевое оборудование).
+  // Пересчитывается не чаще раза в минуту: раньше считался заново на каждую модель при каждом выборе задачи,
+  // это тысячи проходов по всем записям в секунду и постоянная нагрузка на процессор.
+  let pdCache = { at: 0, value: [] };
   const productiveDomains = () => {
+    if (!SELFTEST && Date.now() - pdCache.at < 60_000) return pdCache.value;
+    pdCache = { at: Date.now(), value: productiveDomainsNow() };
+    return pdCache.value;
+  };
+  const productiveDomainsNow = () => {
     const n = {};
     for (const r of Object.values(state.results)) {
       if (r.kind !== "file" || !r.carId || r.known || !r.sourceDomain || r.sourceDomain === "github.com" || r.trust === "filehost") continue;
@@ -708,7 +716,22 @@ function create(deps) {
     if (!rec) return;
     labBusy = { key: rec.key, fileName: rec.fileName, stage: "start", startedAt: Date.now() };
     try {
-      const p = await fwlab.analyze(rec.storedPath, { onStage: (s) => (labBusy.stage = s) });
+      // разбор идёт в отдельном процессе: окно программы не подвисает на распаковке гигабайтных образов
+      const p = await new Promise((resolve, reject) => {
+        const { fork } = require("node:child_process");
+        const child = fork(path.join(__dirname, "fwlab-worker.cjs"), [], { stdio: "ignore" });
+        const kill = setTimeout(() => child.kill(), 60 * 60_000);
+        child.on("message", (m) => {
+          if (m.type === "stage") labBusy.stage = m.stage;
+          else if (m.type === "done") resolve(m.passport);
+          else if (m.type === "error") reject(new Error(m.error));
+        });
+        child.on("exit", (code) => {
+          clearTimeout(kill);
+          reject(new Error(`процесс разбора завершился (${code})`));
+        });
+        child.send({ type: "analyze", file: rec.storedPath });
+      });
       const apps = [...new Set(p.images.flatMap((i) => i.apps || []))].sort();
       if (rec.lab && !rec.lab.summary?.android) rec.labRetries = (rec.labRetries || 0) + 1;
       rec.lab = { version: LAB_VERSION, at: Date.now(), summary: p.summary, images: p.images.map((i) => ({ name: i.name, type: i.type, files: i.files, apps: (i.apps || []).length })), apps: apps.slice(0, 400), partitions: p.payload?.parts || null, texts: p.texts, notes: p.notes, tags: core.labTags(p.summary) };
@@ -944,12 +967,15 @@ function create(deps) {
   // ───────────── интерфейс для окна ─────────────
   const results = () => Object.values(state.results);
 
+  let pendingCache = { at: 0, value: 0 };
   function dashboard() {
     const rs = results();
     const files = rs.filter((r) => r.kind === "file");
     const plans = Object.values(state.plans);
     const stat = (s) => rs.filter((r) => r.status === s).length;
-    const pendingTasks = plans.reduce((a, p) => a + Math.max(0, strategiesOf(p).filter((s) => !p.done[s.id]).length), 0);
+    // число задач в очереди считается не чаще раза в 30 секунд (обход всех моделей и стратегий — дорогой)
+    if (SELFTEST || Date.now() - pendingCache.at > 30_000) pendingCache = { at: Date.now(), value: plans.reduce((a, p) => a + Math.max(0, strategiesOf(p).filter((s) => !p.done[s.id]).length), 0) };
+    const pendingTasks = pendingCache.value;
     const doneTasks = plans.reduce((a, p) => a + Object.keys(p.done).length, 0);
     return {
       enabled: state.enabled,
@@ -1000,7 +1026,7 @@ function create(deps) {
     };
   }
 
-  const view = (r) => ({ key: r.key, carId: r.carId, brand: r.brand, model: r.model, year: r.year, firmwareType: r.firmwareType, firmwareName: r.firmwareName, fileName: r.fileName, fileFormat: r.fileFormat, fileSize: r.fileSize, directUrl: r.directUrl, sourceUrl: r.sourceUrl, sourceDomain: r.sourceDomain, trust: r.trust, softwareVersion: r.softwareVersion, status: r.status, flags: core.extraFlags(r), kind: r.kind, downloaded: r.downloaded, available: !!r.probe?.available, discoveredAt: r.discoveredAt, region: r.region, labels: core.strictLabels(r), publishedSha256: r.publishedSha256 || [], sha256: r.sha256 || null, hashMatched: !!r.hashMatched, progress: collections.progressOf(r.key), policy: r.downloadPolicy || null, lastError: r.lastDownloadError || null, tags: r.lab?.tags || [] });
+  const view = (r) => ({ key: r.key, carId: r.carId, brand: r.brand, model: r.model, year: r.year, firmwareType: r.firmwareType, firmwareName: r.firmwareName, fileName: r.fileName, fileFormat: r.fileFormat, fileSize: r.fileSize, directUrl: r.directUrl, sourceUrl: r.sourceUrl, sourceDomain: r.sourceDomain, trust: r.trust, softwareVersion: r.softwareVersion, status: r.status, flags: core.extraFlags(r), kind: r.kind, downloaded: r.downloaded, available: !!r.probe?.available, discoveredAt: r.discoveredAt, region: r.region, labels: core.strictLabels(r), publishedSha256: r.publishedSha256 || [], sha256: r.sha256 || null, hashMatched: !!r.hashMatched, progress: collections.progressOf(r.key), policy: r.downloadPolicy || null, lastError: r.lastDownloadError || null, tags: r.lab?.tags || [], readiness: core.readiness(r), purpose: core.purposeRu(r), warranty: core.warrantyClass(r) });
 
   function list(filters = {}) {
     let rs = results().filter((r) => filters.showExcluded || (!r.excluded && (r.kind !== "file" || core.firmwareNeed(r).keep)));
@@ -1015,7 +1041,7 @@ function create(deps) {
     if (filters.format) rs = rs.filter((r) => eq(r.fileFormat, filters.format));
     if (filters.status) rs = rs.filter((r) => r.status === filters.status || (r.flags || []).includes(filters.status));
     if (filters.available === true) rs = rs.filter((r) => r.probe?.available && !r.downloaded);
-    rs.sort((a, b) => b.discoveredAt - a.discoveredAt);
+    rs.sort((a, b) => core.readiness(a).rank - core.readiness(b).rank || b.discoveredAt - a.discoveredAt);
     return { total: rs.length, items: rs.slice(0, Number(filters.limit) || 200).map(view) };
   }
 
@@ -1131,7 +1157,7 @@ function create(deps) {
   H("list", (f) => ({ ok: true, ...list(f) }));
   H("detail", ({ key }) => {
     const r = state.results[key];
-    return r ? { ok: true, record: { ...r, flags: core.extraFlags(r), labels: core.strictLabels(r), progress: collections.progressOf(r.key), statusText: core.STATUS_RU[r.status] } } : { ok: false, error: "Запись не найдена" };
+    return r ? { ok: true, record: { ...r, flags: core.extraFlags(r), labels: core.strictLabels(r), readiness: core.readiness(r), purpose: core.purposeRu(r), warranty: core.warrantyClass(r), progress: collections.progressOf(r.key), statusText: core.STATUS_RU[r.status] } } : { ok: false, error: "Запись не найдена" };
   });
   H("download", async ({ key }) => downloadResult(key));
   // файл скачан вручную со страницы источника: выбрать его на диске, программа проверит и разложит
@@ -1142,6 +1168,33 @@ function create(deps) {
     const res = await dialog.showOpenDialog(getWin ? getWin() : null, { title: `Выберите скачанный файл ${r.fileName}`, defaultPath: eapp.getPath("downloads"), properties: ["openFile"], filters: [{ name: "Архивы и образы", extensions: ["rar", "zip", "7z", "img", "bin", "iso", "tar", "gz"] }, { name: "Все файлы", extensions: ["*"] }] });
     if (res.canceled || !res.filePaths[0]) return { ok: false, error: "Файл не выбран" };
     return collections.download(r, { localFile: res.filePaths[0] });
+  });
+  // Прошивки по машинам: заводские и изменённые отдельно, готовые сверху
+  H("cars", ({ q } = {}) => {
+    const norm = (s) => String(s || "").replace(/\s*\(.*?\)\s*/g, " ").replace(/\s+/g, " ").trim();
+    const groups = new Map();
+    for (const r of results()) {
+      if (r.kind !== "file" || r.excluded || !r.package || !core.firmwareNeed(r).keep) continue;
+      if (core.firmwareNeed(r).category === "Программа для прошивки блоков" && !r.downloaded) continue;
+      const models = String(r.model || "").split(/;\s*/).map(norm).filter(Boolean);
+      for (const m of models.length ? models : ["модель не указана"]) {
+        const key = `${r.brand}|${m}`;
+        if (!groups.has(key)) groups.set(key, { brand: r.brand, model: m, items: [] });
+        groups.get(key).items.push(view(r));
+      }
+    }
+    let cars = [...groups.values()].map((g) => {
+      g.items.sort((a, b) => a.readiness.rank - b.readiness.rank);
+      const factory = g.items.filter((i) => i.warranty !== "modified");
+      const modified = g.items.filter((i) => i.warranty === "modified");
+      return { ...g, factory, modified, ready: g.items.filter((i) => i.readiness.level === "ready").length, total: g.items.length };
+    });
+    if (q) {
+      const s = String(q).toLowerCase();
+      cars = cars.filter((c) => `${c.brand} ${c.model}`.toLowerCase().includes(s));
+    }
+    cars.sort((a, b) => (b.ready > 0) - (a.ready > 0) || b.ready - a.ready || a.brand.localeCompare(b.brand));
+    return { ok: true, cars: cars.map(({ items, ...c }) => c) };
   });
   H("downloads", () => ({ ok: true, ...downloadsView(), lab: labBusy, freeGb: freeBytes() != null ? Math.round(freeBytes() / 1e8) / 10 : null, reserveGb: RESERVE_GB, archiveRoot: archiveRoot() }));
   // ───────────── архив прошивок на другом диске ─────────────

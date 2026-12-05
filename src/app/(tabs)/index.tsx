@@ -19,7 +19,7 @@ import { logEvent } from "../../liveLog";
 import { ConnectedFirmwares } from "../../ui/ConnectedFirmwares";
 import { ConnectedProblems } from "../../ui/ConnectedProblems";
 import { LiveMonitor } from "../../ui/LiveStatus";
-import { Radar, type Blip } from "../../ui/Radar";
+import { type Blip } from "../../ui/Radar";
 
 type Mode = "ble" | "serial" | "wifi";
 
@@ -248,16 +248,15 @@ export default function ConnectScreen() {
           <Muted>Настоящий адаптер не используется, в реальную машину ничего не записывается. Подходит, чтобы показать приложение.</Muted>
         </Card>
       ) : view === "real" && !ready ? (
-        <Muted>Реальный режим: ищу настоящие Wi‑Fi адаптеры OBD и магнитолы в вашей сети. Bluetooth и COM-порт добавляются кнопками под радаром.</Muted>
+        <Muted>Реальный режим: ищу настоящие Wi‑Fi адаптеры OBD и магнитолы в вашей сети. Bluetooth и COM-порт добавляются кнопками под списком.</Muted>
       ) : null}
 
       {!ready ? (
       <Card>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <H2>Радар</H2>
+        <View testID="device-list" style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+          <H2>Поиск устройств</H2>
           <Badge tone={radarScanning ? "accent" : "muted"} text={radarScanning ? "Поиск…" : `Найдено: ${blips.length}`} />
         </View>
-        <Radar blips={blips} scanning={radarScanning} paused={!focused} onPick={setSheet} />
         <Muted>{view === "demo" ? "🚗 виртуальные автомобили" : "📡 Wi‑Fi адаптеры OBD · 📺 магнитолы · 🔵 Bluetooth"}</Muted>
         {blips.length > 0 ? (
           <View style={{ gap: 6 }}>

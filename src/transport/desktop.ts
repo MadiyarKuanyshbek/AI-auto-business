@@ -22,7 +22,9 @@ export type DiscoveryItem = {
   key: string; carId: string | null; brand: string; model: string; year: string | null; firmwareType: string; firmwareName: string; fileName: string | null; fileFormat: string | null; fileSize: number | null;
   directUrl: string | null; sourceUrl: string; sourceDomain: string; trust: string; softwareVersion: string | null; status: string; flags: string[]; kind: string; downloaded: boolean; available: boolean; discoveredAt: number; region: string | null;
   labels?: string[]; publishedSha256?: string[]; sha256?: string | null; hashMatched?: boolean; progress?: { stage: string; done: number; total: number } | null; policy?: string | null; lastError?: string | null; tags?: string[];
+  readiness?: { level: "ready" | "checking" | "link" | "problem"; label: string; rank: number }; purpose?: string; warranty?: "official" | "modified" | "unknown";
 };
+export type DiscoveryCar = { brand: string; model: string; factory: DiscoveryItem[]; modified: DiscoveryItem[]; ready: number; total: number };
 export type DiscoveryRecord = DiscoveryItem & Record<string, unknown> & { statusText?: string; searchHistory: { at: number; provider: string; strategy: string; query: string }[]; report: Record<string, unknown> | null };
 export type DiscoveryBrandRow = { brand: string; zh: string | null; modelsInRegistry: number; modelsWithResults: number; sources: number; filesFound: number; downloaded: number; hashMatched: number; archiveValid: number; docs: number; pending: number; exhaustedModels: number };
 export type DiscoveryDownloads = { ok: boolean; queued: number; active: { key: string; fileName?: string; brand?: string; progress: { stage: string; done: number; total: number } | null }[]; waiting: { key: string; fileName?: string; brand?: string; size?: number; attempts: number; lastError: string | null }[]; failed: { key: string; fileName?: string; lastError?: string }[]; lab?: { key: string; fileName: string; stage: string; startedAt: number } | null };
@@ -125,6 +127,7 @@ export type DesktopBridge = {
     download(key: string): Promise<{ ok: boolean; error?: string; status?: string }>;
     sources(): Promise<{ ok: boolean; items: DiscoverySource[] }>;
     brands(): Promise<{ ok: boolean; rows: DiscoveryBrandRow[] }>;
+    cars(q?: string): Promise<{ ok: boolean; cars: DiscoveryCar[] }>;
     platform(key: string): Promise<DiscoveryPlatformInfo>;
     archiveInfo(): Promise<{ ok: boolean; root: string; custom: boolean }>;
     importLocal(key: string): Promise<{ ok: boolean; error?: string; status?: string }>;
@@ -192,6 +195,7 @@ export type DesktopBridge = {
     run(args: { op: "version" | "devices" | "connect" | "disconnect" | "packages" | "install" | "uninstall" | "reboot" | "locale" | "settings" | "props"; serial?: string; address?: string; pkg?: string }): Promise<{ ok: boolean; out: string }>;
     pickApk(): Promise<string | null>;
     setApkForTest(file: string): Promise<boolean>;
+    restoreApps(opts: { serial: string; vin?: string }): Promise<{ ok: boolean; error?: string; from?: string; installed?: string[]; failed?: string[] }>;
     snapshot(opts: { serial: string; vin?: string; withApps?: boolean }): Promise<{ ok: boolean; error?: string; file?: string; summary?: Record<string, string | null>; features?: Record<string, string[]>; packages?: number; userApps?: string[]; pulled?: string[] }>;
   };
   chooser: {

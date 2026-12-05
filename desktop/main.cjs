@@ -622,6 +622,23 @@ ipcMain.handle("adb:snapshot", async (_e, { serial, vin, withApps }) => {
   return { ok: true, file, summary, features, packages: packages.length, userApps: userApps.map((x) => x.pkg), pulled };
 });
 
+// Вернуть приложения из последнего снимка магнитолы (копии .apk, сделанные до работ). Ставятся по одному, «install -r».
+ipcMain.handle("adb:restore-apps", async (_e, { serial, vin }) => {
+  if (!SERIAL_RE.test(String(serial))) return { ok: false, error: "Некорректное устройство" };
+  const dir = snapshotDir(vin);
+  const appsDirs = fs.readdirSync(dir).filter((n) => /^apps-/.test(n)).sort().reverse();
+  if (!appsDirs.length) return { ok: false, error: "Нет сохранённых копий приложений: сначала сделайте снимок с копиями приложений" };
+  const src = path.join(dir, appsDirs[0]);
+  const apks = fs.readdirSync(src).filter((n) => /\.apk$/i.test(n));
+  const installed = [];
+  const failed = [];
+  for (const a of apks) {
+    const r = await runAdb(["-s", serial, "install", "-r", path.join(src, a)], 300000);
+    (r.ok ? installed : failed).push(a.replace(/\.apk$/i, ""));
+  }
+  return { ok: failed.length === 0, from: appsDirs[0], installed, failed };
+});
+
 ipcMain.handle("adb:pick-apk", async () => {
   const r = await dialog.showOpenDialog(win, { title: "Выберите приложение (.apk)", defaultPath: appsDir(), properties: ["openFile"], filters: [{ name: "Приложение Android", extensions: ["apk"] }] });
   if (r.canceled || !r.filePaths[0]) return null;

@@ -2,12 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { STATUS_RU, STATUS_TONE } from "../core/discoveryStatus";
 import { useStore } from "../storage/store";
-import { desktopBridge, type DiscoveryFilters, type DiscoveryItem, type DiscoveryQueue, type DiscoveryRecord, type DiscoverySource, type DiscoveryBrandRow, type DiscoveryDownloads, type DiscoveryPlatformInfo, type DiscoveryStatus } from "../transport/desktop";
+import { desktopBridge, type DiscoveryFilters, type DiscoveryItem, type DiscoveryQueue, type DiscoveryRecord, type DiscoverySource, type DiscoveryBrandRow, type DiscoveryCar, type DiscoveryDownloads, type DiscoveryPlatformInfo, type DiscoveryStatus } from "../transport/desktop";
 import { Badge, Body, Button, Card, Field, H2, Muted, Screen, colors } from "./kit";
 
-type Tab = "dash" | "queue" | "catalog" | "sources" | "export";
+type Tab = "dash" | "cars" | "queue" | "catalog" | "sources" | "export";
 const TABS: { id: Tab; label: string }[] = [
   { id: "dash", label: "Панель" },
+  { id: "cars", label: "Машины" },
   { id: "queue", label: "Очередь" },
   { id: "catalog", label: "Каталог" },
   { id: "sources", label: "Источники" },
@@ -16,6 +17,8 @@ const TABS: { id: Tab; label: string }[] = [
 
 const when = (t: number) => (t ? new Date(t).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
 const LABEL_TONE: Record<string, "good" | "warn" | "bad" | "muted"> = { BINARY_DOWNLOADED: "good", HASH_MATCHED: "good", ARCHIVE_VALID: "good", METADATA_EXTRACTED: "good", FILE_LINK_FOUND: "warn", SOURCE_ONLY: "muted", DOCUMENTATION_ONLY: "muted", INCOMPATIBLE: "bad", COMPATIBILITY_UNKNOWN: "warn", COMPATIBILITY_CONFIRMED: "good", HASH_CALCULATED: "good", OFFICIAL_SOURCE: "good", COMMUNITY_SOURCE: "muted", CORRUPTED: "bad", DUPLICATE: "muted", DISCOVERED: "muted", MALWARE_SCAN_CLEAN: "good", MALWARE_ISOLATED: "bad", MALWARE_ISOLATED_CLEANED_COPY: "warn", SUSPICIOUS_CONTENT: "warn", MALWARE_NOT_SCANNED: "warn" };
+const READY_COLOR: Record<string, string> = { ready: "#22C55E", checking: "#EAB308", link: "#64748B", problem: "#EF4444" };
+const READY_TONE: Record<string, "good" | "warn" | "bad" | "muted"> = { ready: "good", checking: "warn", link: "muted", problem: "bad" };
 const size = (n: number | null) => (n ? (n >= 1e9 ? `${(n / 1e9).toFixed(2)} ГБ` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} МБ` : `${Math.max(1, Math.round(n / 1e3))} КБ`) : "размер неизвестен");
 
 function Stat({ label, value, tone }: { label: string; value: number | string; tone?: string }) {
@@ -28,10 +31,13 @@ function Stat({ label, value, tone }: { label: string; value: number | string; t
 }
 
 /** Firmware Discovery: панель, очередь, каталог найденных файлов, источники и экспорт. Поиск идёт в фоне, независимо от этого окна. */
-export function DiscoveryPanel() {
+export function DiscoveryPanel({ initialTab }: { initialTab?: string } = {}) {
   const bridge = desktopBridge();
   const store = useStore();
-  const [tab, setTab] = useState<Tab>("dash");
+  const [tab, setTab] = useState<Tab>((["dash", "cars", "queue", "catalog", "sources", "export"].includes(String(initialTab)) ? initialTab : "dash") as Tab);
+  const [cars, setCars] = useState<DiscoveryCar[]>([]);
+  const [carQ, setCarQ] = useState("");
+  const [carOpen, setCarOpen] = useState<string | null>(null);
   const [moreFilters, setMoreFilters] = useState(false);
   const [st, setSt] = useState<DiscoveryStatus | null>(null);
   const [queue, setQueue] = useState<DiscoveryQueue | null>(null);
@@ -61,14 +67,15 @@ export function DiscoveryPanel() {
       setBrands((await bridge.discovery.brands()).rows);
       setDls(await bridge.discovery.downloads());
     }
+    if (tab === "cars") setCars((await bridge.discovery.cars(carQ)).cars);
     if (tab === "queue") setQueue(await bridge.discovery.queue());
     if (tab === "catalog") setItems(await bridge.discovery.list(filters));
     if (tab === "sources") setSources((await bridge.discovery.sources()).items);
-  }, [bridge, tab, filters]);
+  }, [bridge, tab, filters, carQ]);
 
   useEffect(() => {
     const first = setTimeout(() => void refresh(), 0);
-    const t = setInterval(() => void refresh(), 3000);
+    const t = setInterval(() => void refresh(), 5000);
     return () => {
       clearTimeout(first);
       clearInterval(t);
@@ -106,6 +113,10 @@ export function DiscoveryPanel() {
     const r = await bridge.discovery.detail(key);
     setOpen(r.ok && r.record ? r.record : null);
     setWiz(null);
+    // показать карточку сразу (она ниже списка)
+    setTimeout(() => {
+      if (typeof document !== "undefined") document.getElementById("disc-detail")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 150);
     setBackupOk(false);
     if (r.ok && r.record?.downloaded) {
       const w = await bridge.discovery.platform(key);
@@ -313,8 +324,50 @@ export function DiscoveryPanel() {
           </>
         ) : null}
 
-        {tab === "catalog" ? (
+        {tab === "catalog" || tab === "cars" ? (
           <>
+            {tab === "cars" ? (
+              <Card>
+                <H2>Прошивки по машинам</H2>
+                <Muted>Зелёным — готовые прошивки (скачаны, контрольная сумма и архив в порядке, вирусов нет, содержимое разобрано). Жёлтым — ещё проверяются, серым — пока только ссылка, красным — проблема. Нажмите на машину, затем на прошивку: откроется что внутри и мастер установки.</Muted>
+                <Field label="Поиск машины (марка или модель)" value={carQ} onChangeText={setCarQ} autoCapitalize="none" testID="disc-car-search" />
+              </Card>
+            ) : null}
+            {tab === "cars" ? cars.map((c) => {
+              const id = `${c.brand}|${c.model}`;
+              const isOpen = carOpen === id;
+              const row = (r: DiscoveryItem) => (
+                <Pressable key={r.key} testID="disc-car-item" onPress={() => void showDetail(r.key)} style={{ borderLeftWidth: 5, borderLeftColor: READY_COLOR[r.readiness?.level ?? "link"], backgroundColor: colors.cardAlt ?? colors.card, borderRadius: 10, padding: 10, gap: 3 }}>
+                  <View style={{ flexDirection: "row", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                    <Badge tone={READY_TONE[r.readiness?.level ?? "link"]} text={r.readiness?.label ?? "—"} />
+                    <Text style={{ color: colors.text, fontWeight: "800" }}>{r.purpose}</Text>
+                  </View>
+                  <Muted>{`${r.fileName}${r.softwareVersion ? ` · версия ${r.softwareVersion}` : ""} · ${size(r.fileSize)}`}</Muted>
+                  {r.tags?.length ? <Muted>{r.tags.filter((t) => /CarPlay|Android Auto|HiCar|установщик|Яндекс/.test(t)).join(" · ")}</Muted> : null}
+                </Pressable>
+              );
+              return (
+                <View key={id} style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: c.ready ? READY_COLOR.ready : colors.border, borderRadius: 12, padding: 12, gap: 8 }}>
+                  <Pressable testID="disc-car" onPress={() => setCarOpen(isOpen ? null : id)} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                    <Text style={{ fontSize: 20 }}>🚗</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: colors.text, fontWeight: "800", fontSize: 16 }}>{`${c.brand} ${c.model}`}</Text>
+                      <Muted>{`Готовых: ${c.ready} из ${c.total} · заводских ${c.factory.length}, изменённых ${c.modified.length}`}</Muted>
+                    </View>
+                    <Badge tone={c.ready ? "good" : "muted"} text={c.ready ? "Есть готовые" : "Пока не готово"} />
+                  </Pressable>
+                  {isOpen ? (
+                    <View style={{ gap: 8 }}>
+                      <Body style={{ fontWeight: "800" }}>Заводские (стандартные) прошивки</Body>
+                      {c.factory.length ? c.factory.map(row) : <Muted>Нет</Muted>}
+                      <Body style={{ fontWeight: "800" }}>Изменённые прошивки (не для машин на гарантии)</Body>
+                      {c.modified.length ? c.modified.map(row) : <Muted>Нет</Muted>}
+                    </View>
+                  ) : null}
+                </View>
+              );
+            }) : null}
+            {tab === "catalog" ? (
             <Card>
               <H2>Каталог найденного</H2>
               <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
@@ -338,11 +391,16 @@ export function DiscoveryPanel() {
                 </>
               ) : null}
               <Button title={filters.available ? "Показаны только доступные для загрузки" : "Только доступные для загрузки"} kind="ghost" onPress={() => setF({ available: !filters.available })} />
-              <Muted>{`Найдено записей: ${items?.total ?? 0}. Инструкции и страницы не попадают в каталог файлов.`}</Muted>
+              <Muted>{`Найдено записей: ${items?.total ?? 0}. Сверху готовые прошивки, затем проверяемые, ссылки и проблемные.`}</Muted>
             </Card>
-            {items?.items.map((r) => (
-              <Pressable key={r.key} testID="disc-row" onPress={() => void showDetail(r.key)} style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: open?.key === r.key ? colors.accent : colors.border, borderRadius: 12, padding: 12, gap: 4 }}>
-                <Body style={{ fontWeight: "800" }}>{r.fileName || r.firmwareName}</Body>
+            ) : null}
+            {tab === "catalog" ? items?.items.map((r) => (
+              <Pressable key={r.key} testID="disc-row" onPress={() => void showDetail(r.key)} style={{ backgroundColor: colors.card, borderWidth: 1, borderLeftWidth: 5, borderLeftColor: READY_COLOR[r.readiness?.level ?? "link"], borderColor: open?.key === r.key ? colors.accent : colors.border, borderRadius: 12, padding: 12, gap: 4 }}>
+                <View style={{ flexDirection: "row", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                  <Badge tone={READY_TONE[r.readiness?.level ?? "link"]} text={r.readiness?.label ?? "—"} />
+                  <Body style={{ fontWeight: "800" }}>{r.fileName || r.firmwareName}</Body>
+                </View>
+                {r.purpose ? <Muted>{`${r.purpose}${r.warranty === "modified" ? " · изменённая" : r.warranty === "official" ? " · заводская" : ""}`}</Muted> : null}
                 <Muted>{`${r.brand} ${r.model}${r.year ? ` · ${r.year}` : ""} · ${r.firmwareType}${r.softwareVersion ? ` · версия ${r.softwareVersion}` : ""} · ${size(r.fileSize)}`}</Muted>
                 <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
                   <Badge tone={STATUS_TONE[r.status] ?? "muted"} text={STATUS_RU[r.status] ?? r.status} />
@@ -361,9 +419,10 @@ export function DiscoveryPanel() {
                 {r.lastError ? <Muted>{`Последняя ошибка: ${r.lastError}`}</Muted> : null}
                 <Muted>{`Источник: ${r.sourceDomain}`}</Muted>
               </Pressable>
-            ))}
+            )) : null}
             {open ? (
               <Card>
+                <View nativeID="disc-detail" />
                 <H2>Карточка файла</H2>
                 <Body style={{ fontWeight: "800" }}>{(open.fileName as string) || open.firmwareName}</Body>
                 <Badge tone={STATUS_TONE[open.status] ?? "muted"} text={`${open.status}: ${open.statusText ?? ""}`} />
@@ -373,6 +432,17 @@ export function DiscoveryPanel() {
                 <Muted>{`SHA-256 (вычислен программой): ${(open.sha256 as string | null) ?? "файл не скачан"}`}</Muted>
                 <Muted>{`SHA-256 (опубликован независимо): ${((open.publishedSha256 as string[] | undefined) ?? []).join(", ") || "нет"}${open.hashMatched ? " · СОВПАЛ" : ((open.publishedSha256 as string[] | undefined) ?? []).length && open.downloaded ? " · НЕ СОВПАЛ" : ""}`}</Muted>
                 <Muted>{`Метки: ${(open.labels ?? []).join(", ")}`}</Muted>
+                {open.readiness ? <Badge tone={READY_TONE[open.readiness.level]} text={`${open.readiness.label}${open.purpose ? ` · ${open.purpose}` : ""}`} /> : null}
+                {(() => {
+                  const listing = ((open.report as { archive?: { listing?: string[]; entries?: number } } | null)?.archive?.listing ?? []).filter((x) => !/[\\/]$/.test(x));
+                  return listing.length ? (
+                    <View testID="disc-files-inside" style={{ gap: 2 }}>
+                      <Body style={{ fontWeight: "700" }}>{`Файлы внутри (${listing.length}${listing.length >= 400 ? "+" : ""}): что будет записано в блок`}</Body>
+                      {listing.slice(0, 40).map((x) => <Text key={x} style={{ color: colors.muted, fontFamily: "monospace", fontSize: 12 }}>{x}</Text>)}
+                      {listing.length > 40 ? <Muted>{`…и ещё ${listing.length - 40}`}</Muted> : null}
+                    </View>
+                  ) : null;
+                })()}
                 {open.lab ? (() => {
                   const lab = open.lab as { summary: Record<string, unknown>; tags: string[]; apps: string[]; partitions: { name: string; size: number }[] | null; images: { name: string; type: string; files: number; apps: number }[]; notes: string[] };
                   const s = lab.summary;

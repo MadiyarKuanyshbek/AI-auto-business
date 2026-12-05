@@ -1,6 +1,8 @@
+import { useLocalSearchParams } from "expo-router";
 import { DiscoveryPanel } from "../../../ui/DiscoveryPanel";
 
-/** Firmware Discovery: постоянный поиск, каталог найденных файлов, источники и экспорт. */
+/** Firmware Discovery: прошивки по машинам, постоянный поиск, каталог найденных файлов, источники и экспорт. */
 export default function DiscoveryScreen() {
-  return <DiscoveryPanel />;
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
+  return <DiscoveryPanel initialTab={tab} />;
 }

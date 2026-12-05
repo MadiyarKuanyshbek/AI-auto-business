@@ -74,6 +74,7 @@ contextBridge.exposeInMainWorld("autoflash", {
     download: (key) => ipcRenderer.invoke("discovery:download", { key }),
     sources: () => ipcRenderer.invoke("discovery:sources"),
     brands: () => ipcRenderer.invoke("discovery:brands"),
+    cars: (q) => ipcRenderer.invoke("discovery:cars", { q }),
     platform: (key) => ipcRenderer.invoke("discovery:platform", { key }),
     archiveInfo: () => ipcRenderer.invoke("discovery:archive-info"),
     consent: (opts) => ipcRenderer.invoke("discovery:consent", opts),
@@ -154,6 +155,7 @@ contextBridge.exposeInMainWorld("autoflash", {
     run: (args) => ipcRenderer.invoke("adb:run", args),
     pickApk: () => ipcRenderer.invoke("adb:pick-apk"),
     snapshot: (opts) => ipcRenderer.invoke("adb:snapshot", opts),
+    restoreApps: (opts) => ipcRenderer.invoke("adb:restore-apps", opts),
     setApkForTest: (file) => ipcRenderer.invoke("adb:set-apk-for-test", file),
   },
   chooser: {

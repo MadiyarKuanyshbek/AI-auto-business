@@ -306,6 +306,42 @@ function warrantyClass(rec) {
   return "unknown";
 }
 
+/**
+ * Готовность прошивки к работе:
+ *  ready    — «Готовая прошивка»: файл скачан, архив цел, контрольная сумма совпала (или опубликованной нет),
+ *             антивирус чист (или собрана чистая копия), лаборатория разобрала содержимое;
+ *  checking — «Проверяется»: скачан, но антивирус или лаборатория ещё не закончили;
+ *  link     — «Только ссылка»: файл ещё не скачан;
+ *  problem  — «Проблема»: повреждён, сумма не совпала, заражён без чистой копии.
+ */
+function readiness(rec) {
+  if (rec.corrupted || rec.hashMismatch || (rec.malware?.verdict === "malware" && !rec.treatment?.cleanedPath) || rec.archiveValidation === "invalid") return { level: "problem", label: "Проблема", rank: 3 };
+  if (!rec.downloaded) return { level: "link", label: rec.lastDownloadError ? "Не скачано (ошибка)" : "Только ссылка", rank: 2 };
+  const scanned = rec.malware && rec.malware.verdict !== "not-scanned";
+  const needsLab = /Head Unit|MCU/i.test(rec.firmwareType || "");
+  const labbed = !needsLab || !!rec.lab;
+  if (!scanned || !labbed) return { level: "checking", label: !scanned ? "Проверяется антивирусом" : "Разбирается лабораторией", rank: 1 };
+  return { level: "ready", label: "Готовая прошивка", rank: 0 };
+}
+
+const PURPOSE_RU = [
+  [/Head Unit.*модиф/i, "Изменённая прошивка магнитолы (система)"],
+  [/Head Unit/i, "Прошивка магнитолы (система)"],
+  [/MCU/i, "Прошивка контроллера магнитолы (MCU)"],
+  [/Voice/i, "Голосовой помощник"],
+  [/Navigation|Maps/i, "Навигация и карты"],
+  [/Language/i, "Русификация и языки"],
+  [/Partition image/i, "Образ раздела (загрузчик и т.п.)"],
+  [/Flash tool/i, "Программа для прошивки блоков"],
+];
+function purposeRu(rec) {
+  if (/backup|бэкап|резервн/i.test(rec.fileName || "")) return "Резервная копия системы";
+  const n = firmwareNeed(rec);
+  if (n.category === "Программа для прошивки блоков") return n.category;
+  const hit = PURPOSE_RU.find(([re]) => re.test(rec.firmwareType || ""));
+  return hit ? hit[1] : "Файл прошивки";
+}
+
 /** Метки для сортировки прошивок по результатам лаборатории (что в прошивке есть и что с ней можно делать). */
 function labTags(s) {
   if (!s) return [];
@@ -358,4 +394,4 @@ function robotsDisallows(text, pathname) {
   return false;
 }
 
-module.exports = { FILE_EXT, DOC_EXT, BLOCKED_EXT, STATUS, STATUS_RU, STAGE_ORDER, extOf, kindOfUrl, trustOf, strategiesFor, backoffMs, recheckDelayMs, normalizeUrl, isRelevant, firmwareTypeGuess, deriveStatus, extraFlags, strictLabels, isMediaOnly, isAppsOnly, firmwareNeed, labTags, warrantyClass, modelState, robotsDisallows };
+module.exports = { FILE_EXT, DOC_EXT, BLOCKED_EXT, STATUS, STATUS_RU, STAGE_ORDER, extOf, kindOfUrl, trustOf, strategiesFor, backoffMs, recheckDelayMs, normalizeUrl, isRelevant, firmwareTypeGuess, deriveStatus, extraFlags, strictLabels, isMediaOnly, isAppsOnly, firmwareNeed, labTags, warrantyClass, readiness, purposeRu, modelState, robotsDisallows };

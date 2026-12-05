@@ -5,7 +5,7 @@ import { configSummary } from "../../core/carConfig";
 import { buildMonitor } from "../../core/monitor";
 import { carLabel } from "../../core/shelves";
 import { useStore } from "../../storage/store";
-import { desktopBridge } from "../../transport/desktop";
+import { desktopBridge, type DiscoveryItem } from "../../transport/desktop";
 import { Badge, Body, Button, Card, Field, H1, H2, Muted, Screen, colors } from "../../ui/kit";
 import { MonitorGallery, useMonitorMedia } from "../../ui/MonitorGallery";
 import { useConnectedCar } from "../../ui/useCarShelves";
@@ -32,6 +32,21 @@ export default function MonitorTab() {
   const media = useMonitorMedia(car, mode, reload);
   const found = useMemo(() => (query.trim() ? searchCars(query, 6) : []), [query]);
   const hasKey = !!store.data.settings.searchKey;
+  const [fw, setFw] = useState<DiscoveryItem[]>([]);
+  // Готовые и проверяемые прошивки из каталога для выбранной машины (что они дают на экране)
+  useEffect(() => {
+    let alive = true;
+    if (!bridge?.discovery?.cars) return;
+    void bridge.discovery.cars(car.make).then((r) => {
+      if (!alive) return;
+      const want = car.model.toLowerCase().replace(/s+/g, "");
+      const items = (r.cars ?? []).filter((c) => c.model.toLowerCase().replace(/s+/g, "").includes(want) || want.includes(c.model.toLowerCase().replace(/s+/g, "")));
+      setFw(items.flatMap((c) => [...c.factory, ...c.modified]).filter((x) => x.readiness?.level === "ready" || x.readiness?.level === "checking").slice(0, 8));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [bridge, car.make, car.model]);
 
   useEffect(() => {
     rememberedCarId = carId;
@@ -55,6 +70,36 @@ export default function MonitorTab() {
     <Screen>
       <H1>Экран магнитолы</H1>
       <Muted>{`${carLabel(car)} · ${carYears(car)}${connected && connected.id === car.id ? " · подключена" : ""}`}</Muted>
+      <Field label="Поиск машины (марка или модель)" testID="monitor-search" value={query} onChangeText={setQuery} placeholder="например: Changan CS55 Plus, Haval, Golf" autoCapitalize="none" />
+      {found.map((c) => (
+        <Pressable
+          key={c.id}
+          testID={`monitor-car-${c.id}`}
+          onPress={() => {
+            setCarId(c.id);
+            setQuery("");
+          }}
+          style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: c.id === car.id ? colors.accent : colors.border, borderRadius: 12, padding: 12 }}
+        >
+          <Text style={{ color: colors.text, fontWeight: "800" }}>{carLabel(c)}</Text>
+          <Muted>{`Годы выпуска: ${carYears(c)}`}</Muted>
+        </Pressable>
+      ))}
+      {query.trim() && found.length === 0 ? <Muted>Такой машины нет в списке.</Muted> : null}
+      {connected && connected.id !== car.id ? <Button title={`Показать подключённую: ${carLabel(connected)}`} kind="ghost" onPress={() => setCarId(connected.id)} /> : null}
+
+      {fw.length ? (
+        <Card>
+          <H2>Готовые прошивки для этой машины: что появится на экране</H2>
+          {fw.map((x) => (
+            <View key={x.key} style={{ gap: 2, borderLeftWidth: 4, borderLeftColor: x.readiness?.level === "ready" ? "#22C55E" : "#EAB308", paddingLeft: 8 }}>
+              <Text style={{ color: colors.text, fontWeight: "800" }}>{`${x.purpose ?? "Прошивка"}${x.warranty === "modified" ? " (изменённая)" : x.warranty === "official" ? " (заводская)" : ""}`}</Text>
+              <Muted>{`${x.fileName}${x.softwareVersion ? ` · версия ${x.softwareVersion}` : ""} · ${x.readiness?.label ?? ""}`}</Muted>
+              {x.tags?.length ? <Muted>{x.tags.filter((t) => /CarPlay|Android Auto|HiCar|CarLife|установщик|Яндекс|браузер|русск/i.test(t)).join(" · ")}</Muted> : null}
+            </View>
+          ))}
+        </Card>
+      ) : null}
 
       {bridge ? (
         <MonitorGallery car={car} kind={mode} items={media.items} loading={media.loading} onRemoved={() => setReload((x) => x + 1)} />
@@ -96,24 +141,6 @@ export default function MonitorTab() {
         <Muted>{`Конфигурация: ${configSummary(config)}`}</Muted>
       </Card>
 
-      <H2>Выбрать машину</H2>
-      <Field label="Найти другую машину (марка или модель)" value={query} onChangeText={setQuery} placeholder="например: Changan CS55 Plus, Haval, Golf" autoCapitalize="none" />
-      {found.map((c) => (
-        <Pressable
-          key={c.id}
-          testID={`monitor-car-${c.id}`}
-          onPress={() => {
-            setCarId(c.id);
-            setQuery("");
-          }}
-          style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: c.id === car.id ? colors.accent : colors.border, borderRadius: 12, padding: 12 }}
-        >
-          <Text style={{ color: colors.text, fontWeight: "800" }}>{carLabel(c)}</Text>
-          <Muted>{`Годы выпуска: ${carYears(c)}`}</Muted>
-        </Pressable>
-      ))}
-      {query.trim() && found.length === 0 ? <Muted>Такой машины нет в списке.</Muted> : null}
-      {connected && connected.id !== car.id ? <Button title={`Показать подключённую: ${carLabel(connected)}`} kind="ghost" onPress={() => setCarId(connected.id)} /> : null}
     </Screen>
   );
 }

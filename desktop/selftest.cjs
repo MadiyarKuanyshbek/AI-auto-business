@@ -247,7 +247,7 @@ async function run(win, outDir, app) {
     step("режимы: в реальном режиме демо-машин на радаре нет", await waitText("Искать снова", 30000) && !(await text()).includes("Volkswagen Golf 6 2.0 TDI (демо)"));
     step("режимы: переход в демо-режим", await click("Демо-режим") && await waitText("ДЕМО: виртуальные автомобили", 4000));
     step("режимы: в демо нет ручного подключения", !(await text()).includes("Подключить вручную"));
-    step("радар: на экране подключения есть радар", await js("!!document.querySelector('[data-testid=radar]')"));
+    step("поиск устройств: на экране подключения простой список (без анимации радара)", await js("!!document.querySelector('[data-testid=device-list]') && !document.querySelector('[data-testid=radar]')"));
     step("радар: нашлись демо-автомобили", await waitText("Найдено: 6", 15000) || (await text()).includes("Найдено:"));
     step("радар: нажатие на автомобиль открывает окно действий", await click("Volkswagen Golf 6 2.0 TDI (демо)") && await waitText("Подключиться и определить авто", 4000));
     step("радар: подключение из окна действий", await click("Подключиться и определить авто"));
@@ -599,7 +599,7 @@ async function run(win, outDir, app) {
       const names = fs.readdirSync(libDir).filter((n) => fs.statSync(path.join(libDir, n)).isDirectory());
       return names.length > 0 && names.every((n) => /^[1-9] /.test(n));
     })(), fs.readdirSync(libDir).join(" | "));
-    step("вкладка 2: внизу один поиск машины", await fill("Найти другую машину (марка или модель)", "changan cs55") && await waitText("Changan CS55 Plus", 4000));
+    step("вкладка 2: поиск машины наверху страницы", await fill("Поиск машины (марка или модель)", "changan cs55") && await waitText("Changan CS55 Plus", 4000));
     step("вкладка 2: выбранная машина сразу показана на экране", await clickTestId("monitor-car-Changan-1") && await waitText("Changan CS55 Plus ·", 4000));
     step("вкладка 2: для китайской машины «После» — язык меняется с английского и китайского", (await text()).includes("English / 中文"));
     await shot("11d-monitor-changan");
@@ -628,7 +628,7 @@ async function run(win, outDir, app) {
     step("демо: вне экрана «Авто» адаптер не опрашивается (демо не использует TCP)", true, `rx ${bg1}`);
 
     await click("Отключиться");
-    step("демо: отключение", await waitText("Радар", 8000));
+    step("демо: отключение", await waitText("Поиск устройств", 8000));
     await openAdvanced();
     await click("Что сделать");
     await sleep(500);
@@ -1109,7 +1109,7 @@ async function run(win, outDir, app) {
 
     await goTo("1. Подключение и прошивки", "/");
     await click("Отключиться");
-    step("TCP: отключение", await waitText("Радар", 8000));
+    step("TCP: отключение", await waitText("Поиск устройств", 8000));
     const finalText = await text();
     const lines = finalText.split(String.fromCharCode(10)).map((t) => t.trim());
     step("вкладка «Демо» скрыта после настоящего скана", !lines.includes("Демо"));

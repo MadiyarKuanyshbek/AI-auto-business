@@ -136,6 +136,13 @@ export default function FilesSearch() {
           ))}
         </>
       ) : null}
+      {!query.trim() ? <Pressable testID="ready-firmware-link" onPress={() => router.push({ pathname: "/files/discovery", params: { tab: "cars" } })} style={{ backgroundColor: colors.card, borderWidth: 2, borderColor: colors.good, borderRadius: 12, padding: 14, flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <Text style={{ fontSize: 22 }}>✅</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: colors.good, fontWeight: "800", fontSize: 16 }}>Готовые прошивки по машинам</Text>
+            <Muted>Для каждой машины: заводские и изменённые прошивки, что в них внутри и установка с той же страницы</Muted>
+          </View>
+        </Pressable> : null}
       {!query.trim() ? <Pressable testID="discovery-link" onPress={() => router.push("/files/discovery")} style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.accent, borderRadius: 12, padding: 14, flexDirection: "row", alignItems: "center", gap: 10 }}>
           <Text style={{ fontSize: 22 }}>🛰️</Text>
           <View style={{ flex: 1 }}>

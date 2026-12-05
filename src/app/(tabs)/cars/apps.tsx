@@ -39,6 +39,19 @@ export default function AppsScreen() {
   const [libMessage, setLibMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [snap, setSnap] = useState<Awaited<ReturnType<NonNullable<ReturnType<typeof desktopBridge>>["adb"]["snapshot"]>> | null>(null);
   const [snapBusy, setSnapBusy] = useState(false);
+  const autoSnapped = useRef<string | null>(null);
+  // Как только магнитола подключена, приложение само снимает её «паспорт» и копии установленных приложений:
+  // это исходное состояние «до нас», к нему можно вернуться, если после работ что-то пойдёт не так.
+  useEffect(() => {
+    if (!bridge || !serial || autoSnapped.current === serial) return;
+    autoSnapped.current = serial;
+    setSnapBusy(true);
+    void bridge.adb.snapshot({ serial, vin: liveScan?.vin ?? "", withApps: true }).then((r) => {
+      setSnap(r);
+      setSnapBusy(false);
+      note(r.ok ? `Исходное состояние магнитолы сохранено (снимок и копии приложений: ${r.pulled?.length ?? 0})` : `Снимок магнитолы не получился: ${r.error}`);
+    });
+  }, [bridge, serial, liveScan?.vin]);
 
   const store = useStore();
   const carTitle = liveScan ? vehicleTitle(liveScan) : null;
@@ -415,6 +428,12 @@ export default function AppsScreen() {
               setSnap(r);
               setSnapBusy(false);
               note(r.ok ? `Снимок магнитолы сохранён: ${r.file}` : `Снимок не получился: ${r.error}`);
+            })()} />
+            <Button testID="adb-restore-apps" title="Вернуть приложения из снимка (как было до работ)" kind="ghost" loading={snapBusy} onPress={() => void (async () => {
+              setSnapBusy(true);
+              const r = await bridge.adb.restoreApps({ serial, vin: liveScan?.vin ?? "" });
+              setSnapBusy(false);
+              note(r.ok ? `Возвращены приложения из снимка ${r.from}: ${r.installed?.length ?? 0}` : `Возврат приложений: ${r.error ?? `не встали: ${(r.failed ?? []).join(", ")}`}`);
             })()} />
             <Button title="Снимок + копии установленных приложений (.apk)" kind="ghost" loading={snapBusy} onPress={() => void (async () => {
               setSnapBusy(true);

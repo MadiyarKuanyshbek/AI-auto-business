@@ -293,7 +293,8 @@ async function analyze(file, opts = {}) {
     const nested =
       entries.filter((e) => !e.folder && NESTED.test(e.path)).sort((a, b) => b.size - a.size)[0] ||
       entries.filter((e) => !e.folder && /\.(zip|7z|rar)$/i.test(e.path) && e.size > 100e6).sort((a, b) => b.size - a.size)[0];
-    if (nested && !entries.some((e) => SYSTEM_IMG.test(e.path) || PAYLOAD.test(e.path))) {
+    const looksLikeSystemFolder = entries.some((e) => /(^|[\\/])system[\\/](app|priv-app|framework)[\\/]/i.test(e.path));
+    if (nested && !looksLikeSystemFolder && !entries.some((e) => SYSTEM_IMG.test(e.path) || PAYLOAD.test(e.path))) {
       opts.onStage?.("nested");
       const inner = await extract(file, nested.path, path.join(work, "nested"));
       if (inner) {
@@ -334,6 +335,14 @@ async function analyze(file, opts = {}) {
       }
     }
     passport.texts = texts;
+    // Резервная копия системы в виде папок (system/build.prop, system/app/…): читаем свойства и список приложений
+    const propEntry = entries.find((e) => !e.folder && /(^|[\\/])build\.prop$/i.test(e.path) && e.size < 200000);
+    const folderApps = [...new Set(entries.map((e) => e.path.replace(/\\/g, "/")).map((p) => (p.match(/(?:^|\/)system\/(?:app|priv-app)\/([^/]+)(?:\/|$)/) || [])[1]).filter(Boolean))].sort();
+    if ((propEntry || folderApps.length) && !entries.some((x) => SYSTEM_IMG.test(x.path))) {
+      const t = propEntry ? await extract(source, propEntry.path, path.join(work, "bprop")) : null;
+      const props = t ? parseProps(fs.readFileSync(t, "utf8")) : {};
+      passport.images.push({ name: "папка system (резервная копия)", type: "folder", files: entries.length, apps: folderApps, props });
+    }
     // Образы ext4
     for (const e of entries.filter((x) => !x.folder && SYSTEM_IMG.test(x.path)).sort((a, b) => b.size - a.size).slice(0, 3)) {
       opts.onStage?.(`image ${path.basename(e.path)}`);

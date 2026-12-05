@@ -9,8 +9,10 @@ const gp = require("./ghpackage.cjs");
 const yd = require("./yadisk.cjs");
 const a7z = require("./archive7z.cjs");
 const malware = require("./malware.cjs");
+const disinfect = require("./disinfect.cjs");
 
 function create({ state, save, log, core, analyzeDeep, quarantineDir, root = __dirname }) {
+  // quarantineDir — папка «3 Проверка (карантин)»
   const dir = path.join(root, "collections");
   const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".json")) : [];
   const collections = files.map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")));
@@ -53,6 +55,16 @@ function create({ state, save, log, core, analyzeDeep, quarantineDir, root = __d
             firmwareName: p.title, directUrl: p.url, sourceUrl: p.sourcePage || c.sourcePage, sourceDomain: "disk.yandex.ru", publishedSha256: p.sha256 ? [p.sha256] : [], hashSource: p.sha256 ? "API публичных ссылок Яндекс Диска (disk.yandex.ru)" : null,
             description: p.description, collection: c.id, via: "yadisk", downloadPolicy: p.policy, firmwareType: p.firmwareType,
             package: { type: "yadisk", url: p.url, path: p.path ?? null, name: p.name, size: p.size ?? null },
+          };
+        } else if (c.type === "http") {
+          // прямые официальные файлы производителей (докачка по Range)
+          const key = `pkg|http|${p.url}`;
+          if (state.results[key]) continue;
+          o = {
+            key, brand: p.brand, model: p.model, region: p.region, softwareVersion: p.softwareVersion ?? null, fileName: p.name, bytes: p.size ?? null, firmwareName: p.title,
+            directUrl: p.url, sourceUrl: p.sourcePage, sourceDomain: new URL(p.url).hostname, trust: "official", publishedSha256: p.sha256 ? [p.sha256] : [], hashSource: p.sha256 ? p.hashSource : null,
+            description: p.description, collection: c.id, via: "http", downloadPolicy: p.policy || "free", firmwareType: p.firmwareType, publicationDate: p.lastModified || null,
+            package: { type: "http", url: p.url, name: p.name, size: p.size ?? null },
           };
         } else continue;
         const rec = (state.results[o.key] = baseRec(o));
@@ -102,6 +114,13 @@ function create({ state, save, log, core, analyzeDeep, quarantineDir, root = __d
         sha256 = r.sha256;
         published = r.published.length ? r.published : published;
         volumes = { count: r.parts, bytes: r.partsBytes };
+      } else if (rec.package.type === "http") {
+        const dest = path.join(outBase, rec.fileName.replace(/.[^.]+$/, ""));
+        const r = await yd.downloadDirect(rec.package.url, { name: rec.package.name, size: rec.package.size }, dest, (e) => Object.assign(prog, { stage: "download" }, e));
+        zipPath = r.path;
+        size = r.size;
+        sha256 = r.sha256;
+        md5 = r.md5;
       } else {
         // файл может лежать во вложенной папке публичной ссылки: тогда берём его по пути
         let f = null;
@@ -219,16 +238,24 @@ function create({ state, save, log, core, analyzeDeep, quarantineDir, root = __d
     const res = await malware.scan(rec.storedPath, rec.report?.archive?.listing || []);
     rec.malware = res;
     if (res.verdict === "malware") {
-      try {
-        fs.rmSync(rec.storedPath, { force: true });
-        const dir = path.dirname(rec.storedPath);
-        if (fs.existsSync(dir) && !fs.readdirSync(dir).length) fs.rmSync(dir, { recursive: true, force: true });
-      } catch {
-        // файл занят: удалится при следующей проверке
+      // Не удаляем: изолируем оригинал, находим заражённые компоненты, собираем исправленную копию
+      log("warn", `Найдена угроза в ${rec.fileName}: ${res.threats.join(", ")}. Изоляция и исправление…`);
+      const stage = active.get(rec.key);
+      const t = await disinfect.treat(rec.storedPath, {
+        format: rec.fileFormat,
+        isolationDir: path.join(quarantineDir(), "_Изолированные заражённые файлы"),
+        onStage: (s) => stage && Object.assign(stage, { stage: `disinfect-${s}` }),
+      });
+      rec.treatment = { ...t, at: Date.now() };
+      rec.isolatedPath = t.isolated;
+      if (t.cleanedPath) {
+        rec.storedPath = t.cleanedPath;
+        rec.cleanedSha256 = t.cleanedSha256;
+        log("info", `${rec.fileName}: исправленная копия без заражённых компонентов (${t.removedEntries.length} убрано), антивирус: ${t.cleanedVerdict}`);
+      } else {
+        rec.rejected = true;
+        log("warn", `${rec.fileName}: исправленную копию собрать не удалось (${t.notes.join("; ")}), оригинал изолирован`);
       }
-      rec.deletedAt = Date.now();
-      rec.rejected = true;
-      log("warn", `УДАЛЁН заражённый файл ${rec.fileName}: ${res.threats.join(", ")}`);
     }
     save();
     return res;

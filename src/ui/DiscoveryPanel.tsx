@@ -15,7 +15,7 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 const when = (t: number) => (t ? new Date(t).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
-const LABEL_TONE: Record<string, "good" | "warn" | "bad" | "muted"> = { BINARY_DOWNLOADED: "good", HASH_MATCHED: "good", ARCHIVE_VALID: "good", METADATA_EXTRACTED: "good", FILE_LINK_FOUND: "warn", SOURCE_ONLY: "muted", DOCUMENTATION_ONLY: "muted", INCOMPATIBLE: "bad", COMPATIBILITY_UNKNOWN: "warn", COMPATIBILITY_CONFIRMED: "good", HASH_CALCULATED: "good", OFFICIAL_SOURCE: "good", COMMUNITY_SOURCE: "muted", CORRUPTED: "bad", DUPLICATE: "muted", DISCOVERED: "muted", MALWARE_SCAN_CLEAN: "good", MALWARE_DETECTED_DELETED: "bad", SUSPICIOUS_CONTENT: "warn", MALWARE_NOT_SCANNED: "warn" };
+const LABEL_TONE: Record<string, "good" | "warn" | "bad" | "muted"> = { BINARY_DOWNLOADED: "good", HASH_MATCHED: "good", ARCHIVE_VALID: "good", METADATA_EXTRACTED: "good", FILE_LINK_FOUND: "warn", SOURCE_ONLY: "muted", DOCUMENTATION_ONLY: "muted", INCOMPATIBLE: "bad", COMPATIBILITY_UNKNOWN: "warn", COMPATIBILITY_CONFIRMED: "good", HASH_CALCULATED: "good", OFFICIAL_SOURCE: "good", COMMUNITY_SOURCE: "muted", CORRUPTED: "bad", DUPLICATE: "muted", DISCOVERED: "muted", MALWARE_SCAN_CLEAN: "good", MALWARE_ISOLATED: "bad", MALWARE_ISOLATED_CLEANED_COPY: "warn", SUSPICIOUS_CONTENT: "warn", MALWARE_NOT_SCANNED: "warn" };
 const size = (n: number | null) => (n ? (n >= 1e9 ? `${(n / 1e9).toFixed(2)} ГБ` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} МБ` : `${Math.max(1, Math.round(n / 1e3))} КБ`) : "размер неизвестен");
 
 function Stat({ label, value, tone }: { label: string; value: number | string; tone?: string }) {

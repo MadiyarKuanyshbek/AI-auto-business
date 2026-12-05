@@ -112,7 +112,8 @@ describe("проверка на вирусы и сбор ссылок", () => {
   });
   it("метки антивируса: чисто, удалён заражённый, подозрительно", () => {
     expect(core.strictLabels({ kind: "file", downloaded: true, malware: { verdict: "clean" } })).toContain("MALWARE_SCAN_CLEAN");
-    expect(core.strictLabels({ kind: "file", downloaded: true, malware: { verdict: "malware" } })).toContain("MALWARE_DETECTED_DELETED");
+    expect(core.strictLabels({ kind: "file", downloaded: true, malware: { verdict: "malware" } })).toContain("MALWARE_ISOLATED");
+    expect(core.strictLabels({ kind: "file", downloaded: true, malware: { verdict: "malware" }, treatment: { cleanedPath: "x.cleaned.zip" } })).toContain("MALWARE_ISOLATED_CLEANED_COPY");
     expect(core.strictLabels({ kind: "file", downloaded: true, malware: { verdict: "suspicious" } })).toContain("SUSPICIOUS_CONTENT");
   });
   it("сбор ссылок: страницы сообществ, марка из заголовка drive2, тип и платность файла", () => {

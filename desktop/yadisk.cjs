@@ -31,6 +31,39 @@ async function href(publicUrl, filePath) {
   return j.href;
 }
 
+/** Прямой файл по https с докачкой (официальные серверы производителей). */
+async function downloadDirect(url, file, destDir, onProgress, signal) {
+  fs.mkdirSync(destDir, { recursive: true });
+  const dest = path.join(destDir, file.name);
+  let have = fs.existsSync(dest) ? fs.statSync(dest).size : 0;
+  if (file.size && have > file.size) {
+    fs.rmSync(dest, { force: true });
+    have = 0;
+  }
+  if (!file.size || have < file.size) {
+    const res = await fetch(url, { headers: { "User-Agent": UA, ...(have ? { Range: `bytes=${have}-` } : {}) }, redirect: "follow", signal });
+    if (!(res.status === 200 || res.status === 206) || !res.body) throw new Error(`сервер ответил ${res.status}`);
+    if (String(res.headers.get("content-type") || "").includes("text/html")) throw new Error("вместо файла отдаётся веб-страница");
+    const append = have > 0 && res.status === 206;
+    if (!append) have = 0;
+    const total = file.size || have + Number(res.headers.get("content-length") || 0);
+    const ws = fs.createWriteStream(dest, { flags: append ? "a" : "w" });
+    let done = have;
+    for await (const chunk of res.body) {
+      done += chunk.length;
+      if (!ws.write(chunk)) await new Promise((r) => ws.once("drain", r));
+      onProgress?.({ done, total });
+    }
+    await new Promise((r) => ws.end(r));
+  }
+  const size = fs.statSync(dest).size;
+  if (file.size && size !== file.size) throw new Error(`размер ${size}, ожидалось ${file.size}`);
+  const sha = crypto.createHash("sha256");
+  const md5 = crypto.createHash("md5");
+  await new Promise((resolve, reject) => fs.createReadStream(dest).on("data", (c) => (sha.update(c), md5.update(c))).on("end", resolve).on("error", reject));
+  return { path: dest, size, sha256: sha.digest("hex"), md5: md5.digest("hex") };
+}
+
 /** Скачать файл с докачкой. Возвращает {path,size,sha256,md5}. Сверка с опубликованными значениями — на вызывающем. */
 async function downloadFile(publicUrl, file, destDir, onProgress, signal) {
   fs.mkdirSync(destDir, { recursive: true });
@@ -63,4 +96,4 @@ async function downloadFile(publicUrl, file, destDir, onProgress, signal) {
   return { path: dest, size, sha256: sha.digest("hex"), md5: md5.digest("hex") };
 }
 
-module.exports = { meta, listFiles, downloadFile };
+module.exports = { meta, listFiles, downloadFile, downloadDirect };

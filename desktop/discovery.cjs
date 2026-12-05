@@ -678,15 +678,16 @@ function create(deps) {
   // ───────────── лаборатория: разбор каждой скачанной прошивки ГУ (по одной, в фоне) ─────────────
   let labBusy = null;
   const LAB_TYPES = /Head Unit|MCU/i;
+  const LAB_VERSION = 2; // повышается при улучшении разбора: старые паспорта пересчитываются
   async function labTick() {
     if (SELFTEST || labBusy) return;
-    const rec = results().find((r) => r.downloaded && !r.excluded && r.storedPath && fs.existsSync(r.storedPath) && LAB_TYPES.test(r.firmwareType || "") && !r.lab && !(r.labError && r.labTries >= 2));
+    const rec = results().find((r) => r.downloaded && !r.excluded && r.storedPath && fs.existsSync(r.storedPath) && LAB_TYPES.test(r.firmwareType || "") && (!r.lab || (r.lab.version || 1) < LAB_VERSION) && !(r.labError && r.labTries >= 2));
     if (!rec) return;
     labBusy = { key: rec.key, fileName: rec.fileName, stage: "start", startedAt: Date.now() };
     try {
       const p = await fwlab.analyze(rec.storedPath, { onStage: (s) => (labBusy.stage = s) });
       const apps = [...new Set(p.images.flatMap((i) => i.apps || []))].sort();
-      rec.lab = { at: Date.now(), summary: p.summary, images: p.images.map((i) => ({ name: i.name, type: i.type, files: i.files, apps: (i.apps || []).length })), apps: apps.slice(0, 400), partitions: p.payload?.parts || null, texts: p.texts, notes: p.notes, tags: core.labTags(p.summary) };
+      rec.lab = { version: LAB_VERSION, at: Date.now(), summary: p.summary, images: p.images.map((i) => ({ name: i.name, type: i.type, files: i.files, apps: (i.apps || []).length })), apps: apps.slice(0, 400), partitions: p.payload?.parts || null, texts: p.texts, notes: p.notes, tags: core.labTags(p.summary) };
       if (p.summary.android && !rec.softwareVersion) rec.softwareVersion = p.summary.buildId;
       if (p.summary.platform) rec.chipset = rec.chipset || p.summary.platform;
       if (p.summary.supplier) rec.infotainmentManufacturer = p.summary.supplier;

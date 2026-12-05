@@ -13,7 +13,7 @@ const os = require("node:os");
 const path = require("node:path");
 const gp = require("./ghpackage.cjs");
 
-const SYSTEM_IMG = /(^|[\\/])(system(_a)?|vendor(_a)?|product(_a)?)(\.ext4)?\.img$/i;
+const SYSTEM_IMG = /(^|[\\/])(system(_a|_la)?|vendor(_a|_la)?|product(_a)?)(\.ext4)?\.img(\.sparse)?$/i;
 const NESTED = /(^|[\\/])(update|soc|system|os|hu_?os|full|ota)[\w.-]*\.(zip|7z|rar)$/i;
 const PAYLOAD = /(^|[\\/])payload\.bin$/i;
 
@@ -39,18 +39,21 @@ function run(args) {
 
 async function list(file) {
   const r = await run(["l", "-slt", "-p-", file]);
+  // До строки «----------» идут описания архива (для sparse-образа их два: Sparse → Ext), после — записи
+  const lines = r.out.split(/\r?\n/);
+  const sep = lines.findIndex((x) => /^-{8,}$/.test(x.trim()));
+  const headerTypes = lines.slice(0, sep < 0 ? lines.length : sep).filter((x) => x.startsWith("Type = ")).map((x) => x.slice(7));
   const out = [];
   let cur = null;
-  for (const l of r.out.split(/\r?\n/)) {
+  for (const l of sep < 0 ? [] : lines.slice(sep + 1)) {
     if (l.startsWith("Path = ")) {
       cur = { path: l.slice(7), size: 0, folder: false };
       out.push(cur);
     } else if (cur && l.startsWith("Size = ")) cur.size = Number(l.slice(7)) || 0;
     else if (cur && l.startsWith("Folder = ")) cur.folder = l.slice(9) === "+";
-    else if (cur && l.startsWith("Type = ")) cur.type = l.slice(7);
   }
-  const type = out[0]?.type || null;
-  return { type, entries: out.slice(1), ok: r.code === 0 || r.code === 1 };
+  const type = headerTypes[headerTypes.length - 1] || null;
+  return { type, chain: headerTypes, entries: out, ok: r.code === 0 || r.code === 1 };
 }
 
 async function extract(file, inner, dir) {
@@ -243,8 +246,9 @@ function parseProps(text) {
 
 /** Разбор одного образа ext4: build.prop и приложения. */
 async function inspectImage(img, work) {
-  const l = await list(img);
-  if (!l.type || !/ext/i.test(l.type)) return { type: l.type || "unknown" };
+  let l = await list(img);
+  // Android sparse-образ 7-Zip открывает насквозь (Sparse → Ext): в l.type уже тип файловой системы
+  if (!l.type || !/ext/i.test(l.type)) return { type: l.type || "unknown", chain: l.chain };
   const paths = l.entries.map((e) => e.path.replace(/\\/g, "/"));
   const apps = [...new Set(paths.filter((p) => /^(system\/)?(app|priv-app)\/[^/]+$/.test(p)).map((p) => p.split("/").pop()))].sort();
   let props = {};
@@ -275,7 +279,10 @@ async function analyze(file, opts = {}) {
     let source = file;
     let entries = top.entries;
     // вложенный пакет (update.zip / soc.zip): распаковываем один уровень во временную папку
-    const nested = entries.filter((e) => !e.folder && NESTED.test(e.path)).sort((a, b) => b.size - a.size)[0];
+    // вложенный пакет: по имени (update.zip, soc.zip…) или просто самый большой архив внутри (> 100 МБ)
+    const nested =
+      entries.filter((e) => !e.folder && NESTED.test(e.path)).sort((a, b) => b.size - a.size)[0] ||
+      entries.filter((e) => !e.folder && /\.(zip|7z|rar)$/i.test(e.path) && e.size > 100e6).sort((a, b) => b.size - a.size)[0];
     if (nested && !entries.some((e) => SYSTEM_IMG.test(e.path) || PAYLOAD.test(e.path))) {
       opts.onStage?.("nested");
       const inner = await extract(file, nested.path, path.join(work, "nested"));

@@ -704,12 +704,13 @@ function create(deps) {
   const LAB_VERSION = 2; // повышается при улучшении разбора: старые паспорта пересчитываются
   async function labTick() {
     if (SELFTEST || labBusy) return;
-    const rec = results().find((r) => r.downloaded && !r.excluded && r.storedPath && fs.existsSync(r.storedPath) && LAB_TYPES.test(r.firmwareType || "") && (!r.lab || (r.lab.version || 1) < LAB_VERSION) && !(r.labError && r.labTries >= 2));
+    const rec = results().find((r) => r.downloaded && !r.excluded && r.storedPath && fs.existsSync(r.storedPath) && LAB_TYPES.test(r.firmwareType || "") && core.firmwareNeed(r).category !== "Программа для прошивки блоков" && (!r.lab || (r.lab.version || 1) < LAB_VERSION || (!r.lab.summary?.android && (r.labRetries || 0) < 1)) && !(r.labError && r.labTries >= 2));
     if (!rec) return;
     labBusy = { key: rec.key, fileName: rec.fileName, stage: "start", startedAt: Date.now() };
     try {
       const p = await fwlab.analyze(rec.storedPath, { onStage: (s) => (labBusy.stage = s) });
       const apps = [...new Set(p.images.flatMap((i) => i.apps || []))].sort();
+      if (rec.lab && !rec.lab.summary?.android) rec.labRetries = (rec.labRetries || 0) + 1;
       rec.lab = { version: LAB_VERSION, at: Date.now(), summary: p.summary, images: p.images.map((i) => ({ name: i.name, type: i.type, files: i.files, apps: (i.apps || []).length })), apps: apps.slice(0, 400), partitions: p.payload?.parts || null, texts: p.texts, notes: p.notes, tags: core.labTags(p.summary) };
       if (p.summary.android && !rec.softwareVersion) rec.softwareVersion = p.summary.buildId;
       if (p.summary.platform) rec.chipset = rec.chipset || p.summary.platform;
@@ -867,6 +868,7 @@ function create(deps) {
     for (const r of Object.values(state.results)) if (r.package && r.downloaded && ["rar", "7z"].includes(r.fileFormat) && r.archiveValidation !== "valid") await collections.reverifyArchive(r).catch(() => null);
     // уборка: всё скачанное, что не нужно для работы с прошивками, — в Корзину; из очереди убираем ненужное
     dl().queue = dl().queue.filter((k) => state.results[k] && core.firmwareNeed(state.results[k]).keep && (state.settings.downloadAllBrands || isChineseBrand(state.results[k].brand)));
+    for (const r of Object.values(state.results)) if (r.package && r.excluded) collections.restoreIfNeeded(r);
     for (const r of Object.values(state.results)) if (r.package && r.downloaded && !r.excluded) await collections.excludeIfNotNeeded(r).catch(() => null);
     // файлы, скачанные поиском напрямую (не из коллекций), которые не являются прошивками: убрать из «Центра проверки»
     for (const r of Object.values(state.results)) {

@@ -276,6 +276,16 @@ async function analyze(file, opts = {}) {
     opts.onStage?.("list");
     let top = await list(file);
     passport.layers.push({ file: path.basename(file), type: top.type, entries: top.entries.length });
+    if (!top.type || !top.entries.length) {
+      // закрытый контейнер производителя: показываем заголовок (часто в нём код модели/блока)
+      const fd = fs.openSync(file, "r");
+      const head = Buffer.alloc(128);
+      fs.readSync(fd, head, 0, 128, 0);
+      fs.closeSync(fd);
+      const ascii = head.toString("latin1").replace(/[^\x20-\x7e]+/g, " ").trim();
+      passport.container = { magic: head.subarray(0, 4).toString("hex"), text: ascii.slice(0, 80) };
+      passport.notes.push(`Закрытый формат пакета производителя (сигнатура ${passport.container.magic}${ascii ? `, в заголовке: «${ascii.slice(0, 40)}»` : ""}): содержимое не раскрывается, установка только штатным обновлением блока`);
+    }
     let source = file;
     let entries = top.entries;
     // вложенный пакет (update.zip / soc.zip): распаковываем один уровень во временную папку

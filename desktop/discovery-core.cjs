@@ -284,6 +284,9 @@ function firmwareNeed(rec) {
   // «Прошивка ГУ» по имени, но внутри нет ни одного образа/пакета прошивки, а есть приложения и программы для ПК —
   // это набор для установки приложений/взлома, а не прошивка
   const FW_MARKERS = /(^|[\\/])(payload\.bin|update\.zip|updatefull\.zip|incallupgrade|chery_update|bydupdatepackage)|\.(img|img\.sparse|bin|xcd|upd|pkg|ota|mbn|elf|iso|sparse)$|_scatter\.txt$|(^|[\\/])(soc|mcu|dsp|vr|gps)\.zip$/i;
+  // Резервная копия системы (папка system/ с build.prop, framework, priv-app) — это копия прошивки, её храним
+  const SYSTEM_BACKUP = /(^|[\\/])(build\.prop|framework[\\/]|priv-app[\\/]|vendor[\\/]build\.prop)/i;
+  if (/backup|бэкап|резервн|dump|дамп/i.test(name) || listing.some((p) => SYSTEM_BACKUP.test(p))) return { keep: true, category: "Резервная копия системы" };
   if (/Head Unit/i.test(rec.firmwareType || "") && listing.length && !listing.some((p) => FW_MARKERS.test(p)) && listing.some((p) => /\.(apk|exe|msi|bat)$/i.test(p))) {
     return { keep: false, category: "Набор приложений и утилит", reason: "внутри нет образов прошивки — только приложения и программы для ПК" };
   }

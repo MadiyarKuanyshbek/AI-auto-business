@@ -327,7 +327,7 @@ function create({ state, save, log, core, analyzeDeep, quarantineDir, trash, arc
     if (need.keep && !forcedReason) return false;
     await toTrash(rec.storedPath);
     if (rec.isolatedPath) await toTrash(rec.isolatedPath);
-    rec.excluded = { reason: forcedReason || need.reason || "не прошивка", category: need.category, at: Date.now() };
+    rec.excluded = { reason: forcedReason || need.reason || "не прошивка", category: need.category, at: Date.now(), path: rec.storedPath };
     rec.storedPath = null;
     log("info", `Убран (не нужен для прошивок): ${rec.fileName} — ${rec.excluded.reason}`);
     save();
@@ -404,7 +404,19 @@ function create({ state, save, log, core, analyzeDeep, quarantineDir, trash, arc
       active.delete(rec.key);
     }
   }
-  return { seed, download, progressOf, reverifyArchive, rescanMalware, addYadiskFiles, excludeIfNotNeeded, dedupe, collections };
+  /** Файл убран ошибочно (правило уточнили), а сам файл возвращён на место: снова в каталоге. */
+  function restoreIfNeeded(rec) {
+    if (!rec.excluded || !rec.downloaded || core.firmwareNeed(rec).keep !== true || /заражён/.test(rec.excluded.reason || "")) return false;
+    const expected = rec.excluded.path || path.join(baseDir(), rec.brand === "BYD" ? "BYD" : rec.brand, rec.fileName.replace(/\.[^.]+$/, ""), rec.fileName);
+    if (!fs.existsSync(expected)) return false;
+    rec.storedPath = expected;
+    rec.excluded = null;
+    log("info", `Возвращён в каталог: ${rec.fileName}`);
+    save();
+    return true;
+  }
+
+  return { seed, download, progressOf, reverifyArchive, rescanMalware, addYadiskFiles, excludeIfNotNeeded, dedupe, restoreIfNeeded, collections };
 }
 
 module.exports = { create };

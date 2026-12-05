@@ -242,3 +242,10 @@ describe("Geely Emgrand SS11 (IHU718P)", () => {
     expect(core.firmwareNeed({ fileName: "UsbDk_1.0.22_x64.msi", firmwareType: "Flash tool" }).keep).toBe(true);
   });
 });
+
+describe("резервные копии систем и наборы утилит", () => {
+  it("копия системы сохраняется, набор приложений и утилит — нет", () => {
+    expect(core.firmwareNeed({ fileName: "backup system CS55plus.rar", firmwareType: "Head Unit / IVI OS", report: { archive: { listing: ["system/app/Launcher/Launcher.apk", "system/build.prop", "system/framework/framework.jar"] } } }).keep).toBe(true);
+    expect(core.firmwareNeed({ fileName: "SpecForBAICu5Plus.rar", firmwareType: "Head Unit / IVI OS", report: { archive: { listing: ["Spec/apk/AutoKit.apk", "Spec/PC/ch3.8/adb.exe", "Spec/PC/ch3.8/system/app/Total/Total.apk"] } } }).keep).toBe(false);
+  });
+});

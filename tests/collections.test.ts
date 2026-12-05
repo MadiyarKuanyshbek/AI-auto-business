@@ -176,3 +176,29 @@ describe("лаборатория прошивок", () => {
     expect(lab.parseProps("ro.build.tags=test-keys\n# comment\nro.product.brand=APTIV")).toEqual({ "ro.build.tags": "test-keys", "ro.product.brand": "APTIV" });
   });
 });
+
+describe("мастер установки и гарантия", () => {
+  const pf = require("../desktop/platforms.cjs");
+  const rec = (fileName: string, listing: string[]) => ({ fileName, report: { archive: { listing } } });
+  it("платформа определяется по содержимому пакета", () => {
+    expect(pf.detect(rec("tank4006.zip", ["CHWM_V3/Image/GWM_V3_App_USB.bin", "system/system.img"])).id).toBe("gwm-v3");
+    expect(pf.detect(rec("v5.9.zip", ["IncallUpgrade/HuOs/update.zip", "IncallUpgrade/HuMcu/McuAppUpdate.img"])).id).toBe("changan-incall");
+    expect(pf.detect(rec("Di3.0_13.1.7.2211200.1_0.zip", ["update.zip", "mcu_13_2_1.xcd"])).id).toBe("byd-dilink");
+    expect(pf.detect(rec("G7PH_T22_INT_SOP4_FULL_4490_240326_R.zip", ["soc.zip", "mcu.zip", "dsp.zip"])).id).toBe("exeed-rx-t22");
+    expect(pf.detect(rec("chery_update.rar", ["chery_update/9la_m36t2i_update_dmc_703000641AA_008151-008151.zip"])).id).toBe("exeed-dmc");
+    expect(pf.detect(rec("random.zip", ["a.txt"]))).toBeNull();
+  });
+  it("флешка проверяется по файловой системе, объёму и месту", () => {
+    const gwm = pf.PLATFORMS.find((p: { id: string }) => p.id === "gwm-v3");
+    expect(pf.checkDrive(gwm, { fs: "NTFS", size: 16e9, free: 15e9 }, 5e9)[0]).toMatch(/FAT32/);
+    expect(pf.checkDrive(gwm, { fs: "FAT32", size: 64e9, free: 60e9 }, 5e9)[0]).toMatch(/Объём/);
+    expect(pf.checkDrive(gwm, { fs: "FAT32", size: 16e9, free: 2e9 }, 5e9)[0]).toMatch(/Мало места/);
+    expect(pf.checkDrive(gwm, { fs: "FAT32", size: 16e9, free: 15e9 }, 5e9)).toEqual([]);
+  });
+  it("для машин на гарантии: заводские прошивки отличаются от изменённых", () => {
+    expect(core.warrantyClass({ fileName: "tank4006.zip", firmwareName: "TANK 300 сток (заводская) 4006" })).toBe("official");
+    expect(core.warrantyClass({ fileName: "tank_4006_v.1.0.0.zip", firmwareName: "TANK 300 «Бесплатная» сторонняя 4006 v1.0.0" })).toBe("modified");
+    expect(core.warrantyClass({ fileName: "G7PH_T22_INT_SOP4_FULL_4490_240326_R.zip" })).toBe("official");
+    expect(core.warrantyClass({ fileName: "ChanganModRU 2.2.rar" })).toBe("modified");
+  });
+});

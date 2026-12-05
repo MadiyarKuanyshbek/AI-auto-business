@@ -37,6 +37,8 @@ export default function AppsScreen() {
   const [usbBusy, setUsbBusy] = useState(false);
   const [usbMessage, setUsbMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [libMessage, setLibMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [snap, setSnap] = useState<Awaited<ReturnType<NonNullable<ReturnType<typeof desktopBridge>>["adb"]["snapshot"]>> | null>(null);
+  const [snapBusy, setSnapBusy] = useState(false);
 
   const store = useStore();
   const carTitle = liveScan ? vehicleTitle(liveScan) : null;
@@ -402,6 +404,37 @@ export default function AppsScreen() {
             <Muted>Выберите файл приложения на ноутбуке и нажмите «Установить». Берите приложения только у разработчика или в официальном магазине.</Muted>
             <Button title={apk ? `Файл: ${apk}` : "Выбрать файл .apk"} kind="ghost" onPress={() => void pick()} />
             <Button title="Установить на магнитолу" disabled={busy || !apk} onPress={() => void install()} />
+          </Card>
+
+          <Card>
+            <Body style={{ fontWeight: "700" }}>Снимок магнитолы (паспорт и копия приложений)</Body>
+            <Muted>Только чтение: версия системы, производитель блока, платформа, подпись, все пакеты с версиями, разделы. Файл сохраняется в «4 Копии прошивок блоков» по VIN — пригодится для возврата к исходному состоянию и для подбора прошивки.</Muted>
+            <Button testID="adb-snapshot" title="Сделать снимок" loading={snapBusy} onPress={() => void (async () => {
+              setSnapBusy(true);
+              const r = await bridge.adb.snapshot({ serial, vin: liveScan?.vin ?? "", withApps: false });
+              setSnap(r);
+              setSnapBusy(false);
+              note(r.ok ? `Снимок магнитолы сохранён: ${r.file}` : `Снимок не получился: ${r.error}`);
+            })()} />
+            <Button title="Снимок + копии установленных приложений (.apk)" kind="ghost" loading={snapBusy} onPress={() => void (async () => {
+              setSnapBusy(true);
+              const r = await bridge.adb.snapshot({ serial, vin: liveScan?.vin ?? "", withApps: true });
+              setSnap(r);
+              setSnapBusy(false);
+              note(r.ok ? `Снимок и копии приложений (${r.pulled?.length ?? 0}) сохранены` : `Снимок не получился: ${r.error}`);
+            })()} />
+            {snap?.ok && snap.summary ? (
+              <View style={{ gap: 3 }}>
+                <Muted>{`Android ${snap.summary.android ?? "?"} · ${snap.summary.supplier ?? "производитель ?"} · модель ${snap.summary.model ?? "—"} · платформа ${snap.summary.platform ?? "—"}`}</Muted>
+                <Muted>{`Сборка ${snap.summary.buildId ?? "—"} · подпись ${snap.summary.signing ?? "—"} · проверка загрузки ${snap.summary.verifiedBoot ?? "—"}`}</Muted>
+                <Body style={{ fontWeight: "700" }}>Что можно сделать с этой магнитолой</Body>
+                <Muted>{snap.features?.carplay?.length ? "• CarPlay есть в системе" : "• CarPlay в системе нет: только внешний адаптер (CarbitLink/Carlinkit) — программно не добавляется (нужен чип Apple)"}</Muted>
+                <Muted>{snap.features?.androidAuto?.length ? "• Android Auto есть в системе" : "• Android Auto нет: Headunit Reloaded (если ставятся приложения) или адаптер"}</Muted>
+                <Muted>{snap.features?.installer?.length ? "• Установщик приложений есть: карты и программы ставятся без перепрошивки (обратимо, гарантию не затрагивает)" : "• Установщика приложений нет: программы только через ADB или прошивку"}</Muted>
+                <Muted>{snap.summary.signing === "test-keys" ? "• Подпись test-keys: модифицированные прошивки для этой платформы возможны (не для машин на гарантии)" : "• Заводская подпись: изменённая система может не загрузиться — только официальные прошивки"}</Muted>
+                <Muted>{`Пакетов: ${snap.packages}, установлено пользователем: ${snap.userApps?.length ?? 0}${snap.pulled?.length ? `, скопировано .apk: ${snap.pulled.length}` : ""}`}</Muted>
+              </View>
+            ) : null}
           </Card>
 
           <Card>

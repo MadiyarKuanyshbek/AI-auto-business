@@ -11,7 +11,8 @@ const a7z = require("./archive7z.cjs");
 const malware = require("./malware.cjs");
 const disinfect = require("./disinfect.cjs");
 
-function create({ state, save, log, core, analyzeDeep, quarantineDir, trash, root = __dirname }) {
+function create({ state, save, log, core, analyzeDeep, quarantineDir, trash, archiveDir, root = __dirname }) {
+  const baseDir = () => (archiveDir && archiveDir()) || quarantineDir();
   // quarantineDir — папка «3 Проверка (карантин)»
   const dir = path.join(root, "collections");
   const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".json")) : [];
@@ -97,7 +98,7 @@ function create({ state, save, log, core, analyzeDeep, quarantineDir, trash, roo
     const prog = { stage: "start", done: 0, total: rec.fileSize || 0 };
     active.set(rec.key, prog);
     rec.lastDownloadError = null;
-    const outBase = path.join(quarantineDir(), rec.brand === "BYD" ? "BYD" : rec.brand);
+    const outBase = path.join(baseDir(), rec.brand === "BYD" ? "BYD" : rec.brand);
     try {
       let zipPath;
       let size;
@@ -277,7 +278,7 @@ function create({ state, save, log, core, analyzeDeep, quarantineDir, trash, roo
       const stage = active.get(rec.key);
       const t = await disinfect.treat(rec.storedPath, {
         format: rec.fileFormat,
-        isolationDir: path.join(quarantineDir(), "_Изолированные заражённые файлы"),
+        isolationDir: path.join(baseDir(), "_Изолированные заражённые файлы"),
         onStage: (s) => stage && Object.assign(stage, { stage: `disinfect-${s}` }),
       });
       rec.treatment = { ...t, at: Date.now() };

@@ -286,6 +286,17 @@ function firmwareNeed(rec) {
   return { keep: !listing.length, category: rec.firmwareType || "Unknown", reason: listing.length ? "содержимое не похоже на прошивку" : undefined };
 }
 
+/**
+ * Класс прошивки для гарантии: official — заводская/дилерская версия; modified — изменённая сторонними авторами;
+ * unknown — происхождение не установлено. Для дилерских машин на гарантии разрешены только official.
+ */
+function warrantyClass(rec) {
+  const text = `${rec.fileName || ""} ${rec.firmwareName || ""} ${rec.firmwareType || ""} ${rec.description || ""}`.toLowerCase();
+  if (/модифицир|сторонн|premium|_max_|ultra|assist|lite|бесплатн|mod\b|modru|колодц|custom|кастом|hack/.test(text)) return "modified";
+  if (rec.trust === "official" || /сток|stock|заводск|официальн|дилерск|\bsop\d|_full_|di[345]\.\d|gwm_os|chery_update|incallupgrade|v5\.[79]\b/.test(text)) return "official";
+  return "unknown";
+}
+
 /** Метки для сортировки прошивок по результатам лаборатории (что в прошивке есть и что с ней можно делать). */
 function labTags(s) {
   if (!s) return [];
@@ -338,4 +349,4 @@ function robotsDisallows(text, pathname) {
   return false;
 }
 
-module.exports = { FILE_EXT, DOC_EXT, BLOCKED_EXT, STATUS, STATUS_RU, STAGE_ORDER, extOf, kindOfUrl, trustOf, strategiesFor, backoffMs, recheckDelayMs, normalizeUrl, isRelevant, firmwareTypeGuess, deriveStatus, extraFlags, strictLabels, isMediaOnly, isAppsOnly, firmwareNeed, labTags, modelState, robotsDisallows };
+module.exports = { FILE_EXT, DOC_EXT, BLOCKED_EXT, STATUS, STATUS_RU, STAGE_ORDER, extOf, kindOfUrl, trustOf, strategiesFor, backoffMs, recheckDelayMs, normalizeUrl, isRelevant, firmwareTypeGuess, deriveStatus, extraFlags, strictLabels, isMediaOnly, isAppsOnly, firmwareNeed, labTags, warrantyClass, modelState, robotsDisallows };

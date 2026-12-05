@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { STATUS_RU, STATUS_TONE } from "../core/discoveryStatus";
 import { useStore } from "../storage/store";
-import { desktopBridge, type DiscoveryFilters, type DiscoveryItem, type DiscoveryQueue, type DiscoveryRecord, type DiscoverySource, type DiscoveryBrandRow, type DiscoveryDownloads, type DiscoveryStatus } from "../transport/desktop";
+import { desktopBridge, type DiscoveryFilters, type DiscoveryItem, type DiscoveryQueue, type DiscoveryRecord, type DiscoverySource, type DiscoveryBrandRow, type DiscoveryDownloads, type DiscoveryPlatformInfo, type DiscoveryStatus } from "../transport/desktop";
 import { Badge, Body, Button, Card, Field, H2, Muted, Screen, colors } from "./kit";
 
 type Tab = "dash" | "queue" | "catalog" | "sources" | "export";
@@ -39,6 +39,10 @@ export function DiscoveryPanel() {
   const [sources, setSources] = useState<DiscoverySource[]>([]);
   const [brands, setBrands] = useState<DiscoveryBrandRow[]>([]);
   const [dls, setDls] = useState<DiscoveryDownloads | null>(null);
+  const [wiz, setWiz] = useState<DiscoveryPlatformInfo | null>(null);
+  const [drive, setDrive] = useState("");
+  const [dealerCar, setDealerCar] = useState(true);
+  const [backupOk, setBackupOk] = useState(false);
   const [filters, setFilters] = useState<DiscoveryFilters>({ kind: "file" });
   const [open, setOpen] = useState<DiscoveryRecord | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -101,6 +105,15 @@ export function DiscoveryPanel() {
   const showDetail = async (key: string) => {
     const r = await bridge.discovery.detail(key);
     setOpen(r.ok && r.record ? r.record : null);
+    setWiz(null);
+    setBackupOk(false);
+    if (r.ok && r.record?.downloaded) {
+      const w = await bridge.discovery.platform(key);
+      if (w.ok) {
+        setWiz(w);
+        if (w.drives[0]) setDrive(w.drives[0].letter);
+      }
+    }
   };
 
   return (
@@ -129,6 +142,12 @@ export function DiscoveryPanel() {
                   <Button testID="disc-dl-free" title="Скачать все бесплатные прошивки из каталога" loading={busy === "dlq"} onPress={() => void act("dlq", async () => {
                     const r = await bridge.discovery.enqueueDownloads({ scope: "free" });
                     setMsg({ ok: true, text: `В очередь добавлено файлов: ${r.added}. Загрузка идёт в фоне.` });
+                  })} />
+                </View>
+                <View style={{ flexGrow: 1 }}>
+                  <Button testID="disc-move-archive" title="Перенести архив прошивок на другой диск" kind="ghost" loading={busy === "arch"} onPress={() => void act("arch", async () => {
+                    const r = await bridge.discovery.moveArchive();
+                    setMsg(r.ok ? { ok: true, text: `Архив перенесён в ${r.root}: ${(r.moved ?? []).join(", ")}` } : { ok: false, text: r.error ?? "Не удалось перенести" });
                   })} />
                 </View>
                 {dls?.queued ? (
@@ -389,6 +408,39 @@ export function DiscoveryPanel() {
                     <Button title="Открыть источник" kind="ghost" onPress={() => void bridge.finder.openUrl(open.sourceUrl)} />
                   </View>
                 </View>
+                {wiz?.platform ? (
+                  <View testID="disc-wizard" style={{ gap: 6, paddingTop: 8, borderTopWidth: 1, borderColor: colors.border }}>
+                    <Body style={{ fontWeight: "800" }}>Мастер установки</Body>
+                    <Muted>{wiz.platform.name}</Muted>
+                    <Badge tone={wiz.warranty === "official" ? "good" : wiz.warranty === "modified" ? "bad" : "warn"} text={wiz.warranty === "official" ? "Заводская/дилерская прошивка: допустима для машин на гарантии" : wiz.warranty === "modified" ? "Изменённая прошивка: не для машин на гарантии" : "Происхождение не установлено: не для машин на гарантии"} />
+                    <Muted>{`Флешка: ${wiz.platform.fs.join(" или ")}${wiz.platform.sizeGb ? `, ${wiz.platform.sizeGb[0]}–${wiz.platform.sizeGb[1]} ГБ` : ""} · машина: ${wiz.platform.engine} · время: ${wiz.platform.duration}`}</Muted>
+                    {wiz.platform.steps.map((s, i) => <Muted key={i}>{`${i + 1}. ${s}`}</Muted>)}
+                    <Body style={{ fontWeight: "700" }}>Проверить до установки</Body>
+                    {wiz.platform.checks.map((s, i) => <Muted key={i}>{`• ${s}`}</Muted>)}
+                    <Muted>{`Гарантия: ${wiz.platform.warranty}`}</Muted>
+                    <Muted>{`Источник инструкции: ${wiz.platform.source}`}</Muted>
+                    <Body style={{ fontWeight: "700" }}>Подготовить флешку</Body>
+                    {wiz.drives.length ? (
+                      <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+                        {wiz.drives.map((d) => (
+                          <Pressable key={d.letter} testID={`disc-drive-${d.letter}`} onPress={() => setDrive(d.letter)} style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: drive === d.letter ? colors.accent : colors.border }}>
+                            <Text style={{ color: colors.text }}>{`${d.letter} ${d.label || ""} · ${d.fs} · ${(d.size / 1e9).toFixed(0)} ГБ (свободно ${(d.free / 1e9).toFixed(1)})`}</Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                    ) : <Muted>Флешка не найдена: вставьте её и откройте карточку заново.</Muted>}
+                    <Pressable testID="disc-dealer" onPress={() => setDealerCar((v) => !v)}><Text style={{ color: colors.text }}>{`${dealerCar ? "☑" : "☐"} Машина на гарантии у дилера (разрешить только заводские прошивки)`}</Text></Pressable>
+                    <Pressable testID="disc-backup-ok" onPress={() => setBackupOk((v) => !v)}><Text style={{ color: colors.text }}>{`${backupOk ? "☑" : "☐"} Текущая версия ПО блока записана/сфотографирована (для возврата к ней)`}</Text></Pressable>
+                    <Button testID="disc-consent" title="Сформировать согласие клиента (для печати)" kind="ghost" onPress={() => void act("consent", async () => {
+                      const r = await bridge.discovery.consent({ key: open.key, dealerCar });
+                      setMsg(r.ok ? { ok: true, text: `Согласие сохранено: ${r.file}` } : { ok: false, text: r.error ?? "Не удалось" });
+                    })} />
+                    <Button testID="disc-prepare-usb" title="Подготовить флешку" disabled={!drive} loading={busy === "usb"} onPress={() => void act("usb", async () => {
+                      const r = await bridge.discovery.prepareUsb({ key: open.key, drive, dealerCar, backupConfirmed: backupOk });
+                      setMsg(r.ok ? { ok: true, text: `Флешка ${drive} готова: ${(r.written ?? []).join(", ")}. Дальше — по шагам мастера в машине.` } : { ok: false, text: r.error ?? "Не удалось подготовить флешку" });
+                    })} />
+                  </View>
+                ) : open.downloaded ? <Muted>Мастер установки для этого вида пакета пока не описан.</Muted> : null}
               </Card>
             ) : null}
           </>

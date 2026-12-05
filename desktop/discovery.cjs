@@ -11,6 +11,7 @@ const exporter = require("./discovery-export.cjs");
 const collectionsModule = require("./collections.cjs");
 const harvest = require("./harvest.cjs");
 const fwlab = require("./fwlab.cjs");
+const platforms = require("./platforms.cjs");
 
 const { STATUS } = core;
 const MAX_PARALLEL = 2;
@@ -835,7 +836,7 @@ function create(deps) {
     save();
   }
   seedKnown();
-  const collections = collectionsModule.create({ state: new Proxy({}, { get: (_, k) => state[k], set: (_, k, v) => ((state[k] = v), true) }), save, log, core, analyzeDeep, quarantineDir, trash: shell && shell.trashItem ? (p) => shell.trashItem(p) : null });
+  const collections = collectionsModule.create({ state: new Proxy({}, { get: (_, k) => state[k], set: (_, k, v) => ((state[k] = v), true) }), save, log, core, analyzeDeep, quarantineDir, trash: shell && shell.trashItem ? (p) => shell.trashItem(p) : null, archiveDir: () => (state.settings.archiveRoot && fs.existsSync(state.settings.archiveRoot) ? state.settings.archiveRoot : null) });
   collections.seed();
   // RAR/7z, скачанные до проверки через 7-Zip: проверяем один раз в фоне
   setTimeout(async () => {
@@ -1106,6 +1107,111 @@ function create(deps) {
   });
   H("download", async ({ key }) => downloadResult(key));
   H("downloads", () => ({ ok: true, ...downloadsView(), lab: labBusy }));
+  // ───────────── архив прошивок на другом диске ─────────────
+  // Переносит скачанные прошивки (папки марок, изолированные файлы) в выбранную папку и запоминает её для новых загрузок.
+  H("archive-info", () => ({ ok: true, root: state.settings.archiveRoot || quarantineDir(), custom: !!state.settings.archiveRoot }));
+  H("move-archive", async ({ target }) => {
+    const { dialog } = require("electron");
+    let dest = target;
+    if (!dest) {
+      const r = await dialog.showOpenDialog(getWin ? getWin() : null, { title: "Папка для архива прошивок (например, внешний диск)", properties: ["openDirectory", "createDirectory"] });
+      if (r.canceled || !r.filePaths[0]) return { ok: false, error: "Папка не выбрана" };
+      dest = path.join(r.filePaths[0], "AutoFlash — архив прошивок");
+    }
+    const from = state.settings.archiveRoot || quarantineDir();
+    if (path.resolve(from) === path.resolve(dest)) return { ok: false, error: "Это та же папка" };
+    fs.mkdirSync(dest, { recursive: true });
+    if (dlActive.size) return { ok: false, error: "Дождитесь окончания текущих загрузок или очистите очередь" };
+    const moved = [];
+    const brandDirs = fs.readdirSync(from, { withFileTypes: true }).filter((e) => e.isDirectory() && !/^_autoflash/.test(e.name)).map((e) => e.name);
+    for (const n of brandDirs) {
+      const src = path.join(from, n);
+      const dst = path.join(dest, n);
+      try {
+        fs.renameSync(src, dst); // тот же диск — мгновенно
+      } catch {
+        fs.cpSync(src, dst, { recursive: true }); // другой диск — копия, затем удаление исходника
+        fs.rmSync(src, { recursive: true, force: true });
+      }
+      moved.push(n);
+    }
+    for (const r of Object.values(state.results)) {
+      for (const k of ["storedPath", "isolatedPath"]) if (r[k] && path.resolve(r[k]).startsWith(path.resolve(from) + path.sep)) r[k] = path.join(dest, path.relative(from, r[k]));
+    }
+    state.settings.archiveRoot = dest;
+    log("info", `Архив прошивок перенесён: ${dest} (${moved.join(", ")})`);
+    save();
+    return { ok: true, root: dest, moved };
+  });
+
+  // ───────────── мастер установки ─────────────
+  const publicPlatform = (p) => p && { id: p.id, name: p.name, fs: p.fs, sizeGb: p.sizeGb || null, engine: p.engine, duration: p.duration, steps: p.steps, checks: p.checks, warranty: p.warranty, source: p.source, layout: p.layout };
+  H("platform", async ({ key }) => {
+    const r = state.results[key];
+    if (!r) return { ok: false, error: "Запись не найдена" };
+    return { ok: true, platform: publicPlatform(platforms.detect(r)), warranty: core.warrantyClass(r), drives: await platforms.removableDrives() };
+  });
+  // Согласие клиента на обновление ПО мультимедиа (текст для печати и подписи)
+  H("consent", ({ key, client, car, vin, dealerCar }) => {
+    const r = state.results[key];
+    if (!r) return { ok: false, error: "Запись не найдена" };
+    const p = platforms.detect(r);
+    const w = core.warrantyClass(r);
+    const now = new Date().toLocaleDateString("ru-RU");
+    const lines = [
+      "СОГЛАСИЕ НА ОБНОВЛЕНИЕ ПРОГРАММНОГО ОБЕСПЕЧЕНИЯ МУЛЬТИМЕДИЙНОЙ СИСТЕМЫ",
+      "",
+      `Дата: ${now}`,
+      `Владелец: ${client || "________________________________"}`,
+      `Автомобиль: ${car || r.brand + " " + r.model}    VIN: ${vin || "_________________"}`,
+      `Машина на гарантии у официального дилера: ${dealerCar ? "да" : "нет"}`,
+      "",
+      `Устанавливаемое ПО: ${r.fileName}`,
+      `Платформа: ${p ? p.name : "не определена"}`,
+      `Происхождение: ${w === "official" ? "заводская/дилерская версия производителя" : w === "modified" ? "ИЗМЕНЁННАЯ сторонними авторами версия" : "происхождение не установлено"}`,
+      `Контрольная сумма SHA-256: ${r.sha256 || "—"}${r.hashMatched ? " (совпала с опубликованной)" : ""}`,
+      `Проверка антивирусом: ${r.malware?.verdict === "clean" ? "угроз не найдено" : r.malware?.verdict || "не проводилась"}`,
+      "",
+      "Владелец уведомлён, что:",
+      "1. Обновление затрагивает только мультимедийную систему (головное устройство). Двигатель, коробка, тормоза, подушки безопасности и системы помощи водителю не изменяются.",
+      "2. Перед обновлением зафиксирована текущая версия ПО блока; по возможности сделан снимок системы и копии установленных приложений.",
+      "3. Во время обновления возможна полная потеря пользовательских настроек и приложений мультимедиа.",
+      w === "official"
+        ? "4. Устанавливается заводская/дилерская версия той же ветки ПО. Гарантийный дилер может проверить версию ПО блока."
+        : "4. Устанавливается изменённая версия ПО. Это может стать основанием для отказа в гарантийном ремонте мультимедийной системы; возврат к заводской версии возможен не всегда.",
+      "5. Существует риск неисправности головного устройства при сбое питания или несовместимости блока.",
+      "",
+      "Владелец согласен на выполнение работ: ____________________ (подпись)",
+      "Исполнитель: ____________________ (подпись)",
+    ];
+    const dir = lib.dirFor("reports");
+    const file = path.join(dir, `Согласие_${String(vin || r.brand).replace(/[^\w-]+/g, "_")}_${Date.now().toString(36)}.txt`);
+    fs.writeFileSync(file, "﻿" + lines.join("\r\n"), "utf8");
+    if (shell && shell.openPath && !SELFTEST) void shell.openPath(file);
+    return { ok: true, file };
+  });
+  let usbBusy = false;
+  H("prepare-usb", async ({ key, drive, dealerCar, backupConfirmed }) => {
+    const r = state.results[key];
+    if (!r || !r.downloaded) return { ok: false, error: "Сначала скачайте и проверьте файл" };
+    if (r.malware?.verdict === "malware" && !r.treatment?.cleanedPath) return { ok: false, error: "Файл заражён: использовать нельзя" };
+    const p = platforms.detect(r);
+    if (!p) return { ok: false, error: "Платформа пакета не определена: мастер для неё ещё не описан" };
+    const w = core.warrantyClass(r);
+    if (dealerCar && w !== "official") return { ok: false, error: "Машина на гарантии у дилера: разрешены только заводские/дилерские прошивки той же ветки. Эта прошивка изменённая или её происхождение неизвестно." };
+    if (!backupConfirmed) return { ok: false, error: "Сначала зафиксируйте текущую версию ПО блока (фото «О системе»/«Version info») и подтвердите это" };
+    if (usbBusy) return { ok: false, error: "Флешка уже готовится" };
+    usbBusy = true;
+    try {
+      const res = await platforms.prepareUsb(r, p, drive);
+      r.usbPrepared = res.ok ? { at: Date.now(), drive, written: res.written, dealerCar: !!dealerCar } : r.usbPrepared;
+      log(res.ok ? "info" : "warn", `Флешка ${drive} для ${r.fileName}: ${res.ok ? "готова (" + (res.written || []).join(", ") + ")" : res.error}`);
+      save();
+      return res;
+    } finally {
+      usbBusy = false;
+    }
+  });
   H("enqueue-downloads", (opts) => ({ ok: true, added: enqueueDownloads(opts), ...downloadsView() }));
   H("clear-downloads", () => {
     dl().queue = dl().queue.filter((k) => dlActive.has(k));

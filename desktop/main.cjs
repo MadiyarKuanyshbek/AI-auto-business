@@ -560,6 +560,68 @@ ipcMain.handle("adb:run", async (_e, { op, serial, address, pkg }) => {
   }
 });
 
+// ───────────── Снимок головного устройства по ADB (только чтение) ─────────────
+// Сохраняет «паспорт» блока клиента: свойства системы, все пакеты с версиями, разделы, память; по желанию —
+// копии установленных пользователем приложений (их можно вернуть после сброса/обновления). Ничего не меняет в блоке.
+function snapshotDir(vin) {
+  const safeVin = String(vin || "no-vin").replace(/[^\w\-]+/g, "_").slice(0, 40) || "no-vin";
+  const dir = path.join(lib.dirFor("fwBackups"), safeVin, "Снимки ГУ");
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+ipcMain.handle("adb:snapshot", async (_e, { serial, vin, withApps }) => {
+  if (!SERIAL_RE.test(String(serial))) return { ok: false, error: "Некорректное устройство" };
+  const sh = (cmd, t = 30000) => runAdb(["-s", serial, "shell", ...cmd], t);
+  const props = await sh(["getprop"]);
+  if (!props.ok) return { ok: false, error: "Блок не отвечает по ADB: " + props.out.slice(0, 200) };
+  const all = await sh(["pm", "list", "packages", "-f", "--show-versioncode"], 60000);
+  const user = await sh(["pm", "list", "packages", "-3", "-f", "--show-versioncode"], 60000);
+  const parts = await sh(["ls", "-l", "/dev/block/by-name/"]);
+  const df = await sh(["df", "-h"]);
+  const cpu = await sh(["cat", "/proc/cpuinfo"]);
+  const p = {};
+  for (const m of props.out.matchAll(/^\[([^\]]+)\]: \[([^\]]*)\]/gm)) p[m[1]] = m[2];
+  const parsePk = (out) =>
+    [...out.matchAll(/^package:(.+?)=([\w.]+)(?: versionCode:(\d+))?\s*$/gm)].map((m) => ({ apk: m[1], pkg: m[2], versionCode: m[3] || null }));
+  const packages = parsePk(all.out);
+  const userApps = parsePk(user.out);
+  const { FEATURES } = require("./fwlab.cjs");
+  const names = packages.map((x) => `${x.pkg} ${x.apk.split("/").slice(-2, -1)[0] || ""}`);
+  const features = Object.fromEntries(Object.entries(FEATURES).map(([k, re]) => [k, names.filter((n) => re.test(n)).map((n) => n.split(" ")[0]).slice(0, 20)]));
+  const pick = (...keys) => keys.map((k) => p[k]).find(Boolean) || null;
+  const summary = {
+    android: pick("ro.build.version.release"),
+    supplier: pick("ro.product.manufacturer", "ro.product.system.manufacturer", "ro.product.vendor.manufacturer"),
+    model: pick("ro.product.model", "ro.product.system.model", "ro.product.vendor.model"),
+    platform: pick("ro.board.platform", "ro.hardware", "ro.product.board"),
+    buildId: pick("ro.build.display.id"),
+    fingerprint: pick("ro.build.fingerprint", "ro.system.build.fingerprint"),
+    signing: pick("ro.build.tags", "ro.system.build.tags"),
+    buildType: pick("ro.build.type"),
+    serialNo: pick("ro.serialno", "ro.boot.serialno"),
+    verifiedBoot: pick("ro.boot.verifiedbootstate"),
+    locale: pick("persist.sys.locale", "ro.product.locale"),
+  };
+  const at = new Date();
+  const stamp = at.toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const dir = snapshotDir(vin);
+  const snap = { at: at.toISOString(), vin: vin || null, serial, summary, features, packages, userApps, partitions: parts.ok ? parts.out.split(/\r?\n/).filter((l) => /->/.test(l)).map((l) => l.trim().split(/\s+/).slice(-3).join(" ")) : [], storage: df.out.slice(0, 4000), cpu: cpu.out.slice(0, 3000), props: p };
+  const file = path.join(dir, `snapshot-${stamp}.json`);
+  fs.writeFileSync(file, JSON.stringify(snap, null, 2), "utf8");
+  // Копии пользовательских приложений (только .apk, без данных): их можно вернуть после сброса или обновления ГУ
+  const pulled = [];
+  if (withApps && userApps.length) {
+    const appsDirOut = path.join(dir, `apps-${stamp}`);
+    fs.mkdirSync(appsDirOut, { recursive: true });
+    for (const a of userApps.slice(0, 200)) {
+      if (!PKG_RE.test(a.pkg) || !/^\/[\w./+\-~=]+\.apk$/.test(a.apk)) continue;
+      const r = await runAdb(["-s", serial, "pull", a.apk, path.join(appsDirOut, `${a.pkg}.apk`)], 180000);
+      if (r.ok) pulled.push(a.pkg);
+    }
+  }
+  return { ok: true, file, summary, features, packages: packages.length, userApps: userApps.map((x) => x.pkg), pulled };
+});
+
 ipcMain.handle("adb:pick-apk", async () => {
   const r = await dialog.showOpenDialog(win, { title: "Выберите приложение (.apk)", defaultPath: appsDir(), properties: ["openFile"], filters: [{ name: "Приложение Android", extensions: ["apk"] }] });
   if (r.canceled || !r.filePaths[0]) return null;

@@ -74,6 +74,11 @@ contextBridge.exposeInMainWorld("autoflash", {
     download: (key) => ipcRenderer.invoke("discovery:download", { key }),
     sources: () => ipcRenderer.invoke("discovery:sources"),
     brands: () => ipcRenderer.invoke("discovery:brands"),
+    platform: (key) => ipcRenderer.invoke("discovery:platform", { key }),
+    archiveInfo: () => ipcRenderer.invoke("discovery:archive-info"),
+    consent: (opts) => ipcRenderer.invoke("discovery:consent", opts),
+    moveArchive: () => ipcRenderer.invoke("discovery:move-archive", {}),
+    prepareUsb: (opts) => ipcRenderer.invoke("discovery:prepare-usb", opts),
     downloads: () => ipcRenderer.invoke("discovery:downloads"),
     enqueueDownloads: (opts) => ipcRenderer.invoke("discovery:enqueue-downloads", opts),
     clearDownloads: () => ipcRenderer.invoke("discovery:clear-downloads"),
@@ -147,6 +152,7 @@ contextBridge.exposeInMainWorld("autoflash", {
   adb: {
     run: (args) => ipcRenderer.invoke("adb:run", args),
     pickApk: () => ipcRenderer.invoke("adb:pick-apk"),
+    snapshot: (opts) => ipcRenderer.invoke("adb:snapshot", opts),
     setApkForTest: (file) => ipcRenderer.invoke("adb:set-apk-for-test", file),
   },
   chooser: {

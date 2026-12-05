@@ -9,6 +9,7 @@ const { pipeline } = require("node:stream/promises");
 const core = require("./discovery-core.cjs");
 const exporter = require("./discovery-export.cjs");
 const collectionsModule = require("./collections.cjs");
+const harvest = require("./harvest.cjs");
 
 const { STATUS } = core;
 const MAX_PARALLEL = 2;
@@ -575,9 +576,9 @@ function create(deps) {
   function enqueueDownloads(opts = {}) {
     const d = dl();
     let keys = opts.keys || [];
-    if (opts.scope === "free") {
+    if (opts.scope === "free" || opts.scope === "all-free") {
       keys = results()
-        .filter((r) => r.package && !r.downloaded && r.downloadPolicy !== "paid" && r.downloadPolicy !== "unavailable" && DL_TYPES.test(r.firmwareType || "") && (r.package.type !== "github" || (opts.includeAllByd && r.brand === "BYD")))
+        .filter((r) => r.package && !r.downloaded && r.downloadPolicy !== "paid" && r.downloadPolicy !== "unavailable" && (opts.scope === "all-free" || DL_TYPES.test(r.firmwareType || "")) && (r.package.type !== "github" || (opts.includeAllByd && r.brand === "BYD")))
         .filter((r) => !opts.brand || String(r.brand).toLowerCase() === String(opts.brand).toLowerCase())
         .sort((a, b) => (a.fileSize || 0) - (b.fileSize || 0))
         .map((r) => r.key);
@@ -627,6 +628,50 @@ function create(deps) {
         .finally(() => dlActive.delete(key));
     }
   }
+  // ───────────── автоматический сбор ссылок со страниц сообществ, найденных поиском ─────────────
+  let harvestBusy = false;
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function harvestTick() {
+    if (SELFTEST || harvestBusy || !isOnline()) return;
+    harvestBusy = true;
+    state.harvest = state.harvest || { pages: {} };
+    try {
+      const pages = results().filter((r) => r.kind === "page" && harvest.isCommunityPage(r.sourceUrl) && !state.harvest.pages[r.sourceUrl]).slice(0, 15);
+      for (const r of pages) {
+        await pause(2000);
+        let info;
+        try {
+          info = await harvest.pageLinks(r.sourceUrl);
+        } catch (e) {
+          state.harvest.pages[r.sourceUrl] = { at: Date.now(), error: e instanceof Error ? e.message : String(e) };
+          continue;
+        }
+        const car = harvest.carFromTitle(info.title);
+        const added = [];
+        for (const link of info.links) {
+          await pause(700);
+          try {
+            const files = await harvest.yandexFiles(link);
+            added.push(...collections.addYadiskFiles(files, { url: link, brand: car.make || r.brand, model: car.model || r.model, title: info.title, sourcePage: r.sourceUrl, policy: harvest.policy, typeOf: harvest.typeOf }));
+          } catch {
+            // ссылка удалена или закрыта
+          }
+        }
+        state.harvest.pages[r.sourceUrl] = { at: Date.now(), links: info.links.length, files: added.length };
+        if (added.length) {
+          const n = enqueueDownloads({ keys: added.filter((k) => state.results[k]?.downloadPolicy === "free") });
+          log("info", `Сбор ссылок: ${info.title.slice(0, 80)} → файлов ${added.length}, в загрузку ${n}`);
+        }
+        save();
+      }
+    } finally {
+      harvestBusy = false;
+    }
+  }
+  const harvestTimer = setInterval(() => void harvestTick(), 10 * 60_000);
+  if (harvestTimer.unref) harvestTimer.unref();
+  setTimeout(() => void harvestTick(), 90_000).unref?.();
+
   const dlTimer = setInterval(dlTick, SELFTEST ? 500 : 5000);
   if (dlTimer.unref) dlTimer.unref();
   function downloadsView() {
@@ -757,6 +802,23 @@ function create(deps) {
   // RAR/7z, скачанные до проверки через 7-Zip: проверяем один раз в фоне
   setTimeout(async () => {
     for (const r of Object.values(state.results)) if (r.package && r.downloaded && ["rar", "7z"].includes(r.fileFormat) && r.archiveValidation !== "valid") await collections.reverifyArchive(r).catch(() => null);
+    // файлы с несовпавшим SHA-256 (испорчены при докачке): удалить и поставить в очередь заново
+    for (const r of Object.values(state.results)) {
+      if (r.package?.type === "yadisk" && r.downloaded && r.hashMismatch && !r.refetched) {
+        r.refetched = true;
+        r.downloaded = false;
+        r.corrupted = false;
+        try {
+          if (r.storedPath) fs.rmSync(r.storedPath, { force: true });
+        } catch {
+          // файл занят
+        }
+        enqueueDownloads({ keys: [r.key] });
+        log("warn", `${r.fileName}: SHA-256 не совпал, файл удалён и поставлен на повторную загрузку`);
+      }
+    }
+    // антивирус для всего, что скачано до появления проверки (по одному файлу, в фоне)
+    if (!SELFTEST) for (const r of Object.values(state.results)) if (r.package && r.downloaded) await collections.rescanMalware(r).catch(() => null);
   }, SELFTEST ? 60_000 : 20_000).unref?.();
   // Однократная очистка: записи, найденные до ужесточения фильтра релевантности (посторонние сайты и приложения)
   if ((state.relevanceVersion || 0) < 2) {

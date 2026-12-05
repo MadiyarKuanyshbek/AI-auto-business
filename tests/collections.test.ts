@@ -100,3 +100,29 @@ describe("проверка RAR/7z через 7-Zip (без распаковки 
     expect(r.valid).toBe(false);
   });
 });
+
+describe("проверка на вирусы и сбор ссылок", () => {
+  const malware = require("../desktop/malware.cjs");
+  const harvest = require("../desktop/harvest.cjs");
+  it("исполняемые файлы Windows и двойные расширения внутри архива отмечаются", () => {
+    const r = malware.inspectListing(["system/build.prop", "tools/flash.exe", "update.zip.exe", "payload.bin"]);
+    expect(r.winExecCount).toBe(2);
+    expect(r.doubleExt).toEqual(["update.zip.exe"]);
+    expect(malware.inspectListing(["payload.bin", "META-INF/CERT.RSA"]).winExecCount).toBe(0);
+  });
+  it("метки антивируса: чисто, удалён заражённый, подозрительно", () => {
+    expect(core.strictLabels({ kind: "file", downloaded: true, malware: { verdict: "clean" } })).toContain("MALWARE_SCAN_CLEAN");
+    expect(core.strictLabels({ kind: "file", downloaded: true, malware: { verdict: "malware" } })).toContain("MALWARE_DETECTED_DELETED");
+    expect(core.strictLabels({ kind: "file", downloaded: true, malware: { verdict: "suspicious" } })).toContain("SUSPICIOUS_CONTENT");
+  });
+  it("сбор ссылок: страницы сообществ, марка из заголовка drive2, тип и платность файла", () => {
+    expect(harvest.isCommunityPage("https://www.drive2.ru/l/123/")).toBe(true);
+    expect(harvest.isCommunityPage("https://example.com/x")).toBe(false);
+    expect(harvest.carFromTitle("Прошивка ГУ 11.55 fw — Haval Jolion бензин, 1,5 л, 2025 года")).toEqual({ make: "Haval", model: "Jolion" });
+    expect(harvest.typeOf("chery_update.rar")).toBe("Head Unit / IVI OS");
+    expect(harvest.typeOf("Buttons+remapper.apk")).toBe("Application Package");
+    expect(harvest.typeOf("TurboDog.rar")).toBe("Navigation / Maps");
+    expect(harvest.policy("tank_premium_lite.zip")).toBe("paid");
+    expect(harvest.policy("4013_stock.zip")).toBe("free");
+  });
+});

@@ -15,7 +15,7 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 const when = (t: number) => (t ? new Date(t).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
-const LABEL_TONE: Record<string, "good" | "warn" | "bad" | "muted"> = { BINARY_DOWNLOADED: "good", HASH_MATCHED: "good", ARCHIVE_VALID: "good", METADATA_EXTRACTED: "good", FILE_LINK_FOUND: "warn", SOURCE_ONLY: "muted", DOCUMENTATION_ONLY: "muted", INCOMPATIBLE: "bad", COMPATIBILITY_UNKNOWN: "warn", COMPATIBILITY_CONFIRMED: "good", HASH_CALCULATED: "good", OFFICIAL_SOURCE: "good", COMMUNITY_SOURCE: "muted", CORRUPTED: "bad", DUPLICATE: "muted", DISCOVERED: "muted" };
+const LABEL_TONE: Record<string, "good" | "warn" | "bad" | "muted"> = { BINARY_DOWNLOADED: "good", HASH_MATCHED: "good", ARCHIVE_VALID: "good", METADATA_EXTRACTED: "good", FILE_LINK_FOUND: "warn", SOURCE_ONLY: "muted", DOCUMENTATION_ONLY: "muted", INCOMPATIBLE: "bad", COMPATIBILITY_UNKNOWN: "warn", COMPATIBILITY_CONFIRMED: "good", HASH_CALCULATED: "good", OFFICIAL_SOURCE: "good", COMMUNITY_SOURCE: "muted", CORRUPTED: "bad", DUPLICATE: "muted", DISCOVERED: "muted", MALWARE_SCAN_CLEAN: "good", MALWARE_DETECTED_DELETED: "bad", SUSPICIOUS_CONTENT: "warn", MALWARE_NOT_SCANNED: "warn" };
 const size = (n: number | null) => (n ? (n >= 1e9 ? `${(n / 1e9).toFixed(2)} ГБ` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} МБ` : `${Math.max(1, Math.round(n / 1e3))} КБ`) : "размер неизвестен");
 
 function Stat({ label, value, tone }: { label: string; value: number | string; tone?: string }) {
@@ -121,7 +121,7 @@ export function DiscoveryPanel() {
               <H2>Загрузки прошивок</H2>
               <Muted>Очередь сохраняется: после закрытия программы или выключения компьютера загрузка продолжится с места обрыва. Скачиваются только бесплатные публичные файлы; платные сторонние прошивки остаются ссылками.</Muted>
               <Muted>{`В очереди: ${dls?.queued ?? 0} · качается сейчас: ${dls?.active.length ?? 0} · не удалось: ${dls?.failed.length ?? 0}`}</Muted>
-              {(dls?.active ?? []).map((a) => <Muted key={a.key}>{`↓ ${a.brand ?? ""} ${a.fileName ?? ""}: ${a.progress ? (a.progress.stage === "analyze" ? "анализ" : a.progress.stage === "test" ? "проверка архива" : a.progress.stage === "extract" ? "сборка томов" : `${a.progress.total ? Math.round((a.progress.done / a.progress.total) * 100) : 0}%`) : "подготовка"}`}</Muted>)}
+              {(dls?.active ?? []).map((a) => <Muted key={a.key}>{`↓ ${a.brand ?? ""} ${a.fileName ?? ""}: ${a.progress ? (a.progress.stage === "analyze" ? "анализ" : a.progress.stage === "test" ? "проверка архива" : a.progress.stage === "antivirus" ? "проверка антивирусом" : a.progress.stage === "extract" ? "сборка томов" : `${a.progress.total ? Math.round((a.progress.done / a.progress.total) * 100) : 0}%`) : "подготовка"}`}</Muted>)}
               {(dls?.waiting ?? []).slice(0, 8).map((w) => <Muted key={w.key}>{`· ${w.brand ?? ""} ${w.fileName ?? ""} (${size(w.size ?? null)})${w.lastError ? ` — повтор: ${w.lastError}` : ""}`}</Muted>)}
               <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
                 <View style={{ flexGrow: 1 }}>

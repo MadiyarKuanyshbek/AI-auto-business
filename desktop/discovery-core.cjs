@@ -239,6 +239,7 @@ function strictLabels(rec) {
     if (rec.archiveValidation === "valid") out.push("ARCHIVE_VALID");
     if ((rec.flags || []).includes("METADATA_VERIFIED") || rec.metadataExtracted) out.push("METADATA_EXTRACTED");
   }
+  if (rec.malware) out.push(rec.malware.verdict === "clean" ? "MALWARE_SCAN_CLEAN" : rec.malware.verdict === "malware" ? "MALWARE_DETECTED_DELETED" : rec.malware.verdict === "suspicious" ? "SUSPICIOUS_CONTENT" : "MALWARE_NOT_SCANNED");
   if (rec.corrupted) out.push("CORRUPTED");
   if (rec.duplicateOf) out.push("DUPLICATE");
   out.push(src);

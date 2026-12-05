@@ -8,6 +8,7 @@ const path = require("node:path");
 const gp = require("./ghpackage.cjs");
 const yd = require("./yadisk.cjs");
 const a7z = require("./archive7z.cjs");
+const malware = require("./malware.cjs");
 
 function create({ state, save, log, core, analyzeDeep, quarantineDir, root = __dirname }) {
   const dir = path.join(root, "collections");
@@ -160,8 +161,24 @@ function create({ state, save, log, core, analyzeDeep, quarantineDir, root = __d
       rec.chipset = m.chipset || rec.chipset;
       if (deep.flags.includes("CORRUPTED_OR_UNSAFE") || rec.hashMismatch) rec.corrupted = true;
       if (deep.executableFound === true && deep.format === "pe") rec.rejected = true;
+      // Контрольная сумма не совпала с опубликованной (обрыв при докачке): один раз качаем заново с нуля
+      if (rec.hashMismatch && rec.package.type === "yadisk" && !rec.refetched) {
+        rec.refetched = true;
+        rec.downloaded = false;
+        rec.corrupted = false;
+        try {
+          fs.rmSync(zipPath, { force: true });
+        } catch {
+          // файл занят
+        }
+        log("warn", `${rec.fileName}: SHA-256 не совпал с опубликованным, файл удалён и будет скачан заново`);
+        save();
+        return { ok: false, error: "SHA-256 не совпал: файл удалён, будет скачан заново" };
+      }
+      prog.stage = "antivirus";
+      await applyMalwareScan(rec);
       rec.status = core.deriveStatus(rec);
-      log("info", `Пакет ${rec.fileName}: ${rec.hashMatched ? "SHA-256 совпал с опубликованным" : rec.hashMismatch ? "SHA-256 НЕ совпал с опубликованным" : "опубликованного SHA-256 нет"}`);
+      log("info", `Пакет ${rec.fileName}: ${rec.hashMatched ? "SHA-256 совпал с опубликованным" : rec.hashMismatch ? "SHA-256 НЕ совпал с опубликованным" : "опубликованного SHA-256 нет"}; антивирус: ${rec.malware?.verdict}`);
       save();
       return { ok: true, status: rec.status, labels: core.strictLabels(rec) };
     } catch (err) {
@@ -175,6 +192,61 @@ function create({ state, save, log, core, analyzeDeep, quarantineDir, root = __d
   }
 
   const progressOf = (key) => active.get(key) || null;
+
+  /** Добавить файлы с публичной ссылки Яндекс Диска, найденные автоматическим сбором. Возвращает новые ключи. */
+  function addYadiskFiles(files, meta) {
+    const keys = [];
+    for (const p of files) {
+      const key = `pkg|yd|${meta.url}|${p.name}`;
+      if (state.results[key]) continue;
+      const rec = (state.results[key] = baseRec({
+        key, brand: meta.brand || "Не определена", model: meta.model || "не указана", region: "Россия (сообщество)", fileName: p.name, bytes: p.size ?? null,
+        firmwareName: `${p.name} (из: ${String(meta.title || "").slice(0, 120)})`, directUrl: meta.url, sourceUrl: meta.sourcePage, sourceDomain: "disk.yandex.ru",
+        publishedSha256: p.sha256 ? [p.sha256] : [], hashSource: p.sha256 ? "API публичных ссылок Яндекс Диска (disk.yandex.ru)" : null,
+        description: `Найдено автоматически на ${meta.sourcePage}. Источник — сообщество.`, collection: "auto-harvest", via: "yadisk", downloadPolicy: meta.policy(p.name), firmwareType: meta.typeOf(p.name),
+        package: { type: "yadisk", url: meta.url, path: p.path ?? null, name: p.name, size: p.size ?? null },
+      }));
+      rec.status = core.deriveStatus(rec);
+      keys.push(key);
+    }
+    if (keys.length) save();
+    return keys;
+  }
+
+  /** Антивирус и разбор содержимого. Заражённый файл удаляется с диска, запись остаётся с отметкой. */
+  async function applyMalwareScan(rec) {
+    if (!rec.storedPath || !fs.existsSync(rec.storedPath)) return null;
+    const res = await malware.scan(rec.storedPath, rec.report?.archive?.listing || []);
+    rec.malware = res;
+    if (res.verdict === "malware") {
+      try {
+        fs.rmSync(rec.storedPath, { force: true });
+        const dir = path.dirname(rec.storedPath);
+        if (fs.existsSync(dir) && !fs.readdirSync(dir).length) fs.rmSync(dir, { recursive: true, force: true });
+      } catch {
+        // файл занят: удалится при следующей проверке
+      }
+      rec.deletedAt = Date.now();
+      rec.rejected = true;
+      log("warn", `УДАЛЁН заражённый файл ${rec.fileName}: ${res.threats.join(", ")}`);
+    }
+    save();
+    return res;
+  }
+
+  /** Проверка уже скачанных файлов, у которых ещё нет результата антивируса. */
+  async function rescanMalware(rec) {
+    if (!rec.downloaded || rec.malware?.verdict === "clean" || rec.malware?.verdict === "malware" || rec.malware?.verdict === "suspicious" || active.has(rec.key)) return null;
+    active.set(rec.key, { stage: "antivirus", done: 0, total: rec.fileSize || 0 });
+    try {
+      const r = await applyMalwareScan(rec);
+      rec.status = core.deriveStatus(rec);
+      save();
+      return r;
+    } finally {
+      active.delete(rec.key);
+    }
+  }
 
   /** Повторная проверка RAR/7z уже скачанного файла (например, после обновления программы). */
   async function reverifyArchive(rec) {
@@ -200,7 +272,7 @@ function create({ state, save, log, core, analyzeDeep, quarantineDir, root = __d
       active.delete(rec.key);
     }
   }
-  return { seed, download, progressOf, reverifyArchive, collections };
+  return { seed, download, progressOf, reverifyArchive, rescanMalware, addYadiskFiles, collections };
 }
 
 module.exports = { create };

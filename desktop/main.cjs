@@ -686,15 +686,12 @@ function findDefender() {
   return candidates.find((c) => fs.existsSync(c)) || null;
 }
 
-function defenderScan(file) {
-  return new Promise((resolve) => {
-    const exe = process.platform === "win32" ? findDefender() : null;
-    if (!exe) return resolve("unavailable");
-    execFile(exe, ["-Scan", "-ScanType", "3", "-File", file, "-DisableRemediation"], { timeout: 180000, windowsHide: true }, (err) => {
-      if (!err) return resolve("clean");
-      resolve(err.code === 2 ? "threat" : "error");
-    });
-  });
+// Результат определяется по тексту отчёта антивируса (код выхода 2 бывает и при ошибке доступа к файлу),
+// файлы в «Документах» проверяются через временную жёсткую ссылку (см. malware.cjs).
+async function defenderScan(file) {
+  if (process.platform !== "win32" || !findDefender()) return "unavailable";
+  const r = await require("./malware.cjs").defender(file);
+  return r.status;
 }
 
 /** Для APK: под какие процессоры собрано приложение (по именам папок lib/<процессор>/ в архиве). Пусто: приложение без своих библиотек. */

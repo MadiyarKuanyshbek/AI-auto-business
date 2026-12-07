@@ -14,7 +14,7 @@ const fwlab = require("./fwlab.cjs");
 const platforms = require("./platforms.cjs");
 
 const { STATUS } = core;
-const MAX_PARALLEL = 2;
+const MAX_PARALLEL = 5;
 const MAX_DOWNLOAD = 600 * 1024 * 1024;
 const HISTORY_LIMIT = 300;
 const LOG_LIMIT = 300;
@@ -315,7 +315,7 @@ function create(deps) {
   }
 
   // ───────────── поставщики поиска ─────────────
-  const GAP = { ddg: 4000, brave: 1200, github: 7000, githubToken: 2500 };
+  const GAP = { ddg: 2500, brave: 1200, github: 7000, githubToken: 2500 };
   const prov = (id) => state.providers[id] || (state.providers[id] = { id, nextAllowedAt: 0, failUntil: 0, fails: 0, ok: 0, errors: 0, lastError: null, lastOkAt: 0 });
   const providerReady = (id) => {
     const p = prov(id);

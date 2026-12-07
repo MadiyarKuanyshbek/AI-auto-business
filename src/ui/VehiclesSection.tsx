@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Platform, View } from "react-native";
 import { bytesHex } from "../core/coding";
 import { resolveModelYear } from "../core/vin";
+import { useSession } from "../session";
 import { useStore } from "../storage/store";
 import { desktopBridge, type FirmwareBackupMeta } from "../transport/desktop";
 import { Badge, Body, Button, Card, Empty, H2, Muted, Row, colors } from "./kit";
@@ -18,7 +19,11 @@ export function VehiclesSection() {
   const [message, setMessage] = useState<string | null>(null);
   const bridge = desktopBridge();
   const router = useRouter();
-  const { vehicles, installs, headUnits, coding } = store.data;
+  const session = useSession();
+  const demoActive = session.connection.status === "ready" && session.connection.kind === "demo";
+  // Демо-машины видны только пока включено демо: в рабочей библиотеке остаются настоящие.
+  const vehicles = store.data.vehicles.filter((v) => demoActive || !((v.snapshots?.length ?? 0) > 0 && v.snapshots!.every((s) => s.via === "demo")));
+  const { installs, headUnits, coding } = store.data;
   const [backups, setBackups] = useState<Record<string, FirmwareBackupMeta[]>>({});
   const openVin = vehicles.find((v) => v.id === open)?.vin;
 

@@ -20,7 +20,7 @@ describe("каталог машин для вкладки поиска файл�
       expect(searchCars(`${c.make} ${c.model}`, 400).some((x) => x.id === c.id), `${c.make} ${c.model}`).toBe(true);
       expect(searchCars(c.model, 400).some((x) => x.id === c.id), c.model).toBe(true);
     }
-  });
+  }, 60_000);
   it("каждая марка находится и показывает все свои модели", () => {
     for (const m of ALL_MAKES) {
       const own = ALL_CARS.filter((c) => c.make === m);

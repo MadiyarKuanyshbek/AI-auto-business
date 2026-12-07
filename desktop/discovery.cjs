@@ -15,6 +15,8 @@ const platforms = require("./platforms.cjs");
 
 const { STATUS } = core;
 const MAX_PARALLEL = 5;
+// Рабочие марки на сейчас: поиск идёт по ним первым; автоскачивание выключено, пока пользователь не включит.
+const FOCUS_DEFAULT = ["Changan", "Jetour", "GAC"];
 const MAX_DOWNLOAD = 600 * 1024 * 1024;
 const HISTORY_LIMIT = 300;
 const LOG_LIMIT = 300;
@@ -39,7 +41,7 @@ function create(deps) {
     custom: { makes: [] },
     seeded: false,
     downloads: { queue: [], meta: {} },
-    settings: { githubToken: "", braveKey: "", autoDownloadOfficial: true, maxAutoMb: 300, openAtLogin: false },
+    settings: { githubToken: "", braveKey: "", autoDownloadOfficial: true, maxAutoMb: 300, openAtLogin: false, autoDownload: SELFTEST, focusBrands: FOCUS_DEFAULT },
   });
 
   let state = fresh();
@@ -75,7 +77,7 @@ function create(deps) {
   };
 
   // ───────────── реестр ─────────────
-  const kzRank = (m) => { const p = registry.kzPriority || []; const i = p.findIndex((x) => x.toLowerCase() === String(m.make).toLowerCase()); return i < 0 ? 999 : i; };
+  const kzRank = (m) => { const focus = (state.settings && state.settings.focusBrands) || FOCUS_DEFAULT; const fi = focus.findIndex((x) => x.toLowerCase() === String(m.make).toLowerCase()); if (fi >= 0) return fi - 100; const p = registry.kzPriority || []; const i = p.findIndex((x) => x.toLowerCase() === String(m.make).toLowerCase()); return i < 0 ? 999 : i; };
   const allMakes = () => [...registry.makes, ...state.custom.makes].sort((a, b) => kzRank(a) - kzRank(b));
   const makeInfo = (make) => allMakes().find((m) => m.make === make);
   const findCar = (carId) => {
@@ -467,7 +469,7 @@ function create(deps) {
       }
     }
     // Автоскачивание: только из официальных источников и магазинов, в пределах лимита
-    if (state.settings.autoDownloadOfficial) {
+    if (state.settings.autoDownloadOfficial && state.settings.autoDownload) {
       for (const rec of Object.values(state.results)) {
         if (rec.carId !== plan.carId || rec.kind !== "file" || rec.downloaded || rec.rejected || rec.autoTried) continue;
         if ((rec.trust === "official" || rec.trust === "store") && rec.probe?.available && (!rec.fileSize || rec.fileSize <= state.settings.maxAutoMb * 1024 * 1024)) {
@@ -632,6 +634,7 @@ function create(deps) {
       if (dlActive.size >= MAX_DOWNLOADS) break;
       if (dlActive.has(key)) continue;
       const m = d.meta[key] || (d.meta[key] = { attempts: 0, nextAt: 0 });
+      if (!state.settings.autoDownload && !m.manual) continue; // автоскачивание выключено: запись и источник сохранены, файл не качаем
       if (m.nextAt > Date.now()) continue;
       const rec = state.results[key];
       if (!rec || rec.downloaded) {
@@ -1307,7 +1310,15 @@ function create(deps) {
       usbBusy = false;
     }
   });
-  H("enqueue-downloads", (opts) => ({ ok: true, added: enqueueDownloads(opts), ...downloadsView() }));
+  H("enqueue-downloads", (opts) => {
+    const added = enqueueDownloads(opts);
+    // всё, что поставил пользователь кнопкой, качается даже при выключенной автозагрузке
+    const d = dl();
+    for (const k of d.queue) if (opts && (opts.keys || []).includes(k)) (d.meta[k] = d.meta[k] || { attempts: 0, nextAt: 0 }).manual = true;
+    if (opts && opts.scope) for (const k of d.queue) (d.meta[k] = d.meta[k] || { attempts: 0, nextAt: 0 }).manual = true;
+    save();
+    return { ok: true, added, ...downloadsView() };
+  });
   H("clear-downloads", () => {
     dl().queue = dl().queue.filter((k) => dlActive.has(k));
     save();
@@ -1346,8 +1357,10 @@ function create(deps) {
   H("open-exports", () => shell.openPath(lib.dirFor("exports")).then((r) => r === ""));
   H("registry", () => ({ ok: true, makes: allMakes().map((m) => ({ make: m.make, origin: m.origin, platforms: m.platforms, group: m.group, models: m.cars.length, enrolled: state.enrolled.includes(m.make) })) }));
   H("import-registry", ({ json }) => importRegistry(json));
-  H("settings", ({ githubToken, braveKey, autoDownloadOfficial, maxAutoMb, openAtLogin }) => {
+  H("settings", ({ githubToken, braveKey, autoDownloadOfficial, maxAutoMb, openAtLogin, autoDownload, focusBrands }) => {
     const s = state.settings;
+    if (typeof autoDownload === "boolean") s.autoDownload = autoDownload;
+    if (Array.isArray(focusBrands)) s.focusBrands = focusBrands.map(String).slice(0, 30);
     if (typeof githubToken === "string") s.githubToken = githubToken.trim().slice(0, 200);
     if (typeof braveKey === "string") s.braveKey = braveKey.trim().slice(0, 200);
     if (typeof autoDownloadOfficial === "boolean") s.autoDownloadOfficial = autoDownloadOfficial;

@@ -2,20 +2,5 @@
  "id": "official-direct",
  "type": "http",
  "version": 1,
- "packages": [
-  {
-   "brand": "MG",
-   "model": "ZS / HS / MG4 и др. (европейские версии)",
-   "title": "MG Navigation maps update (официальный файл mgmotor.eu)",
-   "name": "maps.zip",
-   "url": "https://www.mgmotor.eu/downloads/maps.zip",
-   "size": 18967646491,
-   "lastModified": "2025-09-16",
-   "sourcePage": "https://www.mgmotor.eu/",
-   "region": "Европа",
-   "firmwareType": "Navigation / Maps",
-   "policy": "free",
-   "description": "Официальный пакет карт навигации MG (сервер производителя mgmotor.eu). Опубликованной контрольной суммы нет (ETag сервера — не SHA-256 файла)."
-  }
- ]
+ "packages": []
 }

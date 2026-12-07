@@ -399,7 +399,9 @@ function create(deps) {
     // Сначала китайские марки (по порядку работы пользователя), остальные берутся, когда у китайских нет доступных задач.
     const tier = (id) => (makeInfo(state.plans[id].make)?.origin === "Китай" ? 0 : 1);
     const chinese = all.filter((id) => tier(id) === 0);
-    return pickFrom(chinese) || pickFrom(all.filter((id) => tier(id) === 1));
+    // Внутри китайских — сначала марки рынка Казахстана (kzPriority), потом остальные.
+    const kz = chinese.filter((id) => kzRank(makeInfo(state.plans[id].make) || {}) < 999);
+    return pickFrom(kz) || pickFrom(chinese) || pickFrom(all.filter((id) => tier(id) === 1));
   }
 
   function pickFrom(ids) {
@@ -572,6 +574,8 @@ function create(deps) {
   }
   function startWorker() {
     if (timer) return;
+    // Новые модели реестра для уже подключённых марок получают планы поиска автоматически.
+    if (!SELFTEST) for (const mk of [...state.enrolled]) enrollMake(mk);
     timer = setInterval(() => void tick(), SELFTEST ? 200 : 1500);
   }
 

@@ -4,7 +4,7 @@ import { ALL_CARS } from "../src/core/cars";
 import { COMMUNITY, FILEHOSTS, OFFICIAL, STORES } from "../src/core/finder";
 import { ORIGIN_OF } from "../src/core/origin";
 import { MAKE_INFO } from "../src/core/registryData";
-import { EXTRA_CHINA } from "../src/core/registryExtra";
+import { EXTRA_CHINA, EXTRA_MODELS_KZ, KZ_PRIORITY } from "../src/core/registryExtra";
 import { UPDATE_SOURCES } from "../src/core/updateSources";
 
 const makes = [...new Set(ALL_CARS.map((c) => c.make))].map((make) => ({
@@ -25,6 +25,19 @@ for (const [make, e] of Object.entries(EXTRA_CHINA)) {
     cars: e.models.map((model) => ({ id: `x-${slug}-${model.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, model, from: undefined, to: undefined, aliases: undefined })),
   } as unknown as (typeof makes)[number]);
 }
-const out = { version: 1, makes, trust: { official: OFFICIAL, stores: STORES, community: COMMUNITY, filehosts: FILEHOSTS }, updateSources: UPDATE_SOURCES };
+// Недостающие модели казахстанского рынка для уже существующих марок
+const normName = (s: string) => s.toLowerCase().replace(/[^a-z0-9а-я]+/g, "");
+for (const [make, models] of Object.entries(EXTRA_MODELS_KZ)) {
+  const m = makes.find((x) => x.make.toLowerCase() === make.toLowerCase());
+  if (!m) continue;
+  const have = new Set(m.cars.map((c) => normName(c.model)));
+  const slug = make.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  for (const model of models) {
+    if (have.has(normName(model))) continue;
+    have.add(normName(model));
+    m.cars.push({ id: `kz-${slug}-${model.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, model, from: undefined, to: undefined, aliases: undefined } as unknown as (typeof m.cars)[number]);
+  }
+}
+const out = { version: 1, kzPriority: KZ_PRIORITY, makes, trust: { official: OFFICIAL, stores: STORES, community: COMMUNITY, filehosts: FILEHOSTS }, updateSources: UPDATE_SOURCES };
 writeFileSync("desktop/registry.json", JSON.stringify(out), "utf8");
 console.log("марок", makes.length, "моделей", ALL_CARS.length, "источников", UPDATE_SOURCES.length);

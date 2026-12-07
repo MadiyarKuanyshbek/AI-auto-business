@@ -75,7 +75,8 @@ function create(deps) {
   };
 
   // ───────────── реестр ─────────────
-  const allMakes = () => [...registry.makes, ...state.custom.makes];
+  const kzRank = (m) => { const p = registry.kzPriority || []; const i = p.findIndex((x) => x.toLowerCase() === String(m.make).toLowerCase()); return i < 0 ? 999 : i; };
+  const allMakes = () => [...registry.makes, ...state.custom.makes].sort((a, b) => kzRank(a) - kzRank(b));
   const makeInfo = (make) => allMakes().find((m) => m.make === make);
   const findCar = (carId) => {
     for (const m of allMakes()) {

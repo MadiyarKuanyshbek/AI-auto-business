@@ -43,3 +43,24 @@ export const EXTRA_CHINA: Record<string, { zh: string; models: string[]; platfor
   Lotus: { zh: "路特斯", models: ["Eletre", "Emeya", "Emira"] },
   Geometry: { zh: "几何", models: ["A", "C", "E", "G6"] },
 };
+
+/**
+ * Модели, которых не было в базе диагностики, но которые массово ездят в Казахстане (по объявлениям kolesa.kz и продажам 2026).
+ * Названия взяты из каталога Колёс; годы и поколения не придумываются — уточняются при разборе источников.
+ */
+export const EXTRA_MODELS_KZ: Record<string, string[]> = {
+  Changan: ["CS35 Max", "CS35 Plus", "CS75 Pro", "UNI-S", "UNI-Z", "UNI-T", "UNI-V", "UNI-K", "X5 Plus", "X7 Plus", "Hunter", "Hunter Plus", "Eado", "Eado Plus", "Alsvin", "Qiyuan A05", "Qiyuan A06", "Qiyuan A07", "Qiyuan Q05", "Qiyuan Q07", "Benni", "BenBen Mini"],
+  Geely: ["Galaxy EX5", "Galaxy EX5 EM-i", "Galaxy EX2", "Galaxy E5", "Azkarra", "Okavango", "SC7", "GC6", "Emgrand X7", "Atlas Pro", "Monjaro", "Tugella", "Preface"],
+  GAC: ["S7", "GS3", "GS4", "GS8", "Empow", "M8", "Emkoo"],
+  Chery: ["C8", "Tiggo 2", "Tiggo 4 Pro", "Tiggo 7", "Tiggo 7 Pro Max", "Tiggo 8", "Tiggo 8 Pro Max", "Arrizo 8", "Bonus", "Fora", "Amulet", "QQ", "Explore"],
+  Jetour: ["X50", "X70", "X70 Plus", "X70 Pro", "X70S", "X90", "X90 Plus", "T1", "T2", "Dashing", "Shanhai L9"],
+  Tank: ["300", "500", "700"],
+  Haval: ["H3", "H5", "H7", "H9", "M6", "F7", "F7x", "Dargo", "Dargo X", "H6 GT", "Jolion"],
+  Exeed: ["LX", "VX", "TXL", "MX", "RX", "RXD", "Exlantix ET"],
+  Jaecoo: ["J5", "J7", "J8"],
+  Omoda: ["C5", "S5", "C7", "C9"],
+  JAC: ["S3 Pro", "S3", "S5", "J7", "JS4", "T8", "T9", "Sunray", "N35"],
+};
+
+/** Приоритет казахстанского рынка: чем раньше марка, тем раньше её модели обрабатывает поиск. */
+export const KZ_PRIORITY = ["Changan", "Chery", "Haval", "Jetour", "JAC", "Geely", "Omoda", "Exeed", "Jaecoo", "Tank", "GAC", "BYD", "Zeekr", "Li", "Hongqi", "Voyah"];

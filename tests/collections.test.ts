@@ -249,3 +249,12 @@ describe("резервные копии систем и наборы утили�
     expect(core.firmwareNeed({ fileName: "SpecForBAICu5Plus.rar", firmwareType: "Head Unit / IVI OS", report: { archive: { listing: ["Spec/apk/AutoKit.apk", "Spec/PC/ch3.8/adb.exe", "Spec/PC/ch3.8/system/app/Total/Total.apk"] } } }).keep).toBe(false);
   });
 });
+
+describe("телематика и общие утилиты не собираются", () => {
+  it("T-Box и программы для ПК отсеиваются, прошивка ГУ Voyah остаётся", () => {
+    expect(core.firmwareNeed({ fileName: "t-box rooted.zip", firmwareType: "Head Unit / IVI OS" }).keep).toBe(false);
+    expect(core.firmwareNeed({ fileName: "T-BOX_H97A3630812BF.zip", firmwareType: "Head Unit / IVI OS" }).keep).toBe(false);
+    expect(core.firmwareNeed({ fileName: "putty-0.73-ru-17-portable.zip", firmwareType: "Head Unit / IVI OS" }).keep).toBe(false);
+    expect(core.firmwareNeed({ fileName: "upgrade_dreamer.zip", firmwareType: "Head Unit / IVI OS" }).keep).toBe(true);
+  });
+});

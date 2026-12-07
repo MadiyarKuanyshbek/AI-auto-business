@@ -274,6 +274,10 @@ function firmwareNeed(rec) {
   const name = String(rec.fileName || "");
   const listing = rec.report?.archive?.listing || [];
   if (FLASH_TOOLS.test(name)) return { keep: true, category: "Программа для прошивки блоков" };
+  // Телематика (T-Box, ЭРА-ГЛОНАСС) и другие критичные блоки: только документация, неофициальные пакеты не собираем
+  if (/t-?box|tbox|телематик|era-?glonass|эра-?глонасс|\becall\b/i.test(name)) return { keep: false, category: "Телематика", reason: "блок телематики: неофициальные пакеты не собираются (только документация)" };
+  // Общие программы для ПК, не относящиеся к прошивкам
+  if (/putty|winscp|fix_routing|darwin_|\.dmg$|(^|[^a-z])vnc|teamviewer|anydesk/i.test(name)) return { keep: false, category: "Утилита", reason: "программа для ПК, не прошивка" };
   if (rec.kind === "doc" || rec.notFirmware) return { keep: false, category: "Не прошивка", reason: rec.notFirmware || "документ" };
   if (/\.apk$/i.test(name) || /приложени|^apps?[ ._-]/i.test(name) || rec.firmwareType === "Application Package") return { keep: false, category: "Приложение", reason: "приложение APK, не прошивка" };
   if (/hack|adbappcontrol|adb.?tool/i.test(name) || /Service tool/i.test(rec.firmwareType || "")) return { keep: false, category: "Утилита", reason: "утилита установки приложений/взлома, не прошивка" };

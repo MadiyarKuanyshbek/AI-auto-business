@@ -1124,8 +1124,9 @@ async function run(win, outDir, app) {
     step("данные сохранены на диск (установка записана)", !!stored && stored.includes("demo-golf-stage1"));
 
     // Перезапуск страницы: данные остаются.
-    await js("location.reload()");
-    await sleep(3000);
+    // Перезагрузка рвёт кадр, из которого вернулся бы ответ: запускаем её отложенно и не ждём результата.
+    await js("setTimeout(() => location.reload(), 50); 0");
+    await sleep(3500);
     await openAdvanced();
     await click("Блоки автомобиля");
     await sleep(500);

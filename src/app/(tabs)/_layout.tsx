@@ -1,4 +1,4 @@
-import { Tabs } from "expo-router";
+import { Tabs, router } from "expo-router";
 import { Text, useWindowDimensions } from "react-native";
 import { colors } from "../../ui/kit";
 
@@ -53,6 +53,8 @@ export default function TabsLayout() {
             tabBarLabel: wide ? `${s.step}. ${s.title}` : s.title,
             tabBarIcon: icon(s.glyph),
           }}
+          // Вкладка со вложенными экранами открывается с начала (поиск), а не там, где остановились раньше.
+          listeners={"hasStack" in s ? { tabPress: () => { setTimeout(() => router.dismissTo("/files"), 0); } } : undefined}
         />
       ))}
     </Tabs>
